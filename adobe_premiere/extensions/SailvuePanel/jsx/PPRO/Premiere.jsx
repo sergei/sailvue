@@ -1128,7 +1128,7 @@ $._PPP_={
 						// Parse time code line 00:02:16,612 --> 00:02:19,376
 						var from = line.split("-->")[0];
 						var fromParts = from.split(":");
-						var fromSeconds = Number(fromParts[0]) * 3600 + Number(fromParts[1]) * 60 + Number(fromParts[2].split(",")[0]);
+						var fromSeconds = Number(fromParts[0]) * 3600 + Number(fromParts[1]) * 60 + Number(fromParts[2].replace(",", ".").replace(/\s+$/, ""));
 						// $._PPP_.updateEventPanel("TimeCode " + timeCode + " found, seconds=" + fromSeconds);
 						gotTimeCode = true;
 					}
