@@ -164,6 +164,10 @@ RaceTreeModel::RaceTreeModel(QObject *parent)
     connect(worker, &Worker::makePilotClipsStarted, this, &RaceTreeModel::handleMakePilotClipsStarted);
     connect(worker, &Worker::makePilotClipsFinished, this, &RaceTreeModel::handleMakePilotClipsFinished);
 
+    connect(this, &RaceTreeModel::exportPremiere, worker, &Worker::exportPremiere);
+    connect(worker, &Worker::exportPremiereStarted, this, &RaceTreeModel::handleExportPremiereStarted);
+    connect(worker, &Worker::exportPremiereFinished, this, &RaceTreeModel::handleExportPremiereFinished);
+
     connect(worker, &Worker::markersImported, this, &RaceTreeModel::handleMarkersImported);
 
     connect(this, &RaceTreeModel::exportStats, worker, &Worker::exportStats);
@@ -990,6 +994,18 @@ void RaceTreeModel::handleMakePilotClipsStarted() {
 
 void RaceTreeModel::handleMakePilotClipsFinished(const QString &moviePathUrl, const QString &message) {
     emit makePilotClipsFinished(message);
+}
+
+void RaceTreeModel::exportToPremiere(const QString &produceFolder, const QString &prprojFile) {
+    emit exportPremiere(produceFolder, prprojFile, polarPath(), cameraUtcOffsetMs(), projectName());
+}
+
+void RaceTreeModel::handleExportPremiereStarted() {
+    emit exportPremiereStarted();
+}
+
+void RaceTreeModel::handleExportPremiereFinished(const QString &moviePathUrl, const QString &message) {
+    emit exportPremiereFinished(message);
 }
 
 void RaceTreeModel::detectManeuvers() {

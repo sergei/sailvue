@@ -129,6 +129,16 @@ ApplicationWindow {
             finishedDialog.open()
         }
 
+        onExportPremiereStarted: function () {
+            fileProgressDialog.open()
+        }
+
+        onExportPremiereFinished: function (message) {
+            fileProgressDialog.close()
+            finishedDialogText.text = message
+            finishedDialog.open()
+        }
+
     }
 
 
@@ -165,6 +175,12 @@ ApplicationWindow {
             Action {
                 text: qsTr("&Make pilot clips...")
                 onTriggered: makePilotClipsDialog.open()
+                enabled: raceTreeModel.projectName !== "Untitled"
+            }
+
+            Action {
+                text: qsTr("Export to Adobe Premiere Pro...")
+                onTriggered: exportPremiereDialog.open()
                 enabled: raceTreeModel.projectName !== "Untitled"
             }
 
@@ -442,6 +458,32 @@ ApplicationWindow {
         onAccepted: {
             lastProduceFolder = selectedFolder
             raceTreeModel.makePilotClips(selectedFolder, raceTreeModel.polarPath)
+        }
+    }
+
+    FolderDialog {
+        id: exportPremiereDialog
+        visible: false
+        title: "Select produce folder for Adobe Premiere Pro export"
+        currentFolder: lastProduceFolder
+        onAccepted: {
+            lastProduceFolder = selectedFolder
+            exportPremiereProjectDialog.open()
+        }
+    }
+
+    property url lastPremiereFolder: lastProduceFolder
+    FileDialog {
+        id: exportPremiereProjectDialog
+        visible: false
+        title: "Save Adobe Premiere Pro project as"
+        fileMode: FileDialog.SaveFile
+        nameFilters: ["Adobe Premiere Pro project (*.prproj)"]
+        defaultSuffix: "prproj"
+        currentFolder: lastPremiereFolder
+        onAccepted: {
+            lastPremiereFolder = currentFolder
+            raceTreeModel.exportToPremiere(lastProduceFolder, selectedFile)
         }
     }
 

@@ -282,23 +282,7 @@ $._PPP_={
 
 		// Helper to get or import a file into a bin and return its ProjectItem
 		function getOrImportItem(f, destBin) {
-			if (!destBin) return null;
-			// Look for an item with this media path in destBin
-			for (var i = 0; i < destBin.children.numItems; i++) {
-				var child = destBin.children[i];
-				if (child && typeof child.getMediaPath === 'function' && child.getMediaPath() === f.fsName) {
-					return child;
-				}
-			}
-			app.project.importFiles([f.fsName], true, destBin, false);
-			// Try to find it again
-			for (var j = 0; j < destBin.children.numItems; j++) {
-				var child2 = destBin.children[j];
-				if (child2 && typeof child2.getMediaPath === 'function' && child2.getMediaPath() === f.fsName) {
-					return child2;
-				}
-			}
-			return null;
+			return $._PPP_.getOrImportItem(f.fsName, destBin);
 		}
 
 		// Build an index of V1 clips by name for faster lookup
@@ -357,6 +341,235 @@ $._PPP_={
 
 		if (overlayFiles && overlayFiles.length > 0) {
 			processFiles(overlayFiles, overlayTrack, overlayBin, false);
+		}
+	},
+
+	// ------------------------------------------------------------------
+	// Build First Cut from sailvue (see feature-export-to-adobe-premiere-project.md)
+	// ------------------------------------------------------------------
+
+	// Insta360 Reframe V2 (plugin V2.4.8) values: 1080P, No Distortion, Dewarp, Pan 180.
+	// Index, expected display name, value. Verified by the spike on 2026-12-14.
+	REFRAME_V2_MATCH_NAME : 'AE.ADBE Insta360 Reframe V2',
+	REFRAME_V2_EFFECT_NAME : 'Insta360 Reframe V2',
+	REFRAME_V2_PROPS : [
+		[0, 'Resolution', 1],
+		[1, 'Custom', [0, 0]],
+		[2, 'Projection', 0],
+		[3, 'Preset', 2],
+		[4, 'Preset', 1],
+		[5, 'View Control', 51.8218650817871],
+		[6, 'Pan', 180],
+		[7, 'Tilt', 0],
+		[8, 'Roll', 0],
+		[9, 'FOV Control', 100],
+		[10, 'Distortion Control', 0.40000000596046],
+		[11, 'Helps', false],
+		[12, null, false]   // "Version V2.x.y" checkbox; name contains the plugin version
+	],
+
+	// Find a project item with the given media path in destBin, or import it there.
+	getOrImportItem : function (filePath, destBin) {
+		if (!destBin) { return null; }
+		var f = new File(filePath);
+		function find() {
+			for (var i = 0; i < destBin.children.numItems; i++) {
+				var child = destBin.children[i];
+				if (child && typeof child.getMediaPath === 'function' && child.getMediaPath() === f.fsName) {
+					return child;
+				}
+			}
+			return null;
+		}
+		var item = find();
+		if (item) { return item; }
+		app.project.importFiles([f.fsName], true, destBin, false);
+		return find();
+	},
+
+	findVideoTrackByName : function (seq, name) {
+		for (var i = 0; i < seq.videoTracks.numTracks; i++) {
+			if (seq.videoTracks[i].name === name) { return seq.videoTracks[i]; }
+		}
+		return null;
+	},
+
+	findRootBin : function (name) {
+		var root = app.project.rootItem;
+		for (var i = 0; i < root.children.numItems; i++) {
+			var c = root.children[i];
+			if (c && c.type === ProjectItemType.BIN && c.name === name) { return c; }
+		}
+		return null;
+	},
+
+	// Track item on `track` that uses projectItem and starts at startSec
+	findTrackItem : function (track, projectItem, startSec) {
+		for (var i = 0; i < track.clips.numItems; i++) {
+			var ti = track.clips[i];
+			if (ti.projectItem && ti.projectItem.nodeId === projectItem.nodeId && Math.abs(ti.start.seconds - startSec) < 0.01) {
+				return ti;
+			}
+		}
+		return null;
+	},
+
+	applyReframe : function (trackIndex, trackItem) {
+		var qeSeq = qe.project.getActiveSequence();
+		var qeTrack = qeSeq.getVideoTrackAt(trackIndex);
+		var qeItem = null;
+		for (var i = 0; i < qeTrack.numItems; i++) {
+			var it = qeTrack.getItemAt(i);
+			if (it && it.type !== 'Empty' && it.name === trackItem.name && Math.abs(Number(it.start.secs) - trackItem.start.seconds) < 0.05) {
+				qeItem = it; break;
+			}
+		}
+		if (!qeItem) { throw new Error('QE item not found for ' + trackItem.name); }
+		qeItem.addVideoEffect(qe.project.getVideoEffectByName($._PPP_.REFRAME_V2_EFFECT_NAME));
+
+		var comp = null;
+		for (var c = 0; c < trackItem.components.numItems; c++) {
+			if (trackItem.components[c].matchName === $._PPP_.REFRAME_V2_MATCH_NAME) { comp = trackItem.components[c]; }
+		}
+		if (!comp) { throw new Error('Reframe effect was not added to ' + trackItem.name); }
+
+		var props = $._PPP_.REFRAME_V2_PROPS;
+		if (comp.properties.numItems !== props.length) {
+			throw new Error('Insta360 Reframe V2 has ' + comp.properties.numItems + ' properties, expected ' + props.length + '. Plugin version changed?');
+		}
+		for (var p = 0; p < props.length; p++) {
+			var prop = comp.properties[props[p][0]];
+			if (props[p][1] !== null && prop.displayName !== props[p][1]) {
+				throw new Error('Reframe property ' + props[p][0] + ' is "' + prop.displayName + '", expected "' + props[p][1] + '". Plugin version changed?');
+			}
+			prop.setValue(props[p][2], true);
+		}
+	},
+
+	setChapterMarkers : function (projectItem, markers) {
+		var pm = projectItem.getMarkers();
+		var old = [];
+		for (var i = 0; i < pm.numMarkers; i++) {
+			if (pm[i].type === 'Segmentation') { old.push(pm[i]); }
+		}
+		for (i = 0; i < old.length; i++) { pm.deleteMarker(old[i]); }
+
+		for (i = 0; i < markers.length; i++) {
+			var m = markers[i];
+			var inSec = m.inMs / 1000.0;
+			var nm = pm.createMarker(inSec);
+			nm.name = m.name;
+			nm.end = inSec + (m.outMs - m.inMs) / 1000.0;
+			nm.comments = m.type + ',' + m.uuid + ',' + m.chapterClipFileName;
+			nm.setTypeAsSegmentation();
+			nm.setColorByIndex(m.type === 1 ? 4 : 2);
+		}
+	},
+
+	// Panel button. The open project must be the SAILVUE-V3 copy created by sailvue's
+	// "Export to Adobe Premiere Pro"; its manifest sits next to it (RACE.prproj -> RACE.sailvue-premiere.json).
+	buildFirstCutInActiveProject : function () {
+		if (!app.project || !app.project.path) {
+			alert('Open the .prproj created by sailvue first.');
+			return;
+		}
+		var manifestPath = app.project.path.replace(/\.prproj$/i, '') + '.sailvue-premiere.json';
+		if (!new File(manifestPath).exists) {
+			var picked = File.openDialog('Select the sailvue manifest (.sailvue-premiere.json)', '*.json', false);
+			if (!picked) { return; }
+			manifestPath = picked.fsName;
+		}
+		$._PPP_.updateEventPanel('First cut: using manifest ' + manifestPath);
+		var res = $._PPP_.buildFirstCut(manifestPath).split('\n');
+		var warnings = [];
+		for (var i = 1; i < res.length; i++) { if (res[i].length > 0) { warnings.push(res[i]); } }
+		if (res[0] !== 'OK') {
+			alert('Build First Cut failed:\n' + res[0] + (warnings.length ? '\n\nWarnings:\n' + warnings.join('\n') : ''));
+			return;
+		}
+		app.project.save();
+		alert('First cut built and saved.\n\nNext step: set Direction Lock on each .insv clip in bin ' +
+			'10-FOOTAGE/10-INSTA-360, one at a time (Source Settings is greyed out when several clips are selected): ' +
+			'right-click the clip > Modify > Source Settings..., tick Direction Lock, Confirm.' +
+			(warnings.length ? '\n\nWarnings:\n' + warnings.join('\n') : ''));
+	},
+
+	// Fills 01-FIRST-CUT of the open project from the manifest.
+	// Returns "OK" or "ERROR: ..." on the first line, followed by warnings, one per line.
+	buildFirstCut : function (manifestPath) {
+		var warnings = [];
+		function warn(s) { warnings.push(s); $._PPP_.updateEventPanel('First cut: ' + s); }
+		try {
+			var mf = new File(manifestPath);
+			mf.encoding = 'UTF8';
+			if (!mf.open('r')) { throw new Error('Cannot read ' + manifestPath); }
+			var manifest = eval('(' + mf.read() + ')');   // JSON written by sailvue
+			mf.close();
+			if (manifest.version !== 1) { throw new Error('Unsupported manifest version ' + manifest.version); }
+
+			// Template contract
+			var seq = null;
+			for (var s = 0; s < app.project.sequences.numSequences; s++) {
+				if (app.project.sequences[s].name === '01-FIRST-CUT') { seq = app.project.sequences[s]; }
+			}
+			if (!seq) { throw new Error('Sequence 01-FIRST-CUT not found in template'); }
+			app.project.openSequence(seq.sequenceID);
+			app.project.activeSequence = seq;
+			var v1 = seq.videoTracks[0];
+			if (v1.clips.numItems > 0) { throw new Error('01-FIRST-CUT already has clips on V1; the first cut was already built in this project'); }
+			var overlayTrack = $._PPP_.findVideoTrackByName(seq, 'sailvue');
+			var pilotTrack = $._PPP_.findVideoTrackByName(seq, 'pilots');
+			if (!overlayTrack) { throw new Error('Video track "sailvue" not found in 01-FIRST-CUT'); }
+			if (!pilotTrack) { throw new Error('Video track "pilots" not found in 01-FIRST-CUT'); }
+			if (!$._PPP_.findRootBin('10-FOOTAGE')) { throw new Error('Bin 10-FOOTAGE not found in template'); }
+
+			app.enableQE();
+			var effects = qe.project.getVideoEffectList();
+			var haveReframe = false;
+			for (var e = 0; e < effects.length; e++) {
+				if (effects[e] === $._PPP_.REFRAME_V2_EFFECT_NAME) { haveReframe = true; }
+			}
+			if (!haveReframe) { throw new Error('Effect "' + $._PPP_.REFRAME_V2_EFFECT_NAME + '" is not installed'); }
+
+			var insvBin = $._PPP_.getOrCreateBinByPath('10-FOOTAGE/10-INSTA-360');
+			var pilotBin = $._PPP_.getOrCreateBinByPath('10-FOOTAGE/40-PILOTS');
+			var overlayBin = $._PPP_.getOrCreateBinByPath('10-FOOTAGE/50-INSTR-OVERLAYS');
+
+			var t = 0;
+			for (var c = 0; c < manifest.clips.length; c++) {
+				var clip = manifest.clips[c];
+				var insvItem = $._PPP_.getOrImportItem(clip.path, insvBin);
+				if (!insvItem) { warn('Cannot import ' + clip.path); continue; }
+
+				v1.overwriteClip(insvItem, t);
+				var v1Item = $._PPP_.findTrackItem(v1, insvItem, t);
+				if (!v1Item) { warn('Cannot find ' + clip.path + ' on V1 after insert'); continue; }
+				$._PPP_.applyReframe(0, v1Item);
+				// Re-read the track item after the QE change, then take its real end
+				v1Item = $._PPP_.findTrackItem(v1, insvItem, t);
+				var next = v1Item.end.seconds;
+
+				if (clip.overlay) {
+					var ovItem = $._PPP_.getOrImportItem(clip.overlay, overlayBin);
+					if (ovItem) {
+						overlayTrack.overwriteClip(ovItem, t);
+						$._PPP_.setChapterMarkers(ovItem, clip.markers);
+					} else { warn('Cannot import ' + clip.overlay); }
+				} else { warn('No overlay for ' + clip.path); }
+
+				if (clip.pilot) {
+					var plItem = $._PPP_.getOrImportItem(clip.pilot, pilotBin);
+					if (plItem) {
+						pilotTrack.overwriteClip(plItem, t);
+						$._PPP_.setChapterMarkers(plItem, clip.markers);
+					} else { warn('Cannot import ' + clip.pilot); }
+				} else { warn('No pilot clip for ' + clip.path); }
+
+				t = next;
+			}
+			return 'OK\n' + warnings.join('\n');
+		} catch (ex) {
+			return 'ERROR: ' + ex.message + (ex.line ? ' (line ' + ex.line + ')' : '') + '\n' + warnings.join('\n');
 		}
 	},
 

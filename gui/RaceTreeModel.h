@@ -190,6 +190,7 @@ public:
     Q_INVOKABLE [[nodiscard]] qint64 getIdxOffsetByMs(qint64 ms) const;
     Q_INVOKABLE [[nodiscard]] qint64 moveIdxByMs(qint64 idx, qint64 ms) const;
     Q_INVOKABLE void exportAdobeMarkers(const QString &path);
+    Q_INVOKABLE void exportToPremiere(const QString &produceFolder, const QString &prprojFile);
 
     std::list<GoProClipInfo> *getClipList()  {return &m_GoProClipInfoList;};
 
@@ -208,6 +209,9 @@ public slots:
 
     void handleMakePilotClipsStarted();
     void handleMakePilotClipsFinished(const QString &moviePathUrl, const QString &message);
+
+    void handleExportPremiereStarted();
+    void handleExportPremiereFinished(const QString &moviePathUrl, const QString &message);
 
     void handleMarkersImported();
 
@@ -244,11 +248,15 @@ signals:
     // Production related signals
     void produce(const QString &produceFolder, const QString &polarFile);
     void makePilotClips(const QString &produceFolder, const QString &polarFile);
+    void exportPremiere(const QString &produceFolder, const QString &prprojFile, const QString &polarFile, int cameraUtcOffsetMs, const QString &projectName);
     void produceStarted();
     void produceFinished(const QString &message);
 
     void makePilotClipsStarted();
     void makePilotClipsFinished(const QString &message);
+
+    void exportPremiereStarted();
+    void exportPremiereFinished(const QString &message);
 
     void exportStats(const QString &polarUrl, const QString &path);
     void exportGpx(const QString &path);

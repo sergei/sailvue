@@ -1,0 +1,157 @@
+# Export to Adobe Premiere Pro Project
+
+Build a ready-to-edit Adobe Premiere Pro project (`.prproj`) from a saved sailvue project.
+The project is based on the SAILVUE-V3 template, and its `01-FIRST-CUT` sequence is filled with:
+- the Insta360 clips,
+- the instrument overlays,
+- the pilot clips,
+- chapter markers.
+
+The Insta360 Reframe effect is applied and configured on every Insta360 clip. Direction Lock is a manual step after the build (see *Direction Lock*).
+
+## Architecture
+
+The work is split between the two existing parts of sailvue:
+
+| Step | Where | What |
+|------|-------|------|
+| 1 | **sailvue** (C++/Qt), File → `Export to Adobe Premiere Pro…` | Make any missing instrument overlays and pilot clips, copy the SAILVUE-V3 template to the chosen `.prproj`, and write a JSON manifest next to it. |
+| 2 | **User** | Open the new `.prproj` in Premiere. Premiere enables extension panels only once a project is open, so the project has to exist before the panel can run. |
+| 3 | **SailvuePanel** (CEP extension in Premiere), button `Build First Cut from sailvue…` | Fill `01-FIRST-CUT` of the open project according to the manifest, then save. |
+| 4 | **User**, in Premiere | Turn on Direction Lock in the Source Settings of each Insta360 clip, one clip at a time. |
+
+Why the work is split this way:
+- The `.prproj` format is undocumented, and the Insta360 Reframe effect is a third-party plugin. Premiere's own scripting API can create and configure everything except Direction Lock. Writing a `.prproj` from C++ would depend on internals that change with each Premiere version.
+- Direction Lock is a clip *Source Setting*, and Premiere's scripting cannot reach it. Patching the saved project file was tried and proved unreliable (see *Direction Lock*), so it stays manual.
+
+## Prerequisites
+
+- The sailvue project is saved.
+- Adobe Premiere Pro, with the Insta360 Premiere plugin installed. This provides `.insv` import and the `Insta360 Reframe V2` effect.
+- The SailvuePanel extension is installed. It doesn't need Node.js.
+- The SAILVUE-V3 template is in Premiere's user Project Templates folder, the one the New Project dialog lists:
+  `~/Documents/Adobe/Common/Assets/Project Templates/SAILVUE-V3.prproj`.
+  sailvue copies it from this fixed path; if the file isn't there, the export stops with an error before generating anything. The template must contain:
+  - the `01-FIRST-CUT` sequence, 1920×1080, at the frame rate of the footage;
+  - video tracks named `sailvue` (instrument overlays) and `pilots` (pilot clips). Premiere's scripting cannot add tracks, so the template must provide them;
+  - the bin `10-FOOTAGE`, with the sub-bins `10-INSTA-360`, `40-PILOTS` and `50-INSTR-OVERLAYS`. Note the hyphen in the bin name `10-INSTA-360`; the folder on disk is `10-INSTA360`. A missing sub-bin is created with `getOrCreateBinByPath`.
+
+## Usage
+
+### In sailvue
+1. File → `Export to Adobe Premiere Pro…`. This item is enabled only when the project is saved, like the other export actions.
+2. Select the produce folder. It's the same folder used by `Produce…` and `Make pilot clips…`, and holds `40-PILOTS/` and `50-INSTR-OVERLAYS/`.
+3. Choose where to save the Premiere project, e.g. `00-PROJECTS/RACE2.prproj`. The file must not already exist; sailvue checks this, and that the template exists, before generating anything.
+4. sailvue then:
+   - makes the instrument overlays (`50-INSTR-OVERLAYS/<clip>.overlay.mov`) and pilot clips (`40-PILOTS/<clip>.pilot.mov`) for every camera clip **whose file doesn't exist yet**. This is the existing skip-if-exists rule. To regenerate a clip, delete its file;
+   - writes the manifest next to the project: `RACE2.prproj` → `RACE2.sailvue-premiere.json`;
+   - copies SAILVUE-V3 to `RACE2.prproj`, the same as Premiere's *New Project from template*. The template itself is never modified.
+
+### In Premiere Pro
+1. Open `RACE2.prproj` (double-click it, or File → Open Project).
+2. In SailvuePanel, click `Build First Cut from sailvue…`. The panel finds the manifest next to the open project; if it isn't there, it asks for it.
+3. The panel builds `01-FIRST-CUT` (see below) and saves the project. It refuses a project whose `01-FIRST-CUT` already has clips on V1, so running it twice can't double the timeline.
+4. Follow the reminder in the final alert: for each `.insv` clip in bin `10-FOOTAGE/10-INSTA-360`, right-click → Modify → **Source Settings…**, tick **Direction Lock**, and Confirm. This has to be done one clip at a time: Premiere greys out Source Settings when several clips are selected.
+
+## What gets built in `01-FIRST-CUT`
+
+- **V1 / A1, Insta360 clips:** every camera clip in the sailvue project, sorted by start time and placed **back to back** with no gaps, starting at 00:00:00:00. Each clip is imported into the bin `10-FOOTAGE/10-INSTA-360`.
+- **`sailvue` track, instrument overlays:** each `<clip>.overlay.mov` starts at the same time as its Insta360 clip on V1. It's imported into `10-FOOTAGE/50-INSTR-OVERLAYS`. The overlay has the same duration as its source clip.
+- **`pilots` track, pilot clips:** each `<clip>.pilot.mov` starts at the same time as its Insta360 clip. It's imported into `10-FOOTAGE/40-PILOTS`.
+- **Chapter markers:** **clip markers** on the overlay and pilot project items only. Premiere cannot attach markers to tracks, and the `.insv` clips get **no** markers. Each sailvue chapter becomes a marker on the overlay and pilot clips of every camera clip it overlaps:
+  - **A chapter that spans several camera clips is split:** one marker per overlapped clip, each limited to that clip's range. Any part that falls in a gap between recordings has no footage and is dropped. All parts keep the chapter's `uuid`; the name gets a ` (n/N)` suffix, e.g. `Upwind 1 (1/2)` and `Upwind 1 (2/2)`. A chapter inside one clip keeps its plain name. The current `MarkerReader::makeCsvEntry` assigns a chapter only to the clip where it starts, so the manifest writer needs its own logic for this;
+  - In/Out times are relative to the start of the clip, in milliseconds;
+  - name: the chapter name;
+  - type: Segmentation;
+  - comments: `<chapterType>,<uuid>,<chapterClipFileName>`, the same format as the existing `importSailvueMarkers`;
+  - color: by chapter type, as in `importSailvueMarkers` (type 1 → 4, otherwise 2).
+- **Insta360 Reframe V2** is applied to every Insta360 clip on V1 with the following values. The plugin's default values differ when the effect is applied by script, so **all** values must be set explicitly:
+
+  | # | Property | Value | Meaning |
+  |---|----------|-------|---------|
+  | 0 | Resolution | 1 | 1080P (1920×1080) |
+  | 1 | Custom | 0,0 | |
+  | 2 | Projection | 0 | No Distortion |
+  | 3 | Preset | 2 | Dewarp |
+  | 4 | Preset | 1 | |
+  | 5 | View Control | 51.8218650817871 | |
+  | 6 | Pan | 180 | degrees |
+  | 7 | Tilt | 0 | |
+  | 8 | Roll | 0 | |
+  | 9 | FOV Control | 100 | |
+  | 10 | Distortion Control | 0.4 | |
+  | 11 | Helps | false | |
+  | 12 | Version V2.4.8 | false | |
+
+  This table is for plugin version V2.4.8. Store these values in the panel code, keyed by property index and checked against the display name. If the names don't match after a plugin update, stop with an error rather than setting the wrong properties.
+
+- **Source Settings:** left at the plugin defaults. The user turns on Direction Lock afterwards (Usage step 4).
+
+## Manifest (`<project>.sailvue-premiere.json`)
+
+```json
+{
+  "version": 1,
+  "sailvueProject": "<sailvue project name>",
+  "produceFolder": "/path/to/produce",
+  "clips": [
+    {
+      "path": "/abs/path/VID_20261213_115002_00_001.insv",
+      "startUtcMs": 1765655402000,
+      "durationMs": 457000,
+      "overlay": "/abs/path/50-INSTR-OVERLAYS/VID_20261213_115002_00_001.insv.overlay.mov",
+      "pilot": "/abs/path/40-PILOTS/VID_20261213_115002_00_001.insv.pilot.mov",
+      "markers": [
+        { "name": "Start", "inMs": 12000, "outMs": 95000, "type": 1,
+          "uuid": "2653a535-...", "chapterClipFileName": "...", "part": 1, "parts": 1 }
+      ]
+    }
+  ]
+}
+```
+
+- Clips are listed in time order. `overlay` and `pilot` are `null` if the file couldn't be produced, for example when the clip has no valid instrument epochs.
+- Chapters are already split per clip in the manifest; `part` / `parts` describe the split, and the name already carries the ` (n/N)` suffix when `parts > 1`.
+- Marker times are in milliseconds. The current marker CSV cuts them to whole seconds, and the manifest should not do that.
+- The data comes from the same sources as `MarkerReader::makeMarkers` / `makeCsvEntry` and `MovieProducer`.
+
+## Direction Lock
+
+Direction Lock is set by hand after the build. Automating it was tried and dropped.
+
+- Scripting can't reach it: it is a clip *Source Setting* of the Insta360 importer, not an effect parameter.
+- The settings live in the `.prproj` as a 708-byte base64 `<ImporterPrefs>` blob on each `.insv` `<Media>` element; byte 157 is Direction Lock. A freshly imported clip has no blob until its Source Settings are changed.
+- The spike showed that flipping byte 157 in a blob Premiere itself wrote works. The full build was different: it patched or inserted blobs on all 9 clips of a real project, and the file was verified correct, but Premiere showed Direction Lock ON for some clips and OFF for others, even after a restart. Clip 1, whose Source Settings had previously been confirmed with Direction Lock OFF, stayed OFF. No per-file store outside the project was found (Premiere media and metadata caches, plugin folders, temp folders, file attributes).
+- Editing an undocumented format that works only sometimes is worse than a short manual step, so the patch was removed.
+
+## Error handling
+
+| Condition | Behavior |
+|-----------|----------|
+| sailvue project not saved | Menu item disabled |
+| Camera clip file missing on disk | Skip the clip and log a warning; it is left out of the manifest |
+| Overlay or pilot can't be produced | `null` in the manifest; the panel leaves the gap on that track and logs it |
+| No chapters | Build the sequence without markers |
+| Chapter spans several camera clips | Split into one marker per clip (see *Chapter markers*); parts falling in gaps are dropped and logged |
+| Output `.prproj` already exists | sailvue refuses before generating anything; choose a different name |
+| `01-FIRST-CUT` already has clips on V1 | The panel refuses; the first cut was already built in this project |
+| Manifest not next to the open project | The panel asks for it |
+| Template missing | sailvue stops with an error before generating anything |
+| `01-FIRST-CUT`, `sailvue`, `pilots` or `10-FOOTAGE` not found in the open project | The panel aborts with a message naming what is missing |
+| `Insta360 Reframe V2` not installed, or property names don't match | Abort before changing anything |
+
+## Spike results (2026-12-14, Premiere 26.5.4, Insta360 Reframe V2.4.8)
+
+| Item | Scriptable? | How |
+|------|-------------|-----|
+| Apply effect | yes | QE DOM: `qe.project.getVideoEffectByName("Insta360 Reframe V2")` → `qeTrackItem.addVideoEffect()`; matchName `AE.ADBE Insta360 Reframe V2` |
+| All 13 effect properties | yes | `trackItem.components[i].properties[j].setValue(v, true)`; the values read back correctly and the render matches the manually configured clip |
+| Direction Lock | not via the API | Patching byte 157 of `ImporterPrefs` worked in the spike but not in the full build; now a manual step (see *Direction Lock*) |
+
+## Decisions
+
+- Chapter markers go on the overlay and pilot clips only, never on the `.insv` clips.
+- A chapter that spans several camera clips is split across them.
+- sailvue does not launch Premiere. The user opens Premiere and clicks the panel button.
+- Direction Lock is a manual step after the build; the panel's final alert says how.
+- sailvue creates the `.prproj` from the template, because Premiere enables extension panels only once a project is open.

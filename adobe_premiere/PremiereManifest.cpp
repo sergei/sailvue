@@ -1,0 +1,173 @@
+#include "PremiereManifest.h"
+
+#include <algorithm>
+#include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+
+namespace fs = std::filesystem;
+
+fs::path PremiereManifest::overlayPath(const fs::path &produceFolder, const std::string &clipFileName) {
+    // Same naming as MovieProducer::makeOverlaysForAllClips
+    return produceFolder / "50-INSTR-OVERLAYS" / fs::path(clipFileName + ".overlay.mov").filename();
+}
+
+fs::path PremiereManifest::pilotPath(const fs::path &produceFolder, const std::string &clipFileName) {
+    // Same naming as MovieProducer::makePilotClips
+    return produceFolder / "40-PILOTS" / fs::path(clipFileName + ".pilot.mov").filename();
+}
+
+fs::path PremiereManifest::manifestPathFor(const fs::path &prprojFile) {
+    auto p = prprojFile;
+    p.replace_extension(".sailvue-premiere.json");
+    return p;
+}
+
+static std::optional<std::string> existingOrNull(const fs::path &p) {
+    if (fs::exists(p)) {
+        return p.string();
+    }
+    return std::nullopt;
+}
+
+std::vector<ManifestClip> PremiereManifest::build(const std::list<Chapter *> &chapters,
+                                                  const std::vector<InstrumentInput> &instrDataVector,
+                                                  const std::list<CameraClipInfo *> &cameraClips,
+                                                  const fs::path &produceFolder,
+                                                  int64_t timeAdjustmentMs,
+                                                  std::vector<std::string> *warnings) {
+    auto warn = [warnings](const std::string &msg) {
+        if (warnings) warnings->push_back(msg);
+    };
+
+    // Clips in time order, skipping missing files
+    std::vector<CameraClipInfo *> clips;
+    for (auto *clip: cameraClips) {
+        fs::path clipPath = produceFolder / clip->getFileName();  // absolute file names stay as they are
+        if (!fs::exists(clipPath)) {
+            warn("Clip file " + clipPath.string() + " does not exist, skipping");
+            continue;
+        }
+        clips.push_back(clip);
+    }
+    std::stable_sort(clips.begin(), clips.end(), [](const CameraClipInfo *a, const CameraClipInfo *b) {
+        return a->getClipStartUtcMs() < b->getClipStartUtcMs();
+    });
+
+    std::vector<ManifestClip> result;
+    for (auto *clip: clips) {
+        ManifestClip mc;
+        mc.path = (produceFolder / clip->getFileName()).string();
+        mc.startUtcMs = clip->getClipStartUtcMs();
+        mc.durationMs = clip->getClipEndUtcMs() - clip->getClipStartUtcMs();
+        mc.overlay = existingOrNull(overlayPath(produceFolder, clip->getFileName()));
+        mc.pilot = existingOrNull(pilotPath(produceFolder, clip->getFileName()));
+        if (!mc.overlay) warn("No overlay for " + clip->getFileName());
+        if (!mc.pilot) warn("No pilot clip for " + clip->getFileName());
+        result.push_back(mc);
+    }
+
+    for (const auto *chapter: chapters) {
+        if (chapter->getStartIdx() >= instrDataVector.size() || chapter->getEndIdx() >= instrDataVector.size()) {
+            warn("Chapter " + chapter->getName() + " has out of range epochs, skipping");
+            continue;
+        }
+        auto chStart = int64_t(instrDataVector[chapter->getStartIdx()].utc.getUnixTimeMs()) - timeAdjustmentMs;
+        auto chEnd = int64_t(instrDataVector[chapter->getEndIdx()].utc.getUnixTimeMs()) - timeAdjustmentMs;
+
+        // Find the parts: intersections with each clip
+        struct Part { size_t clipIdx; int64_t s; int64_t e; };
+        std::vector<Part> parts;
+        int64_t covered = 0;
+        for (size_t i = 0; i < clips.size(); i++) {
+            auto cs = int64_t(clips[i]->getClipStartUtcMs());
+            auto ce = int64_t(clips[i]->getClipEndUtcMs());
+            auto s = std::max(cs, chStart);
+            auto e = std::min(ce, chEnd);
+            if (s < e) {
+                parts.push_back({i, s, e});
+                covered += e - s;
+            }
+        }
+        if (parts.empty()) {
+            warn("Chapter " + chapter->getName() + " is not covered by any clip, skipping");
+            continue;
+        }
+        if (covered < chEnd - chStart) {
+            warn("Chapter " + chapter->getName() + " is partly outside of clips; uncovered part dropped");
+        }
+
+        int n = 1;
+        int total = int(parts.size());
+        for (const auto &part: parts) {
+            ManifestMarker m;
+            m.name = total > 1 ? chapter->getName() + " (" + std::to_string(n) + "/" + std::to_string(total) + ")"
+                               : chapter->getName();
+            auto cs = int64_t(clips[part.clipIdx]->getClipStartUtcMs());
+            m.inMs = uint64_t(part.s - cs);
+            m.outMs = uint64_t(part.e - cs);
+            m.type = int(chapter->getChapterType());
+            m.uuid = chapter->getUuid().toStdString();
+            m.chapterClipFileName = chapter->getChapterClipFileName();
+            m.part = n;
+            m.parts = total;
+            result[part.clipIdx].markers.push_back(m);
+            n++;
+        }
+    }
+
+    for (auto &mc: result) {
+        std::stable_sort(mc.markers.begin(), mc.markers.end(),
+                         [](const ManifestMarker &a, const ManifestMarker &b) { return a.inMs < b.inMs; });
+    }
+    return result;
+}
+
+static QJsonValue optString(const std::optional<std::string> &s) {
+    return s ? QJsonValue(QString::fromStdString(*s)) : QJsonValue(QJsonValue::Null);
+}
+
+void PremiereManifest::write(const std::vector<ManifestClip> &clips,
+                             const fs::path &jsonFile,
+                             const std::string &sailvueProject,
+                             const fs::path &produceFolder) {
+    QJsonArray jClips;
+    for (const auto &c: clips) {
+        QJsonArray jMarkers;
+        for (const auto &m: c.markers) {
+            QJsonObject jm;
+            jm["name"] = QString::fromStdString(m.name);
+            jm["inMs"] = qint64(m.inMs);
+            jm["outMs"] = qint64(m.outMs);
+            jm["type"] = m.type;
+            jm["uuid"] = QString::fromStdString(m.uuid);
+            jm["chapterClipFileName"] = QString::fromStdString(m.chapterClipFileName);
+            jm["part"] = m.part;
+            jm["parts"] = m.parts;
+            jMarkers.append(jm);
+        }
+        QJsonObject jc;
+        jc["path"] = QString::fromStdString(c.path);
+        jc["startUtcMs"] = qint64(c.startUtcMs);
+        jc["durationMs"] = qint64(c.durationMs);
+        jc["overlay"] = optString(c.overlay);
+        jc["pilot"] = optString(c.pilot);
+        jc["markers"] = jMarkers;
+        jClips.append(jc);
+    }
+
+    QJsonObject root;
+    root["version"] = MANIFEST_VERSION;
+    root["sailvueProject"] = QString::fromStdString(sailvueProject);
+    root["produceFolder"] = QString::fromStdString(produceFolder.string());
+    root["clips"] = jClips;
+
+    fs::create_directories(jsonFile.parent_path());
+    QFile f(QString::fromStdString(jsonFile.string()));
+    if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+        throw std::runtime_error("Cannot write " + jsonFile.string());
+    }
+    f.write(QJsonDocument(root).toJson(QJsonDocument::Indented));
+    f.close();
+}
