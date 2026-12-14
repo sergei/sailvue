@@ -188,9 +188,16 @@ def decode_time(line):
     return time_from, time_to
 
 
+def encode_time(t):
+    """ Encodes SRT time stamp such as 00:03:20,476
+    """
+    return f"{t.strftime('%H:%M:%S')},{t.microsecond // 1000:03d}"
+
+
 def make_chapter(number, start_time, end_time, text, file_name, speaker):
     audio = MP3(file_name)
-    mp3_duration_sec = timedelta(seconds=audio.info.length)
+    # Round up to whole milliseconds, so the subtitle is never shorter than the audio
+    mp3_duration_sec = timedelta(milliseconds=math.ceil(audio.info.length * 1000))
     text_hash = os.path.splitext(os.path.basename(file_name))[0].split('-')[2]
     return {
         'number': number,
@@ -271,7 +278,7 @@ def make_voiceover(param):
         for chapter in chapters:
             srt_output_file.write(f"{chapter['number']}\n")
             srt_output_file.write(
-                f"{chapter['start_time'].strftime('%H:%M:%S,000')} --> {chapter['end_time'].strftime('%H:%M:%S,000')}\n")
+                f"{encode_time(chapter['start_time'])} --> {encode_time(chapter['end_time'])}\n")
             if chapter['speaker'] is not None:
                 srt_output_file.write(f"[{chapter['speaker']}]: ")
             srt_output_file.write(f"{chapter['text']}\n\n")
