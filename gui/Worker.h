@@ -35,6 +35,7 @@ public slots:
     void stopWork() ;
     void produce(const QString &moviePathUrl, const QString &polarUrl);
     void makePilotClips(const QString &produceFolder, const QString &polarFile);
+    void exportPremiere(const QString &produceFolder, const QString &prprojFile, const QString &polarFile, int cameraUtcOffsetMs, const QString &projectName);
     void exportStats(const QString &polarUrl, const QString &path);
     void exportGpx(const QString &path);
     void exportExpeditionCsv(const QString &path);
@@ -46,6 +47,9 @@ signals:
 
     void makePilotClipsStarted();
     void makePilotClipsFinished(const QString &moviePathUrl, const QString &message);
+
+    void exportPremiereStarted();
+    void exportPremiereFinished(const QString &moviePathUrl, const QString &message);
 
     void produceStarted();
     void produceFinished(const QString &moviePathUrl, const QString &message);

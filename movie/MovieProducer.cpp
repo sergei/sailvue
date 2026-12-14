@@ -55,6 +55,11 @@ void MovieProducer::makePilotClips(std::list<CameraClipInfo *> &rCameraClipsList
 
     auto clipBaseName = std::filesystem::path(clip->getFileName()).filename();
     auto pilotClipName = std::filesystem::path(clip->getFileName() + ".pilot.mov").filename();
+    // Skip if file already exists (delete it to regenerate)
+    if (std::filesystem::exists(raceFolder / pilotClipName)) {
+      std::cout << "Pilot clip " << raceFolder / pilotClipName << " already exists, skipping" << std::endl;
+      continue;
+    }
 
     uint64_t startTimeMs = clip->getInstrData()->front().utc.getUnixTimeMs();
     uint64_t endTimeMs = clip->getInstrData()->back().utc.getUnixTimeMs();

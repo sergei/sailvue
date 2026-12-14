@@ -46,6 +46,7 @@ add_executable (TestPolars
         ../movie/PilotClipOverlayMaker.cpp
         ../movie/MovieProducer.cpp
         ../adobe_premiere/MarkerReader.cpp
+        ../adobe_premiere/PremiereManifest.cpp
         ../Insta360/Insta360.cpp
         ../cameras/CameraBase.cpp
         ../ffmpeg/FFMpeg.cpp
@@ -56,6 +57,7 @@ add_executable (TestPolars
         test_median.cpp
         test_overlays.cpp
         test_adobe_markers.cpp
+        test_premiere_manifest.cpp
         test_n2k.cpp
         test_surf_detector.cpp
         )

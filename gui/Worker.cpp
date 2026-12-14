@@ -2,6 +2,7 @@
 
 #include <QCoreApplication>
 #include <QUrl>
+#include <QStandardPaths>
 #include <qsettings.h>
 #include "Worker.h"
 #include "n2k/YdvrReader.h"
@@ -12,6 +13,7 @@
 #include "navcomputer/Calibration.h"
 #include "n2k/ExpeditionReader.h"
 #include "adobe_premiere/MarkerReader.h"
+#include "adobe_premiere/PremiereManifest.h"
 #include "Insta360/Insta360.h"
 
 #include <map>
@@ -141,6 +143,77 @@ void Worker::makePilotClips(const QString &moviePathUrl, const QString &polarUrl
 
   emit makePilotClipsFinished(moviePathUrl, "Done making pilot clips");
 
+}
+
+void Worker::exportPremiere(const QString &moviePathUrl, const QString &prprojUrl, const QString &polarUrl,
+                            int cameraUtcOffsetMs, const QString &projectName) {
+  std::cout << "exportPremiere " << moviePathUrl.toStdString() << " -> " << prprojUrl.toStdString() << std::endl;
+
+  std::string moviePath = QUrl(moviePathUrl).toLocalFile().toStdString();
+  std::string polarPath = QUrl(polarUrl).toLocalFile().toStdString();
+  std::filesystem::path prprojFile = QUrl(prprojUrl).toLocalFile().toStdString();
+  if (prprojFile.extension() != ".prproj") {
+    prprojFile += ".prproj";
+  }
+  auto manifestFile = PremiereManifest::manifestPathFor(prprojFile);
+
+  // SAILVUE-V3 lives in Premiere's user Project Templates folder
+  std::filesystem::path templateFile =
+      QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation).toStdString();
+  templateFile /= "Adobe/Common/Assets/Project Templates/SAILVUE-V3.prproj";
+
+  emit exportPremiereStarted();
+
+  // Check before the long overlay/pilot generation
+  if (std::filesystem::exists(prprojFile)) {
+    emit exportPremiereFinished(moviePathUrl, QString("Export refused: %1 already exists. Choose a different name.")
+        .arg(QString::fromStdString(prprojFile.string())));
+    return;
+  }
+  if (!std::filesystem::exists(templateFile)) {
+    emit exportPremiereFinished(moviePathUrl, QString("Export failed: template %1 not found.")
+        .arg(QString::fromStdString(templateFile.string())));
+    return;
+  }
+
+  computeStats(polarUrl);
+
+  // Overlays and pilot clips are made only if their files don't exist yet
+  MovieProducer movieProducer(moviePath, polarPath, m_rGoProClipInfoList, m_rInstrDataVector, m_rPerformanceMap,
+                              m_RaceDataList, *this);
+  movieProducer.makeOverlaysForAllClips(m_rCameraClipsList);
+  movieProducer.makePilotClips(m_rCameraClipsList);
+
+  // Chapters of all races
+  std::list<Chapter *> chapters;
+  for (auto race: m_RaceDataList) {
+    for (auto chapter: race->getChapters()) {
+      chapters.push_back(chapter);
+    }
+  }
+
+  std::vector<std::string> warnings;
+  auto clips = PremiereManifest::build(chapters, m_rInstrDataVector, m_rCameraClipsList, moviePath,
+                                       cameraUtcOffsetMs, &warnings);
+  for (const auto &w: warnings) {
+    std::cerr << "exportPremiere: " << w << std::endl;
+  }
+
+  QString message;
+  try {
+    PremiereManifest::write(clips, manifestFile, projectName.toStdString(), moviePath);
+    std::filesystem::create_directories(prprojFile.parent_path());
+    std::filesystem::copy_file(templateFile, prprojFile);
+    message = QString("Created %1 with %2 clips.\nOpen it in Premiere Pro and click 'Build First Cut from sailvue' in SailvuePanel.")
+        .arg(QString::fromStdString(prprojFile.string())).arg(clips.size());
+    if (!warnings.empty()) {
+      message += QString("\n%1 warning(s), see the log").arg(warnings.size());
+    }
+  } catch (const std::exception &e) {
+    message = QString("Export failed: ") + e.what();
+  }
+
+  emit exportPremiereFinished(moviePathUrl, message);
 }
 
 void Worker::produce(const QString &moviePathUrl, const QString &polarUrl) {
