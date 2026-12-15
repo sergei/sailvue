@@ -60,6 +60,7 @@ add_executable (TestPolars
         test_premiere_manifest.cpp
         test_n2k.cpp
         test_surf_detector.cpp
+        test_insta360.cpp
         )
 
 target_include_directories(TestPolars PUBLIC

@@ -8,11 +8,41 @@ import sails
 import QtQuick.Controls.Fusion
 
 Rectangle {
+    id: raceVideoRoot
     anchors.fill: parent
+    clip: true
     required property var raceModel
     color: "#848282"
 
-    GoProMediaPlayer {
+    // View direction of the reprojected 360 video, degrees
+    property real viewYaw: 0
+    property real viewPitch: 0
+    property real viewRoll: 0
+    property real viewHfov: 90
+    readonly property real defaultHfov: 90
+    readonly property real minHfov: 30
+    readonly property real maxHfov: 150
+
+    function loadView() {
+        let v = raceModel.insta360View
+        viewYaw = v.yaw
+        viewPitch = v.pitch
+        viewRoll = v.roll
+        viewHfov = v.hfov
+    }
+
+    function commitView() {
+        raceModel.setInsta360View(viewYaw, viewPitch, viewRoll, viewHfov)
+    }
+
+    Component.onCompleted: loadView()
+
+    Connections {
+        target: raceModel
+        function onInsta360ViewChanged() { loadView() }
+    }
+
+    ClipMediaPlayer {
         id: mediaplayer
         model: raceModel
 
@@ -43,71 +73,132 @@ Rectangle {
 
     }
 
+    // Decodes the dual fisheye frame at its native size. It is not shown itself,
+    // the shader below samples it and draws the flat view.
     VideoOutput {
         id: videoOutput
-        anchors.fill: parent
+        width: 1664
+        height: 832
+        fillMode: VideoOutput.Stretch
     }
 
-    Item {
-        height: 50
+    ShaderEffectSource {
+        id: videoTexture
+        sourceItem: videoOutput
+        hideSource: true
+        live: true
+        visible: false
+    }
+
+    ShaderEffect {
+        id: flatView
+        // 16:9, letterboxed in the pane
+        width: Math.min(parent.width, parent.height * 16 / 9)
+        height: width * 9 / 16
+        anchors.centerIn: parent
+
+        property variant source: videoTexture
+        property real yaw: raceVideoRoot.viewYaw * Math.PI / 180
+        property real pitch: raceVideoRoot.viewPitch * Math.PI / 180
+        property real roll: raceVideoRoot.viewRoll * Math.PI / 180
+        property real hfov: raceVideoRoot.viewHfov * Math.PI / 180
+        property real aspect: width / height
+        property real lensFov: 200 * Math.PI / 180
+
+        fragmentShader: "qrc:/gui/shaders/dfisheye2flat.frag.qsb"
+
+        // Drag to look around, wheel to zoom, double-click to reset
+        MouseArea {
+            anchors.fill: parent
+            property point lastPos
+
+            onPressed: function (mouse) { lastPos = Qt.point(mouse.x, mouse.y) }
+            onPositionChanged: function (mouse) {
+                let degPerPixel = raceVideoRoot.viewHfov / flatView.width
+                let yaw = raceVideoRoot.viewYaw - (mouse.x - lastPos.x) * degPerPixel
+                // Keep yaw in [-180, 180)
+                raceVideoRoot.viewYaw = ((yaw + 180) % 360 + 360) % 360 - 180
+                let pitch = raceVideoRoot.viewPitch + (mouse.y - lastPos.y) * degPerPixel
+                raceVideoRoot.viewPitch = Math.max(-89, Math.min(89, pitch))
+                lastPos = Qt.point(mouse.x, mouse.y)
+            }
+            onReleased: raceVideoRoot.commitView()
+            onDoubleClicked: {
+                raceVideoRoot.viewYaw = 0
+                raceVideoRoot.viewPitch = 0
+                raceVideoRoot.viewRoll = 0
+                raceVideoRoot.viewHfov = raceVideoRoot.defaultHfov
+                raceVideoRoot.commitView()
+            }
+            onWheel: function (wheel) {
+                let hfov = raceVideoRoot.viewHfov - wheel.angleDelta.y / 120 * 5
+                raceVideoRoot.viewHfov = Math.max(raceVideoRoot.minHfov, Math.min(raceVideoRoot.maxHfov, hfov))
+                wheelCommitTimer.restart()
+            }
+        }
+    }
+
+    // Save the zoom once the wheel stops
+    Timer {
+        id: wheelCommitTimer
+        interval: 500
+        onTriggered: raceVideoRoot.commitView()
+    }
+
+    // Clip name and time on the top row, playback buttons centred below
+    ColumnLayout {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        anchors.margins: 20
+        anchors.margins: 10
+        spacing: 6
 
-        Button {
-            id: backOneMin
-            anchors.top: backOneSec.top
-            anchors.right: backOneSec.left
-            text: "<<"
-            onClicked: mediaplayer.moveByMs(-60 * 1000)
-        }
-        Button {
-            id: backOneSec
-            anchors.top: playButton.top
-            anchors.right: playButton.left
-            text: "<"
-            onClicked: mediaplayer.moveByMs(-1000)
-        }
-        Button {
-            id:playButton
-            anchors.horizontalCenter: parent.horizontalCenter
-            text: mediaplayer.playbackState ===  MediaPlayer.PlayingState ? qsTr("Pause") : qsTr("Play")
-            onClicked: {
-                switch(mediaplayer.playbackState) {
-                    case MediaPlayer.PlayingState: mediaplayer.pauseClip(); break;
-                    case MediaPlayer.PausedState: mediaplayer.playClip(); break;
-                    case MediaPlayer.StoppedState: mediaplayer.playClip(); break;
-                }
+        RowLayout {
+            Layout.fillWidth: true
+
+            Label {
+                id: clipNameLabel
+                Layout.fillWidth: true
+                elide: Text.ElideMiddle
+                text: ""
+            }
+
+            Label {
+                id: clipPositionLabel
+                text: ""
             }
         }
-        Button {
-            id: forwardOneSec
-            anchors.top: playButton.top
-            anchors.left: playButton.right
-            text: ">"
-            onClicked: mediaplayer.moveByMs(1000)
-        }
-        Button {
-            id: forwardOneMin
-            anchors.top: forwardOneSec.top
-            anchors.left: forwardOneSec.right
-            text: ">>"
-            onClicked: mediaplayer.moveByMs(60 * 1000)
-        }
 
-        Label {
-            anchors.left: parent.left
-            id: clipNameLabel
-            text: ""
-        }
+        RowLayout {
+            Layout.alignment: Qt.AlignHCenter
 
-        Label {
-            anchors.right: parent.right
-            id: clipPositionLabel
-            text: ""
+            Button {
+                text: "<<"
+                onClicked: mediaplayer.moveByMs(-60 * 1000)
+            }
+            Button {
+                text: "<"
+                onClicked: mediaplayer.moveByMs(-1000)
+            }
+            Button {
+                text: mediaplayer.playbackState ===  MediaPlayer.PlayingState ? qsTr("Pause") : qsTr("Play")
+                onClicked: {
+                    switch(mediaplayer.playbackState) {
+                        case MediaPlayer.PlayingState: mediaplayer.pauseClip(); break;
+                        case MediaPlayer.PausedState: mediaplayer.playClip(); break;
+                        case MediaPlayer.StoppedState: mediaplayer.playClip(); break;
+                    }
+                }
+            }
+            Button {
+                text: ">"
+                onClicked: mediaplayer.moveByMs(1000)
+            }
+            Button {
+                text: ">>"
+                onClicked: mediaplayer.moveByMs(60 * 1000)
+            }
         }
-
     }
 
     function seekTo(idx) {

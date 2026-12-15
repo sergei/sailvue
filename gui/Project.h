@@ -44,6 +44,21 @@ public:
 
     void setPolarPath(const QString &path);
 
+    // Insta360 preview view direction, degrees
+    void setInsta360View(double yaw, double pitch, double roll, double hfov){
+        if ( yaw == m_viewYaw && pitch == m_viewPitch && roll == m_viewRoll && hfov == m_viewHfov )
+            return;
+        m_viewYaw = yaw;
+        m_viewPitch = pitch;
+        m_viewRoll = roll;
+        m_viewHfov = hfov;
+        m_isDirty = true;
+    }
+    [[nodiscard]] double viewYaw() const { return m_viewYaw; }
+    [[nodiscard]] double viewPitch() const { return m_viewPitch; }
+    [[nodiscard]] double viewRoll() const { return m_viewRoll; }
+    [[nodiscard]] double viewHfov() const { return m_viewHfov; }
+
     [[nodiscard]] QString projectName() const{
         return m_projectName;
     }
@@ -100,6 +115,10 @@ private:
     QString m_nmeaPath = "";
     QString m_logsType = "";
     QString m_polarPath = "";
+    double m_viewYaw = 0;
+    double m_viewPitch = 0;
+    double m_viewRoll = 0;
+    double m_viewHfov = 90;
     bool m_isDirty = false;
 
     bool storeProject(const QString path);

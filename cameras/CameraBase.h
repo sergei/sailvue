@@ -20,6 +20,9 @@ public:
     [[nodiscard]] int getWidth() const { return m_width; }
     [[nodiscard]] int getHeight() const { return m_height; }
     std::list<InstrumentInput> *getInstrData() {return m_pInstrDataList;};
+    // File played by the preview player, empty if the clip has no preview
+    [[nodiscard]] const std::string &getPreviewFileName() const { return m_previewFileName; }
+    void setPreviewFileName(const std::string &fileName) { m_previewFileName = fileName; }
 
 protected:
     const std::string m_clipFileName;
@@ -28,6 +31,7 @@ protected:
     uint64_t m_ulClipStartUtcMs = 0;
     uint64_t m_ulClipEndUtcMs = 0;
     std::list<InstrumentInput> *m_pInstrDataList = nullptr;
+    std::string m_previewFileName;
 };
 
 class CameraBase {
@@ -46,6 +50,8 @@ protected:
                                      const std::filesystem::path &summaryDir);
     // Returns width, height
     virtual std::tuple<int , int >  readClipFile(const std::string &clipFileName, std::list<InstrumentInput> &listInputs) = 0;
+    // Returns the file the preview player should play for the clip, empty if there is none
+    virtual std::string findPreviewFile(const std::string &clipFileName) { return clipFileName; }
 
 
 protected:

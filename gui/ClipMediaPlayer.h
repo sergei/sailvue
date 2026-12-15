@@ -1,21 +1,22 @@
-#ifndef SAILVUE_GOPROMEDIAPLAYER_H
-#define SAILVUE_GOPROMEDIAPLAYER_H
+#ifndef SAILVUE_CLIPMEDIAPLAYER_H
+#define SAILVUE_CLIPMEDIAPLAYER_H
 
 #include <QMediaPlayer>
 #include <QtQmlIntegration>
 
 #include "RaceTreeModel.h"
 
-class GoProMediaPlayer : public QMediaPlayer {
+// Plays the camera clips in sync with the race path.
+// For each clip it plays the clip's preview file (for Insta360 the LRV proxy).
+class ClipMediaPlayer : public QMediaPlayer {
 Q_OBJECT
     QML_ELEMENT
     QML_ADDED_IN_MINOR_VERSION(1)
     Q_PROPERTY(RaceTreeModel *model READ model WRITE setModel NOTIFY modelChanged)
 
 public:
-    explicit GoProMediaPlayer(QObject *parent = nullptr);
+    explicit ClipMediaPlayer(QObject *parent = nullptr);
 
-    Q_INVOKABLE void setClip(const QUrl &clip, qint64 position);
     Q_INVOKABLE void seekTo(qint64 idx);
     Q_INVOKABLE void moveByMs(qint64 ms);
     [[nodiscard]] RaceTreeModel *model() const { return m_pRaceTreeModel; }
@@ -27,22 +28,23 @@ public Q_SLOTS:
 
 private:
     RaceTreeModel *m_pRaceTreeModel= nullptr;
-    enum GoProState
+    enum ClipState
     {
-        GoProStoppedState,
-        GoProPlayingState,
-        GoProPausedState
+        ClipStoppedState,
+        ClipPlayingState,
+        ClipPausedState
     };
 
-    static std::string ToString(GoProState state);
+    static std::string ToString(ClipState state);
     static std::string ToString(QMediaPlayer::PlaybackState state);
     static std::string ToString(QMediaPlayer::MediaStatus state);
 
-    GoProState m_goProState = GoProStoppedState;
+    ClipState m_clipState = ClipStoppedState;
     QUrl m_newClip = QUrl();
     qint64 m_NewPosition = -1;
-    const GoProClipInfo *m_pCurrentClipInfo = nullptr;
+    const CameraClipInfo *m_pCurrentClipInfo = nullptr;
 
+    void setClip(const CameraClipInfo *clip, qint64 position);
     void playNextClip();
     void updateRaceIdx(qint64 position);
 
@@ -60,10 +62,8 @@ private slots:
     void processPositionChanged(qint64 position);
 
     static void processSourceChanged(const QUrl &media);
-    static void processBufferProgressChanged(float progress);
-    static void processPlayingChanged(bool playing);
     static void processErrorOccurred(QMediaPlayer::Error error, const QString &errorString);
 };
 
 
-#endif //SAILVUE_GOPROMEDIAPLAYER_H
+#endif //SAILVUE_CLIPMEDIAPLAYER_H

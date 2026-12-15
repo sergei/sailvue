@@ -53,6 +53,7 @@ find_package(Qt6 COMPONENTS Quick)
 find_package(Qt6 COMPONENTS Positioning)
 find_package(Qt6 COMPONENTS Location)
 find_package(Qt6 REQUIRED COMPONENTS Multimedia)
+find_package(Qt6 REQUIRED COMPONENTS ShaderTools)
 
 # For profiling
 #set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -O0    -fno-omit-frame-pointer -mno-omit-leaf-frame-pointer")
@@ -251,6 +252,12 @@ qt_add_resources(sailvue "app_images"
         "images/icons8-delete-button-50.png"
 )
 
+qt6_add_shaders(sailvue "shaders"
+        PREFIX "/"
+        FILES
+        "gui/shaders/dfisheye2flat.frag"
+)
+
 # Suppress policy warning
 qt_policy(
         SET QTP0001 NEW
@@ -261,8 +268,8 @@ qt_add_qml_module(sailvue
         VERSION 1.0
         SOURCES gui/RaceTreeModel.h
         SOURCES gui/RaceTreeModel.cpp
-        SOURCES gui/GoProMediaPlayer.h
-        SOURCES gui/GoProMediaPlayer.cpp
+        SOURCES gui/ClipMediaPlayer.h
+        SOURCES gui/ClipMediaPlayer.cpp
         SOURCES gui/PgnSrcTreeModel.h
         SOURCES gui/PgnSrcTreeModel.cpp
         SOURCES gui/ChapterTypes.h

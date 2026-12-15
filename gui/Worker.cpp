@@ -87,6 +87,7 @@ void Worker::readData(const QString &goproDir, const QString &insta360Dir, const
         m_pCamera->processClipsDir(stInsta360Dir, stCacheDir);
 
         m_rInstrDataVector.clear();
+        m_rCameraClipsList.clear();
         for (auto clip: m_pCamera->getClipList()) {
             m_rCameraClipsList.push_back(clip);
             clipCount++;

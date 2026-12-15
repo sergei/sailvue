@@ -37,6 +37,10 @@ void CameraBase::processClipsDir(const std::string &stClipsDir, const std::strin
         }
     }
 
+    for( auto clip : m_clipInfoList ){
+        clip->setPreviewFileName(findPreviewFile(clip->getFileName()));
+    }
+
     // Sort the list by start time
     m_clipInfoList.sort([](const CameraClipInfo *a, const CameraClipInfo *b) {
         return a->getClipStartUtcMs() < b->getClipStartUtcMs();

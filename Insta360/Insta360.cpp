@@ -6,6 +6,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 
+#include <filesystem>
 #include "Insta360.h"
 
 Insta360::Insta360(InstrDataReader &rInstrDataReader, IProgressListener &rProgressListener):
@@ -13,6 +14,31 @@ Insta360::Insta360(InstrDataReader &rInstrDataReader, IProgressListener &rProgre
 {
 }
 
+std::string Insta360::findLrvProxy(const std::string &insvFileName) {
+    std::filesystem::path insv(insvFileName);
+    std::string name = insv.stem().string();   // VID_20261213_115002_00_001
+    const std::string vidPrefix = "VID_";
+    const std::string lensTag = "_00_";
+    auto lensPos = name.rfind(lensTag);
+    if ( name.rfind(vidPrefix, 0) != 0 || lensPos == std::string::npos ){
+        return "";
+    }
+    std::string lrvName = "LRV_" + name.substr(vidPrefix.size(), lensPos - vidPrefix.size())
+            + "_01_" + name.substr(lensPos + lensTag.size()) + ".lrv";
+    std::filesystem::path lrv = insv.parent_path() / lrvName;
+    if ( std::filesystem::is_regular_file(lrv) ){
+        return lrv.string();
+    }
+    return "";
+}
+
+std::string Insta360::findPreviewFile(const std::string &clipFileName) {
+    std::string lrv = findLrvProxy(clipFileName);
+    if ( lrv.empty() ){
+        std::cerr << "No LRV proxy found for " << clipFileName << ", no preview for this clip" << std::endl;
+    }
+    return lrv;
+}
 
 #define READ 0
 #define WRITE 1

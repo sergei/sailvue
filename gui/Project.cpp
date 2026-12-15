@@ -34,6 +34,12 @@ void Project::fromJson(const QJsonObject &json){
         setInsta360Path(v.toString());
     }
 
+    if(  QJsonValue v = json["insta360View"]; v.isObject()){
+        QJsonObject view = v.toObject();
+        setInsta360View(view["yaw"].toDouble(0), view["pitch"].toDouble(0),
+                        view["roll"].toDouble(0), view["hfov"].toDouble(90));
+    }
+
     if(  QJsonValue v = json["nmeaPath"]; v.isString()){
         setNmeaPath(v.toString());
     }
@@ -80,6 +86,12 @@ QJsonObject Project::toJson() const {
     QJsonObject json;
     json["goproPath"] = goproPath();
     json["insta360Path"] = insta360Path();
+    QJsonObject view;
+    view["yaw"] = m_viewYaw;
+    view["pitch"] = m_viewPitch;
+    view["roll"] = m_viewRoll;
+    view["hfov"] = m_viewHfov;
+    json["insta360View"] = view;
     json["nmeaPath"] = nmeaPath();
     json["logsType"] = logsType();
 

@@ -57,6 +57,7 @@ class RaceTreeModel  : public QAbstractItemModel {
 
     Q_PROPERTY(QString goproPath READ goproPath WRITE setGoProPath NOTIFY goProPathChanged)
     Q_PROPERTY(QString insta360Path READ insta360Path WRITE setInsta360Path NOTIFY insta360PathChanged)
+    Q_PROPERTY(QVariantMap insta360View READ insta360View NOTIFY insta360ViewChanged)
 
     Q_PROPERTY(QString nmeaPath READ nmeaPath WRITE setNmeaPath NOTIFY nmeaPathChanged)
     Q_PROPERTY(QString logsType READ logsType WRITE setLogsType NOTIFY logsTypeChanged)
@@ -111,6 +112,19 @@ public:
         m_project.setInsta360Path(path);
         emit insta360PathChanged();
         emit isDirtyChanged();
+    }
+
+    Q_INVOKABLE void setInsta360View(double yaw, double pitch, double roll, double hfov){
+        bool wasDirty = m_project.isDirty();
+        m_project.setInsta360View(yaw, pitch, roll, hfov);
+        emit insta360ViewChanged();
+        if ( m_project.isDirty() != wasDirty )
+            emit isDirtyChanged();
+    }
+
+    [[nodiscard]] QVariantMap insta360View() const {
+        return {{"yaw", m_project.viewYaw()}, {"pitch", m_project.viewPitch()},
+                {"roll", m_project.viewRoll()}, {"hfov", m_project.viewHfov()}};
     }
 
     void setNmeaPath(const QString &path){
@@ -192,7 +206,7 @@ public:
     Q_INVOKABLE void exportAdobeMarkers(const QString &path);
     Q_INVOKABLE void exportToPremiere(const QString &produceFolder, const QString &prprojFile);
 
-    std::list<GoProClipInfo> *getClipList()  {return &m_GoProClipInfoList;};
+    std::list<CameraClipInfo *> *getCameraClipList()  {return &m_CameraClipsList;};
 
     [[nodiscard]] Chapter *getSelectedChapter() const;
     [[nodiscard]] RaceData *getSelectedRace() const;
@@ -220,6 +234,7 @@ signals:
 #pragma ide diagnostic ignored "NotImplementedFunctions"
     void goProPathChanged();
     void insta360PathChanged();
+    void insta360ViewChanged();
     void isDirtyChanged();
     void projectNameChanged();
     void nmeaPathChanged();

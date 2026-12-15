@@ -371,6 +371,7 @@ void RaceTreeModel::load(const QString &path) {
         emit loadStarted();
         emit nmeaPathChanged();
         emit goProPathChanged();
+        emit insta360ViewChanged();
         emit polarPathChanged();
         emit projectNameChanged();
         emit isDirtyChanged();
