@@ -138,6 +138,7 @@ void Worker::makePilotClips(const QString &moviePathUrl, const QString &polarUrl
 
   MovieProducer movieProducer(moviePath, polarPath, m_rGoProClipInfoList, m_rInstrDataVector, m_rPerformanceMap,
                               m_RaceDataList, *this);
+  movieProducer.setCameraUtcOffsetMs(Project::cameraUtcOffset());
 
   movieProducer.makeOverlaysForAllClips(m_rCameraClipsList);
   movieProducer.makePilotClips(m_rCameraClipsList);
@@ -182,6 +183,7 @@ void Worker::exportPremiere(const QString &moviePathUrl, const QString &prprojUr
   // Overlays and pilot clips are made only if their files don't exist yet
   MovieProducer movieProducer(moviePath, polarPath, m_rGoProClipInfoList, m_rInstrDataVector, m_rPerformanceMap,
                               m_RaceDataList, *this);
+  movieProducer.setCameraUtcOffsetMs(Project::cameraUtcOffset());
   movieProducer.makeOverlaysForAllClips(m_rCameraClipsList);
   movieProducer.makePilotClips(m_rCameraClipsList);
 
@@ -229,6 +231,7 @@ void Worker::produce(const QString &moviePathUrl, const QString &polarUrl) {
 
     MovieProducer movieProducer(moviePath, polarPath, m_rGoProClipInfoList, m_rInstrDataVector, m_rPerformanceMap,
                                 m_RaceDataList, *this);
+    movieProducer.setCameraUtcOffsetMs(Project::cameraUtcOffset());
 
     movieProducer.produce();
 

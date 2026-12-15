@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <fstream>
 #include "MovieProducer.h"
 #include "navcomputer/IProgressListener.h"
@@ -32,6 +33,38 @@ MovieProducer::MovieProducer(const std::string &path, const std::string &polarPa
   m_polars.loadPolar(polarPath);
 }
 
+std::vector<InstrumentInput> MovieProducer::clipEpochs(const CameraClipInfo *clip) const {
+  // One epoch per second of video, on an exact 1 s grid starting at the clip start.
+  // The overlay is encoded at 1 fps, so frame k is shown k seconds into the clip.
+  // Each grid point holds the latest instrument epoch at or before it, so gaps in the
+  // instrument data don't shift the frames that follow.
+  auto startUtcMs = int64_t(clip->getClipStartUtcMs()) + m_cameraUtcOffsetMs;
+  auto endUtcMs = int64_t(clip->getClipEndUtcMs()) + m_cameraUtcOffsetMs;
+
+  // First epoch at or before the clip start (or the first one after it, if there is none before)
+  auto it = std::upper_bound(m_rInstrDataVector.begin(), m_rInstrDataVector.end(), startUtcMs,
+                             [](int64_t utcMs, const InstrumentInput &epoch) {
+                               return utcMs < int64_t(epoch.utc.getUnixTimeMs());
+                             });
+  if (it != m_rInstrDataVector.begin()) {
+    --it;
+  }
+
+  std::vector<InstrumentInput> epochs;
+  if (m_rInstrDataVector.empty() || int64_t(it->utc.getUnixTimeMs()) > endUtcMs) {
+    return epochs;
+  }
+  for (int64_t gridUtcMs = startUtcMs; gridUtcMs <= endUtcMs; gridUtcMs += 1000) {
+    while (std::next(it) != m_rInstrDataVector.end() && int64_t(std::next(it)->utc.getUnixTimeMs()) <= gridUtcMs) {
+      ++it;
+    }
+    InstrumentInput epoch = *it;
+    epoch.utc = UtcTime::fromUnixTimeMs(gridUtcMs);
+    epochs.push_back(epoch);
+  }
+  return epochs;
+}
+
 void MovieProducer::makePilotClips(std::list<CameraClipInfo *> &rCameraClipsList) {
   Caffeine caffeine; // Prevent Mac from going to sleep while this variable is in scope
   std::filesystem::path raceFolder = std::filesystem::path(m_moviePath) / "40-PILOTS";
@@ -61,8 +94,13 @@ void MovieProducer::makePilotClips(std::list<CameraClipInfo *> &rCameraClipsList
       continue;
     }
 
-    uint64_t startTimeMs = clip->getInstrData()->front().utc.getUnixTimeMs();
-    uint64_t endTimeMs = clip->getInstrData()->back().utc.getUnixTimeMs();
+    const std::vector<InstrumentInput> epochs = clipEpochs(clip);
+    if (epochs.size() < 2) {
+      std::cerr << "Clip file " << clipPath << " has no instrument data, skipping" << std::endl;
+      continue;
+    }
+    uint64_t startTimeMs = epochs.front().utc.getUnixTimeMs();
+    uint64_t endTimeMs = epochs.back().utc.getUnixTimeMs();
     int totalCount = 0;
 
     // Start timing image creation
@@ -74,7 +112,7 @@ void MovieProducer::makePilotClips(std::list<CameraClipInfo *> &rCameraClipsList
                                                     m_rProgressListener);
 
     uint64_t nextEpochMs = startTimeMs;
-    for (const auto &epoch: *clip->getInstrData()) {
+    for (const auto &epoch: epochs) {
       if (epoch.utc.getUnixTimeMs() >= nextEpochMs) {
         epochsProgressListener.ffmpegProgress(nextEpochMs - startTimeMs);
         overlayMaker.addEpoch(epoch, true);
@@ -101,8 +139,9 @@ void MovieProducer::makePilotClips(std::list<CameraClipInfo *> &rCameraClipsList
         << (!overlayMaker.getImageQueue().empty() ? imageGenerationTime / overlayMaker.getImageQueue().size() : 0)
         << "ms per frame)" << std::endl;
 
-    auto presentationDuration = float(endTimeMs - startTimeMs) / 1000;
-    float overlaysFps = float(totalCount) / presentationDuration;
+    // clipEpochs() gives one epoch per second of video
+    auto presentationDuration = float(totalCount);
+    float overlaysFps = 1.0f;
 
     std::filesystem::path clipFulPathName = raceFolder / pilotClipName;
 
@@ -236,8 +275,13 @@ void MovieProducer::makeOverlaysForAllClips(std::list<CameraClipInfo *> &rCamera
     }
 
 
-    uint64_t startTimeMs = clip->getInstrData()->front().utc.getUnixTimeMs();
-    uint64_t endTimeMs = clip->getInstrData()->back().utc.getUnixTimeMs();
+    const std::vector<InstrumentInput> epochs = clipEpochs(clip);
+    if (epochs.size() < 2) {
+      std::cerr << "Clip file " << clipPath << " has no instrument data, skipping" << std::endl;
+      continue;
+    }
+    uint64_t startTimeMs = epochs.front().utc.getUnixTimeMs();
+    uint64_t endTimeMs = epochs.back().utc.getUnixTimeMs();
     int totalCount = 0;
 
     // Start timing image creation
@@ -249,7 +293,7 @@ void MovieProducer::makeOverlaysForAllClips(std::list<CameraClipInfo *> &rCamera
                                                     m_rProgressListener);
 
     uint64_t nextEpochMs = startTimeMs;
-    for (const auto &epoch: *clip->getInstrData()) {
+    for (const auto &epoch: epochs) {
       if (epoch.utc.getUnixTimeMs() >= nextEpochMs) {
         epochsProgressListener.ffmpegProgress(nextEpochMs - startTimeMs);
         overlayMaker.addEpoch(epoch, true);
@@ -276,8 +320,9 @@ void MovieProducer::makeOverlaysForAllClips(std::list<CameraClipInfo *> &rCamera
         << (!overlayMaker.getImageQueue().empty() ? imageGenerationTime / overlayMaker.getImageQueue().size() : 0)
         << "ms per frame)" << std::endl;
 
-    auto presentationDuration = float(endTimeMs - startTimeMs) / 1000;
-    float overlaysFps = float(totalCount) / presentationDuration;
+    // clipEpochs() gives one epoch per second of video
+    auto presentationDuration = float(totalCount);
+    float overlaysFps = 1.0f;
 
 
     // Convert startTimeMs from UTC to local so it matches time shown in the instrument cell

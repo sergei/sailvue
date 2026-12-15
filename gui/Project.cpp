@@ -1,3 +1,4 @@
+#include <atomic>
 #include <QJsonObject>
 #include <QJsonValue>
 #include <QFile>
@@ -190,17 +191,27 @@ double Project::twaOffset() {
     return twaOffset;
 }
 
+// The offset is read on every player position update, so keep it in memory once loaded.
+// Atomic because the worker thread reads it too.
+static std::atomic<int> s_cameraUtcOffsetMs{0};
+static std::atomic<bool> s_cameraUtcOffsetLoaded{false};
+
 void Project::setCameraUtcOffset(const int cameraUtcOffsetMs) {
     QSettings settings;
     settings.setValue(SETTINGS_CAMERA_UTC_OFFSET_MS, cameraUtcOffsetMs);
-    std::cout << "Set Camera URC offset to " << std::to_string(cameraUtcOffsetMs) << std::endl;
+    s_cameraUtcOffsetMs = cameraUtcOffsetMs;
+    s_cameraUtcOffsetLoaded = true;
+    std::cout << "Set Camera UTC offset to " << std::to_string(cameraUtcOffsetMs) << " ms" << std::endl;
 }
 
 int Project::cameraUtcOffset() {
-    QSettings settings;
-    int utcOffsetMs = settings.value(SETTINGS_CAMERA_UTC_OFFSET_MS, 0).toInt();
-    std::cout << "Use Camera URC offset of " << std::to_string(utcOffsetMs) << " ms" << std::endl;
-    return utcOffsetMs;
+    if ( !s_cameraUtcOffsetLoaded ){
+        QSettings settings;
+        s_cameraUtcOffsetMs = settings.value(SETTINGS_CAMERA_UTC_OFFSET_MS, 0).toInt();
+        s_cameraUtcOffsetLoaded = true;
+        std::cout << "Use Camera UTC offset of " << s_cameraUtcOffsetMs << " ms" << std::endl;
+    }
+    return s_cameraUtcOffsetMs;
 }
 
 

@@ -20,7 +20,9 @@ public:
     Q_INVOKABLE void seekTo(qint64 idx);
     Q_INVOKABLE void moveByMs(qint64 ms);
     [[nodiscard]] RaceTreeModel *model() const { return m_pRaceTreeModel; }
-    void setModel(RaceTreeModel *model) { m_pRaceTreeModel = model; }
+    void setModel(RaceTreeModel *model);
+    // Camera time of the current frame, -1 if no clip is loaded
+    Q_INVOKABLE [[nodiscard]] qint64 currentCameraUtcMs() const;
 
 public Q_SLOTS:
     void playClip();

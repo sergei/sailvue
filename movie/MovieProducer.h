@@ -42,6 +42,10 @@ public:
     void makePilotClips(std::list<CameraClipInfo *> &rCameraClipsList);
     void makeOverlaysForAllClips(std::list<CameraClipInfo *> &rCameraClipsList);
     std::string produceChapter(OverlayMaker &overlayMaker, Chapter &chapter, int chapterNum, int totalChapters);
+    // Instrument UTC = camera UTC + offset
+    void setCameraUtcOffsetMs(int64_t offsetMs) { m_cameraUtcOffsetMs = offsetMs; }
+    // Overlay frames of a clip: one epoch per second of video, at clip start + offset + k seconds
+    [[nodiscard]] std::vector<InstrumentInput> clipEpochs(const CameraClipInfo *clip) const;
 
 private:
     void findGoProClipFragments(std::list<ClipFragment> &clipFragments, uint64_t startUtcMs, uint64_t stopUtcMs);
@@ -50,6 +54,8 @@ private:
     bool isClipCacheValid(const std::filesystem::path &summaryFile, Chapter &chapter);
 
 private:
+
+    int64_t m_cameraUtcOffsetMs = 0;
     bool m_stopRequested = false;
     uint64_t m_totalRaceDuration = 0;
 

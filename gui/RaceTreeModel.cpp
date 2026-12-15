@@ -977,6 +977,43 @@ QString RaceTreeModel::getTimeString(uint64_t idx) const{
 
 }
 
+QVariantMap RaceTreeModel::getInstrValues(qint64 idx) const {
+    QVariantMap values;
+    if ( idx < 0 || idx >= qint64(m_InstrDataVector.size()) ){
+        values["time"] = "??:??:??";
+        values["twa"] = qQNaN();
+        values["awa"] = qQNaN();
+        return values;
+    }
+    const InstrumentInput &ii = m_InstrDataVector[idx];
+    uint64_t utcMs = ii.utc.getUnixTimeMs();
+    auto dt = QDateTime::fromMSecsSinceEpoch(qint64(utcMs));
+    values["time"] = dt.toString("hh:mm:ss.zzz").chopped(2) + " " + dt.timeZoneAbbreviation();
+    values["twa"] = ii.twa.isValid(utcMs) ? ii.twa.getDegrees() : qQNaN();
+    values["awa"] = ii.awa.isValid(utcMs) ? ii.awa.getDegrees() : qQNaN();
+    return values;
+}
+
+qint64 RaceTreeModel::gunUtcMs() const {
+    auto gunUtc = [this](const Chapter *chapter) -> qint64 {
+        if ( chapter->getChapterType() != ChapterTypes::START || chapter->getGunIdx() >= m_InstrDataVector.size() )
+            return -1;
+        return qint64(m_InstrDataVector[chapter->getGunIdx()].utc.getUnixTimeMs());
+    };
+
+    if ( const Chapter *selected = getSelectedChapter(); selected != nullptr ){
+        if ( qint64 utc = gunUtc(selected); utc >= 0 )
+            return utc;
+    }
+    if ( m_pCurrentRace != nullptr ){
+        for ( const Chapter *chapter : m_pCurrentRace->getChapters() ){
+            if ( qint64 utc = gunUtc(chapter); utc >= 0 )
+                return utc;
+        }
+    }
+    return -1;
+}
+
 void RaceTreeModel::handleProduceStarted() {
     emit produceStarted();
 }

@@ -3,6 +3,7 @@
 #include <QtCore>
 #include  <QtDebug>
 #include "ClipMediaPlayer.h"
+#include "Project.h"
 
 ClipMediaPlayer::ClipMediaPlayer(QObject *parent)
 :QMediaPlayer(parent) {
@@ -13,10 +14,30 @@ ClipMediaPlayer::ClipMediaPlayer(QObject *parent)
     connect(this, &QMediaPlayer::errorOccurred, this, &ClipMediaPlayer::processErrorOccurred);
 }
 
+void ClipMediaPlayer::setModel(RaceTreeModel *model) {
+    if ( m_pRaceTreeModel != nullptr )
+        disconnect(m_pRaceTreeModel, nullptr, this, nullptr);
+    m_pRaceTreeModel = model;
+    if ( m_pRaceTreeModel != nullptr ){
+        // Keep the frame where it is and move the instruments to the new time
+        connect(m_pRaceTreeModel, &RaceTreeModel::cameraUtcOffsetMsChanged, this, [this]() {
+            updateRaceIdx(position());
+        });
+    }
+    emit modelChanged();
+}
+
+qint64 ClipMediaPlayer::currentCameraUtcMs() const {
+    if ( m_pCurrentClipInfo == nullptr || m_newClip.isEmpty() )
+        return -1;
+    return qint64(m_pCurrentClipInfo->getClipStartUtcMs()) + position();
+}
+
+// Instrument UTC = camera UTC + offset
 void ClipMediaPlayer::updateRaceIdx(qint64 clipPositionMs) {
     if( m_pCurrentClipInfo == nullptr || m_pRaceTreeModel == nullptr )
         return;
-    uint64_t ulUtcMs = m_pCurrentClipInfo->getClipStartUtcMs() + clipPositionMs;
+    uint64_t ulUtcMs = m_pCurrentClipInfo->getClipStartUtcMs() + clipPositionMs + Project::cameraUtcOffset();
     qint64 idx = m_pRaceTreeModel->getIdxForUtc(ulUtcMs);
     if ( idx >= 0 )
         emit racePathIdxChanged(idx);
@@ -37,7 +58,8 @@ void ClipMediaPlayer::seekTo(qint64 idx) {
     if(m_pRaceTreeModel == nullptr || idx < 0 )
         return;
 
-    uint64_t currentUtcMs = m_pRaceTreeModel->getUtcForIdx(idx);
+    // Camera UTC = instrument UTC - offset
+    uint64_t currentUtcMs = m_pRaceTreeModel->getUtcForIdx(idx) - Project::cameraUtcOffset();
 
     // Find clip corresponding to idx
     for( const auto clip : *m_pRaceTreeModel->getCameraClipList()) {

@@ -201,6 +201,10 @@ public:
     Q_INVOKABLE [[nodiscard]] bool isChapterSelected() const;
     Q_INVOKABLE [[nodiscard]] QString getSelectedName() const;
     Q_INVOKABLE [[nodiscard]] QString getTimeString(uint64_t idx) const;
+    // Instrument time (with tenths of a second), TWA and AWA in degrees (NaN if invalid) at idx
+    Q_INVOKABLE [[nodiscard]] QVariantMap getInstrValues(qint64 idx) const;
+    // UTC of the gun of the selected START chapter, or of the first START chapter of the current race; -1 if none
+    Q_INVOKABLE [[nodiscard]] qint64 gunUtcMs() const;
     Q_INVOKABLE [[nodiscard]] qint64 getIdxOffsetByMs(qint64 ms) const;
     Q_INVOKABLE [[nodiscard]] qint64 moveIdxByMs(qint64 idx, qint64 ms) const;
     Q_INVOKABLE void exportAdobeMarkers(const QString &path);

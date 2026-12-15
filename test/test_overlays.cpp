@@ -388,3 +388,44 @@ TEST(MedianTests, ClipOverlayTest) {
 
 
 }
+// Overlay frames must stay on an exact 1 s grid from the clip start + offset, even when the
+// instrument data has gaps; otherwise the overlay drifts against the video.
+TEST(OverlaysTest, ClipEpochsOnOneSecondGrid) {
+    const uint64_t clipStartMs = 1797191401792;
+    const int64_t offsetMs = 4314;
+
+    // 100 ms instrument data for 30 s, with a 2.5 s gap from 10 s to 12.5 s.
+    // sow (knots) encodes the epoch time in seconds since the first epoch.
+    std::vector<InstrumentInput> iiVector;
+    const uint64_t dataStartMs = clipStartMs + offsetMs - 50;
+    for (uint64_t t = 0; t <= 30000; t += 100) {
+        if (t > 10000 && t < 12500) continue;
+        InstrumentInput ii;
+        ii.utc = UtcTime::fromUnixTimeMs(dataStartMs + t);
+        ii.sow = Speed::fromKnots(double(t) / 1000, dataStartMs + t);
+        iiVector.push_back(ii);
+    }
+
+    CameraClipInfo clip("clip.insv", clipStartMs, clipStartMs + 20000, nullptr, 1, 1);
+
+    std::string movieDir = ".";
+    std::list<GoProClipInfo> clipsList;
+    ProgressListener progressListener;
+    std::map<uint64_t, Performance> performanceVector;
+    std::list<RaceData *> raceList;
+    MovieProducer movieProducer(movieDir, "", clipsList, iiVector, performanceVector, raceList, progressListener);
+    movieProducer.setCameraUtcOffsetMs(offsetMs);
+
+    auto epochs = movieProducer.clipEpochs(&clip);
+    ASSERT_EQ(epochs.size(), 21);   // 0 s .. 20 s
+    for (size_t k = 0; k < epochs.size(); k++) {
+        EXPECT_EQ(epochs[k].utc.getUnixTimeMs(), clipStartMs + offsetMs + k * 1000) << "frame " << k;
+    }
+    // Frame 5 holds the epoch 50 ms before its grid point
+    EXPECT_NEAR(epochs[5].sow.getKnots(), 5.0, 1e-6);
+    // Frames 11 and 12 fall in the gap and hold the last epoch before it
+    EXPECT_NEAR(epochs[11].sow.getKnots(), 10.0, 1e-6);
+    EXPECT_NEAR(epochs[12].sow.getKnots(), 10.0, 1e-6);
+    // After the gap the frames are back on time
+    EXPECT_NEAR(epochs[13].sow.getKnots(), 13.0, 1e-6);
+}
