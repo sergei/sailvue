@@ -1,6 +1,6 @@
 # Adobe Premiere Pro production workflow
 
-## First cut (recommended)
+## First cut
 1. In sailvue: File → `Export to Adobe Premiere Pro...`, select the produce folder, then where to save the `.prproj`.
    Missing overlays and pilot clips are made, SAILVUE-V3 is copied to the `.prproj`, and the manifest
    `<project>.sailvue-premiere.json` is written next to it.
@@ -11,15 +11,8 @@
 
 Details: [feature-export-to-adobe-premiere-project.md](../feature-export-to-adobe-premiere-project.md)
 
-## Manual marker round trip
-1. Add video track called "sailvue" to the Adobe Premiere Pro timeline
-2. Use sailvue to generate/edit markers for the video
-3. Optionally generate the video overlays
-4. Import the markers to the Adobe Premiere Pro if marker has overlay import it too and put to the "sailvue" track
-5. Add/Edit markers in the Adobe Premiere Pro
-6. Export the markers from the Adobe Premiere Pro
-7. Import the markers to the sailvue 
-8. If necessary, repeat the process from step 2
-9. Make cuts at the markers in and out points 
+## Panel
+SailvuePanel lives in [extensions/SailvuePanel](extensions/SailvuePanel/README.md).
+[examples/SailvuePanel-full](examples/SailvuePanel-full/README.md) is a reference copy of the full Adobe sample panel; it is not installed.
 
 Scripting guide link [here](https://ppro-scripting.docsforadobe.dev/index.html)

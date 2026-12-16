@@ -8,7 +8,6 @@
 #include <QGeoPath>
 #include <QDateTime>
 #include <QItemSelection>
-#include "gopro/GoPro.h"
 #include "navcomputer/RaceData.h"
 #include "Project.h"
 #include "navcomputer/NavStatsEventsListener.h"
@@ -55,7 +54,6 @@ class RaceTreeModel  : public QAbstractItemModel {
     Q_PROPERTY(QString projectName READ projectName NOTIFY projectNameChanged)
     Q_PROPERTY(bool isDirty READ isDirty NOTIFY isDirtyChanged)
 
-    Q_PROPERTY(QString goproPath READ goproPath WRITE setGoProPath NOTIFY goProPathChanged)
     Q_PROPERTY(QString insta360Path READ insta360Path WRITE setInsta360Path NOTIFY insta360PathChanged)
     Q_PROPERTY(QVariantMap insta360View READ insta360View NOTIFY insta360ViewChanged)
 
@@ -102,11 +100,6 @@ public:
         emit isDirtyChanged();
     }
 
-    void setGoProPath(const QString &path){
-        m_project.setGoProPath(path);
-        emit goProPathChanged();
-        emit isDirtyChanged();
-    }
 
     void setInsta360Path(const QString &path){
         m_project.setInsta360Path(path);
@@ -158,7 +151,6 @@ public:
 
     [[nodiscard]] QString projectName() const { return m_project.projectName(); }
     [[nodiscard]] bool isDirty() const { return m_project.isDirty(); }
-    [[nodiscard]] QString goproPath() const{ return m_project.goproPath(); }
     [[nodiscard]] QString insta360Path() const{ return m_project.insta360Path(); }
     [[nodiscard]] QString nmeaPath() const{ return m_project.nmeaPath(); }
     [[nodiscard]] QString logsType() const{ return m_project.logsType(); }
@@ -171,7 +163,6 @@ public:
     Q_INVOKABLE void read(bool ignoreCache);
     Q_INVOKABLE void save();
     Q_INVOKABLE void saveAs(const QString &path);
-    Q_INVOKABLE void importAdobeMarkers(const QString &markersFile);
 
     Q_INVOKABLE void showRaceData();
     Q_INVOKABLE void stopDataProcessing();
@@ -181,16 +172,13 @@ public:
 
     Q_INVOKABLE void splitRace();
     Q_INVOKABLE void addChapter();
-    void addChapter(Chapter *chapter);
     Q_INVOKABLE void detectManeuvers();
-    Q_INVOKABLE void makeAnalytics();
     Q_INVOKABLE void detectSurfing(const QVariantMap &params);
     Q_INVOKABLE [[nodiscard]] QVariantMap surfParams() const;
     Q_INVOKABLE [[nodiscard]] QVariantMap defaultSurfParams() const;
     Q_INVOKABLE void updateChapter(const QString &uuid, const QString &chapterName, ChapterTypes::ChapterType chapterType,
                                    uint64_t startIdx, uint64_t endIdx, uint64_t gunIdx);
 
-    void updateChapter(Chapter *pChapter);
 
     Q_INVOKABLE void updateChapterStartIdx(uint64_t idx);
     Q_INVOKABLE void updateChapterEndIdx(uint64_t idx);
@@ -207,10 +195,7 @@ public:
     Q_INVOKABLE [[nodiscard]] qint64 gunUtcMs() const;
     Q_INVOKABLE [[nodiscard]] qint64 getIdxOffsetByMs(qint64 ms) const;
     Q_INVOKABLE [[nodiscard]] qint64 moveIdxByMs(qint64 idx, qint64 ms) const;
-    Q_INVOKABLE void exportAdobeMarkers(const QString &path);
     Q_INVOKABLE void exportToPremiere(const QString &produceFolder, const QString &prprojFile);
-    // Makes overlays and pilot clips for the clips of the current race
-    Q_INVOKABLE void makePilotClipsForRace(const QString &produceFolder);
 
     std::list<CameraClipInfo *> *getCameraClipList()  {return &m_CameraClipsList;};
 
@@ -224,21 +209,15 @@ public slots:
     void handleNewInstrDataVector();
     void handleProgress(const QString &state, int progress);
 
-    void handleProduceStarted();
-    void handleProduceFinished(const QString &moviePathUrl, const QString &message);
 
-    void handleMakePilotClipsStarted();
-    void handleMakePilotClipsFinished(const QString &moviePathUrl, const QString &message);
 
     void handleExportPremiereStarted();
     void handleExportPremiereFinished(const QString &moviePathUrl, const QString &message);
 
-    void handleMarkersImported();
 
 signals:
 #pragma clang diagnostic push
 #pragma ide diagnostic ignored "NotImplementedFunctions"
-    void goProPathChanged();
     void insta360PathChanged();
     void insta360ViewChanged();
     void isDirtyChanged();
@@ -249,7 +228,7 @@ signals:
     void twaOffsetChanged();
     void cameraUtcOffsetMsChanged();
 
-    void readData(const QString &goproDir, const QString &insta360Dir, const QString &logsType, const QString &nmeaDir, const QString &polarFile, bool ignoreCache);
+    void readData(const QString &insta360Dir, const QString &logsType, const QString &nmeaDir, const QString &polarFile, bool ignoreCache);
     void stop();
     void progressStatus(const QString &state, int progress);
     void fullPathReady(const QGeoPath fullPath);
@@ -267,14 +246,10 @@ signals:
     void raceUnSelected();
 
     // Production related signals
-    void produce(const QString &produceFolder, const QString &polarFile);
-    void makePilotClips(const QString &produceFolder, const QString &polarFile, qint64 raceStartIdx, qint64 raceEndIdx);
     void exportPremiere(const QString &produceFolder, const QString &prprojFile, const QString &polarFile, int cameraUtcOffsetMs, const QString &projectName, qint64 raceStartIdx, qint64 raceEndIdx);
-    void produceStarted();
-    void produceFinished(const QString &message);
 
-    void makePilotClipsStarted();
-    void makePilotClipsFinished(const QString &message);
+    void exportStarted();
+    void exportFinished(const QString &message);
 
     void exportPremiereStarted();
     void exportPremiereFinished(const QString &message);
@@ -282,8 +257,6 @@ signals:
     void exportStats(const QString &polarUrl, const QString &path);
     void exportGpx(const QString &path);
     void exportExpeditionCsvSignal(const QString &path);
-    void beginSimulation(const QString &addr, uint16_t port);
-    void endSimulation();
 
 #pragma clang diagnostic pop
 
@@ -294,10 +267,8 @@ private:
     Project m_project;
     TreeItem *rootItem;
     QThread workerThread;
-    QThread m_netSimThread;
     QGeoPath m_geoPath;
 
-    std::list<GoProClipInfo> m_GoProClipInfoList;
     std::list<CameraClipInfo *> m_CameraClipsList;
     std::vector<InstrumentInput> m_InstrDataVector;
     std::map<uint64_t, Performance> m_PerformanceMap;
@@ -313,10 +284,8 @@ private:
     void deleteItem(QModelIndex itemIndex);
     void deleteAllRaces();
     void computeStats();
-    void startNetworkSimulator();
     void selectFirstChapter();
 
-    void deleteChapterByUUid(const QString& uuid);
 };
 
 

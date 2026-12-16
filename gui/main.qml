@@ -109,21 +109,11 @@ ApplicationWindow {
             raceMap.onChapterDeleted(uuid)
         }
 
-        onProduceStarted: function () {
+        onExportStarted: function () {
             fileProgressDialog.open()
         }
 
-        onProduceFinished: function (message) {
-            fileProgressDialog.close()
-            finishedDialogText.text = message
-            finishedDialog.open()
-        }
-
-        onMakePilotClipsStarted: function () {
-            fileProgressDialog.open()
-        }
-
-        onMakePilotClipsFinished: function (message) {
+        onExportFinished: function (message) {
             fileProgressDialog.close()
             finishedDialogText.text = message
             finishedDialog.open()
@@ -173,29 +163,11 @@ ApplicationWindow {
             }
 
             Action {
-                text: qsTr("&Make pilot clips...")
-                onTriggered: makePilotClipsDialog.open()
-                enabled: raceTreeModel.projectName !== "Untitled"
-            }
-
-            Action {
                 text: qsTr("Export to Adobe Premiere Pro...")
                 onTriggered: exportPremiereDialog.open()
                 enabled: raceTreeModel.projectName !== "Untitled"
             }
 
-
-            Action {
-                text: qsTr("&Import Adobe Pr markers...")
-                onTriggered: importAdobeMarkersFileDialog.open()
-                enabled: raceTreeModel.projectName !== "Untitled"
-            }
-
-            Action {
-                text: qsTr("&Export Adobe Pr markers...")
-                onTriggered: exportAdobeMarkersDialog.open()
-                enabled: raceTreeModel.projectName !== "Untitled"
-            }
 
             Action {
                 text: qsTr("Export &CSV...")
@@ -215,12 +187,6 @@ ApplicationWindow {
                 enabled: raceTreeModel.projectName !== "Untitled"
             }
 
-            Action {
-                text: qsTr("&Produce...")
-                onTriggered: produceFolderDialog.open()
-                enabled: raceTreeModel.projectName !== "Untitled"
-
-            }
             MenuSeparator { }
             Action {
                 text: qsTr("&Quit")
@@ -395,17 +361,6 @@ ApplicationWindow {
     }
 
     FileDialog {
-        id: importAdobeMarkersFileDialog
-        visible: false
-        title: "Import Adone Premiere Markers"
-        fileMode: FileDialog.OpenFile
-        nameFilters: ["Adobe Pr Markers CSV (*.csv)"]
-        onAccepted: {
-            raceTreeModel.importAdobeMarkers(currentFile)
-        }
-    }
-
-    FileDialog {
         id: gpxFileDialog
         visible: false
         title: "Export GPX file"
@@ -427,40 +382,7 @@ ApplicationWindow {
         }
     }
 
-    FileDialog {
-        id: exportAdobeMarkersDialog
-        visible: false
-        title: "Export Adobe markers file"
-        fileMode: FileDialog.SaveFile
-        nameFilters: ["Adobe Pr Markers CSV (*.csv)"]
-        onAccepted: {
-            raceTreeModel.exportAdobeMarkers(currentFile)
-        }
-    }
-
     property url lastProduceFolder: StandardPaths.writableLocation(StandardPaths.DocumentsLocation) // default
-    FolderDialog {
-        id: produceFolderDialog
-        visible: false
-        title: "Select folder for produced video"
-        currentFolder: lastProduceFolder
-        onAccepted: {
-            lastProduceFolder = selectedFolder
-            raceTreeModel.produce(selectedFolder, raceTreeModel.polarPath)
-        }
-    }
-
-    FolderDialog {
-        id: makePilotClipsDialog
-        visible: false
-        title: "Select folder for pilot clips"
-        currentFolder: lastProduceFolder
-        onAccepted: {
-            lastProduceFolder = selectedFolder
-            raceTreeModel.makePilotClipsForRace(selectedFolder)
-        }
-    }
-
     FolderDialog {
         id: exportPremiereDialog
         visible: false

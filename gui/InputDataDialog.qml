@@ -27,16 +27,6 @@ Dialog {
         columns: 1
         visible: true
 
-        // GOPRO
-        Label {
-            id: goproFolderLabel
-            text: raceTreeModel.goproPath
-        }
-        Button {
-            text: "Select GOPRO folder"
-            onClicked: goProFolderDialog.open()
-        }
-
         // Insta 360
         Label {
             text: raceTreeModel.insta360Path
@@ -78,16 +68,6 @@ Dialog {
             id: ignoreCachedData
             checked: false
             text: qsTr("Ignore cached data")
-        }
-    }
-
-    FolderDialog {
-        id: goProFolderDialog
-        visible: false
-        title: "Select GOPRO folder"
-        currentFolder: raceTreeModel.goproPath
-        onAccepted: {
-            raceTreeModel.goproPath = selectedFolder
         }
     }
 

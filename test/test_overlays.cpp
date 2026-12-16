@@ -6,10 +6,7 @@
 #include "movie/PolarOverlayMaker.h"
 #include "movie/OverlayMaker.h"
 #include "movie/RudderOverlayMaker.h"
-#include "movie/TargetsOverlayMaker.h"
 #include "movie/InstrOverlayMaker.h"
-#include "navcomputer/Performance.h"
-#include "movie/PerformanceOverlayMaker.h"
 #include "movie/StartTimerOverlayMaker.h"
 #include "movie/MovieProducer.h"
 #include "movie/PilotClipOverlayMaker.h"
@@ -99,53 +96,6 @@ TEST(MedianTests, RudderTest) {
 
 }
 
-TEST(MedianTests, TargetsOverlayTest) {
-    std::vector<InstrumentInput> iiVector;
-
-    std::string iiFile = "./data/ii.csv";
-    std::cout << "Reading data file: " << iiFile << std::endl;
-    std::ifstream cache (iiFile, std::ios::in);
-    std::string line;
-    while (std::getline(cache, line)) {
-        std::stringstream ss(line);
-        std::string item;
-        std::getline(ss, item, ',');
-        InstrumentInput ii = InstrumentInput::fromString(line);
-        iiVector.push_back(ii);
-    }
-    ASSERT_FALSE(iiVector.empty());
-
-    Chapter chapter(0, iiVector.size()-1);
-    std::list<InstrumentInput> chapterEpochs;
-    for(auto & epoch: iiVector) {
-        chapterEpochs.push_back(epoch);
-    }
-
-    Polars polars;
-    polars.loadPolar("./data/polars-arkana.csv");
-
-    int movieWidth = 1920;
-    int target_ovl_width = movieWidth;
-    int target_ovl_height = 128;
-
-    int startIdx = 0;
-    int endIdx = int(iiVector.size());
-    TargetsOverlayMaker targetsOverlayMaker(polars, iiVector, target_ovl_width, target_ovl_height, 0, 0,
-                                            startIdx, endIdx);
-
-    const char *const overlayDir = "./overlays_targets";
-    std::filesystem::remove_all(overlayDir);
-    OverlayMaker overlayMaker(overlayDir, 1920, 1080);
-
-    overlayMaker.addOverlayElement(targetsOverlayMaker);
-    overlayMaker.setChapter(chapter, chapterEpochs);
-
-    for(int i = 0;  i < iiVector.size() && i < 200; i++) {
-        overlayMaker.addEpoch(iiVector[i], true);
-    }
-
-}
-
 TEST(MedianTests, InstrumentsOverlayTest) {
     std::vector<InstrumentInput> iiVector;
 
@@ -184,54 +134,6 @@ TEST(MedianTests, InstrumentsOverlayTest) {
         overlayMaker.addEpoch(iiVector[i], true);
     }
 
-}
-
-TEST(MedianTests, PerformanceOverlayTest) {
-    std::vector<InstrumentInput> iiVector;
-
-    std::string iiFile = "./data/ii.csv";
-    std::cout << "Reading data file: " << iiFile << std::endl;
-    std::ifstream cache (iiFile, std::ios::in);
-    std::string line;
-    while (std::getline(cache, line)) {
-        std::stringstream ss(line);
-        std::string item;
-        std::getline(ss, item, ',');
-        InstrumentInput ii = InstrumentInput::fromString(line);
-        iiVector.push_back(ii);
-    }
-    ASSERT_FALSE(iiVector.empty());
-
-    Chapter chapter(0, iiVector.size()-1);
-    std::list<InstrumentInput> chapterEpochs;
-    for(auto & epoch: iiVector) {
-        chapterEpochs.push_back(epoch);
-    }
-
-    Performance bad;
-    bad.raceTimeLostToTargetSec = 10;
-    bad.legTimeLostToTargetSec = 5;
-    bad.legDistLostToTargetMeters = 15;
-    bad.isValid = true;
-    Performance good;
-    good.raceTimeLostToTargetSec = -10;
-    good.legTimeLostToTargetSec = -5;
-    good.legDistLostToTargetMeters = -6;
-    good.isValid = true;
-    std::map<uint64_t, Performance> performanceMap;
-    performanceMap[iiVector[0].utc.getUnixTimeMs()] = bad;
-    performanceMap[iiVector[1].utc.getUnixTimeMs()] = good;
-
-    PerformanceOverlayMaker performanceOverlayMaker(performanceMap, 200, 200, 0, 0);
-    const char *const overlayDir = "./overlays_performance";
-    std::filesystem::remove_all(overlayDir);
-    OverlayMaker overlayMaker(overlayDir, 1920, 1080);
-
-    overlayMaker.addOverlayElement(performanceOverlayMaker);
-    overlayMaker.setChapter(chapter, chapterEpochs);
-
-    overlayMaker.addEpoch(iiVector[0], true);
-    overlayMaker.addEpoch(iiVector[1], true);
 }
 
 TEST(MedianTests, DescriptionFormatTest) {
@@ -291,14 +193,7 @@ TEST(MedianTests, StartTest) {
         overlayMaker.addEpoch(iiVector[i], true);
     }
 
-    std::list<GoProClipInfo> clipsList;
-    ProgressListener progressListener;
-    std::map<uint64_t, Performance> performanceVector;
-    std::list<RaceData *> raceList;
-    MovieProducer movieProducer(overlayDir, polarPath, clipsList, iiVector, performanceVector, raceList, progressListener );
-
-    movieProducer.produceChapter(overlayMaker, chapter, 1, 1);
-
+    ASSERT_EQ(overlayMaker.getImageQueue().size(), std::min<size_t>(iiVector.size(), 50));
 }
 TEST(MedianTests, PilotClipOverlayTest) {
     std::vector<InstrumentInput> iiVector;
@@ -338,16 +233,7 @@ TEST(MedianTests, PilotClipOverlayTest) {
         overlayMaker.addEpoch(iiVector[i], true);
     }
 
-  std::list<GoProClipInfo> clipsList;
-  ProgressListener progressListener;
-  std::map<uint64_t, Performance> performanceVector;
-  std::list<RaceData *> raceList;
-  const std::string  polarPath = "./data/polars-arkana.csv";
-  MovieProducer movieProducer(overlayDir, polarPath, clipsList, iiVector, performanceVector, raceList, progressListener );
-
-  movieProducer.produceChapter(overlayMaker, chapter, 1, 1);
-
-
+    ASSERT_EQ(overlayMaker.getImageQueue().size(), std::min<size_t>(iiVector.size(), 50));
 }
 
 TEST(MedianTests, ClipOverlayTest) {
@@ -378,12 +264,11 @@ TEST(MedianTests, ClipOverlayTest) {
 
     std::filesystem::remove_all(overlayDir);
 
-    std::list<GoProClipInfo> clipsList;
     ProgressListener progressListener;
-    std::map<uint64_t, Performance> performanceVector;
     std::list<RaceData *> raceList;
     const std::string  polarPath = "./data/polars-arkana.csv";
-    MovieProducer movieProducer(overlayDir, polarPath, clipsList, iiVector, performanceVector, raceList, progressListener );
+    const std::string movieDir = overlayDir;
+    MovieProducer movieProducer(movieDir, polarPath, iiVector, raceList, progressListener );
     movieProducer.makeOverlaysForAllClips(cameraClipsList);
 
 
@@ -409,11 +294,9 @@ TEST(OverlaysTest, ClipEpochsOnOneSecondGrid) {
     CameraClipInfo clip("clip.insv", clipStartMs, clipStartMs + 20000, nullptr, 1, 1);
 
     std::string movieDir = ".";
-    std::list<GoProClipInfo> clipsList;
     ProgressListener progressListener;
-    std::map<uint64_t, Performance> performanceVector;
     std::list<RaceData *> raceList;
-    MovieProducer movieProducer(movieDir, "", clipsList, iiVector, performanceVector, raceList, progressListener);
+    MovieProducer movieProducer(movieDir, "", iiVector, raceList, progressListener);
     movieProducer.setCameraUtcOffsetMs(offsetMs);
 
     auto epochs = movieProducer.clipEpochs(&clip);

@@ -184,20 +184,9 @@ Rectangle {
         text: "Detect maneuvers"
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.bottom: makeAnalytics.top
-        onClicked: {
-            raceModel.detectManeuvers()
-        }
-    }
-
-    Button {
-        id: makeAnalytics
-        text: "Make analytics"
-        anchors.left: parent.left
-        anchors.right: parent.right
         anchors.bottom: detectSurfing.top
         onClicked: {
-            raceModel.makeAnalytics()
+            raceModel.detectManeuvers()
         }
     }
 

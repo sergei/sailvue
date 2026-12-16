@@ -28,14 +28,6 @@ link_directories(${FFMPEG_LIBRARY_DIRS})
 
 add_definitions(${FFMPEG_CFLAGS_OTHER})
 
-# FFMPEG executbales
-set(ffmpgeg_bin ffmpeg/bin/osx/ffmpeg)
-set_source_files_properties(${ffmpgeg_bin} PROPERTIES
-        MACOSX_PACKAGE_LOCATION "MacOS")
-set(ffprobe_bin ffmpeg/bin/osx/ffprobe)
-set_source_files_properties(${ffprobe_bin} PROPERTIES
-        MACOSX_PACKAGE_LOCATION "MacOS")
-
 execute_process(
         COMMAND git rev-parse --short HEAD
         WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
@@ -91,23 +83,6 @@ set(N2K_SRC
         n2k/ExpeditionReader.h
         )
 
-set(NMEA2000_SRC
-        n2k/NMEA2000/src/NMEA2000.cpp
-        n2k/NMEA2000/src/N2kGroupFunction.cpp
-        n2k/NMEA2000/src/N2kGroupFunctionDefaultHandlers.cpp
-        n2k/NMEA2000/src/N2kMsg.cpp
-        n2k/NMEA2000/src/N2kStream.cpp
-        n2k/NMEA2000/src/N2kMessages.cpp
-        n2k/NMEA2000/src/N2kTimer.cpp
-)
-
-set(GOPRO_SRC
-        gopro/GoPro.cpp
-        gopro/GoPro.h
-        gopro/gpmf-parser/GPMF_parser.c
-        gopro/gpmf-parser/demo/GPMF_mp4reader.c
-)
-
 set(GUI_SRC
         gui/Worker.cpp
         gui/Worker.h
@@ -127,10 +102,6 @@ set(MOVIE_SRC
         movie/PolarOverlayMaker.h
         movie/StartTimerOverlayMaker.cpp
         movie/StartTimerOverlayMaker.h
-        movie/TargetsOverlayMaker.cpp
-        movie/TargetsOverlayMaker.h
-        movie/PerformanceOverlayMaker.cpp
-        movie/PerformanceOverlayMaker.h
 )
 
 set(FFMPEG_SRC
@@ -161,12 +132,6 @@ set (NAV_SRC
         movie/OverlayElement.h
         movie/OverlayMaker.cpp
         movie/OverlayMaker.h
-        net_sim/NetworkSimulator.cpp
-        net_sim/NetworkSimulator.h
-        net_sim/NMEA2000_UDP.cpp
-        net_sim/NMEA2000_UDP.h
-        net_sim/N2kDebugStream.cpp
-        net_sim/N2kDebugStream.h
         movie/RudderOverlayMaker.cpp
         movie/RudderOverlayMaker.h
         movie/PilotClipOverlayMaker.cpp
@@ -174,15 +139,13 @@ set (NAV_SRC
         magnetic/wmm.c
         magnetic/GeomagnetismLibrary.c
         magnetic/mem_file.c
-        adobe_premiere/MarkerReader.cpp adobe_premiere/MarkerReader.h adobe_premiere/PremiereManifest.cpp adobe_premiere/PremiereManifest.h adobe_premiere/ClipMarker.cpp adobe_premiere/ClipMarker.h Insta360/Insta360.cpp Insta360/Insta360.h cameras/CameraBase.cpp cameras/CameraBase.h
+        adobe_premiere/PremiereManifest.cpp adobe_premiere/PremiereManifest.h Insta360/Insta360.cpp Insta360/Insta360.h cameras/CameraBase.cpp cameras/CameraBase.h
         movie/ColorPalette.h)
 
 qt_add_executable(sailvue WIN32 MACOSX_BUNDLE
         main.cpp
 
         ${N2K_SRC}
-        ${NMEA2000_SRC}
-        ${GOPRO_SRC}
         ${GUI_SRC}
         ${MOVIE_SRC}
         ${FFMPEG_SRC}
@@ -192,16 +155,12 @@ qt_add_executable(sailvue WIN32 MACOSX_BUNDLE
         utils/Caffeine.h
 
         ${app_icon_macos}
-        ${ffmpgeg_bin}
-        ${ffprobe_bin}
 )
 
 target_include_directories(sailvue PUBLIC
         n2k/canboat/analyzer
         n2k/canboat/common
         cxxopts/include
-        gopro/gpmf-parser
-        gopro/gpmf-parser/demo
         gui
         libInterpolate/src
         )

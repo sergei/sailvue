@@ -4,121 +4,15 @@
 function onLoaded () {
 	var csInterface = new CSInterface();
 
-	var env = csInterface.hostEnvironment;
-	var appName 	= csInterface.hostEnvironment.appName;
-	var appVersion 	= csInterface.hostEnvironment.appVersion;
-	var APIVersion	= csInterface.getCurrentApiVersion();
-
-	document.getElementById("dragthing").style.backgroundColor = "lightblue";
-	var caps = csInterface.getHostCapabilities();
-	
 	loadJSX();
-	
+
 	updateThemeWithAppSkinInfo(csInterface.hostEnvironment.appSkinInfo);
 
 	// Update the color of the panel when the theme color of the product changed.
 	csInterface.addEventListener(CSInterface.THEME_COLOR_CHANGED_EVENT, onAppThemeColorChanged);
-	// Listen for event sent in response to rendering a sequence.
-	csInterface.addEventListener("com.adobe.csxs.events.SailvuePanelRenderEvent", function(event) {
-		alert(event.data);
-	});
 
-	csInterface.addEventListener("com.adobe.csxs.events.WorkspaceChanged", function(event) {
-		alert("New workspace selected: " + event.data);
-	});
-
-	csInterface.addEventListener("com.adobe.ccx.start.handleLicenseBanner", function(event) {
-		alert("User chose to go \"Home\", wherever that is...");
-	});
-
-	csInterface.addEventListener("ApplicationBeforeQuit", function(event) {
-		csInterface.evalScript("$._PPP_.closeLog()");
-	});
-
-	csInterface.evalScript("$._PPP_.getVersionInfo()", myVersionInfoFunction);	
-	csInterface.evalScript("$._PPP_.getActiveSequenceName()", myCallBackFunction);		
-	csInterface.evalScript("$._PPP_.getUserName()", myUserNameFunction);  
-	csInterface.evalScript("$._PPP_.getProjectProxySetting()", myGetProxyFunction);
 	csInterface.evalScript("$._PPP_.keepPanelLoaded()");
-	csInterface.evalScript("$._PPP_.disableImportWorkspaceWithProjects()");
-	csInterface.evalScript("$._PPP_.registerProjectPanelSelectionChangedFxn()");  	// Project panel selection changed
-	csInterface.evalScript("$._PPP_.registerItemAddedFxn()");					  	// Item added to project
-	csInterface.evalScript("$._PPP_.registerProjectChangedFxn()");					// Project changed
-	csInterface.evalScript("$._PPP_.registerSequenceSelectionChangedFxn()");		// Selection within the active sequence changed
-	csInterface.evalScript("$._PPP_.registerSequenceActivatedFxn()");				// The active sequence changed
-	csInterface.evalScript("$._PPP_.registerActiveSequenceStructureChangedFxn()");	// Clips within the active sequence changed
-	csInterface.evalScript("$._PPP_.registerItemsAddedToProjectFxn()");  // register for message, whenever something is added to the active project
-	csInterface.evalScript("$._PPP_.registerSequenceMessaging()");			
-	csInterface.evalScript("$._PPP_.registerActiveSequenceChangedFxn()");	
-	csInterface.evalScript("$._PPP_.confirmPProHostVersion()");
-	csInterface.evalScript("$._PPP_.forceLogfilesOn()");  // turn on log files when launching
-
-	// Good idea from our friends at Evolphin; make the ExtendScript locale match the JavaScript locale!
-	var prefix		= "$._PPP_.setLocale('";
-	var locale	 	= csInterface.hostEnvironment.appUILocale;
-	var postfix		= "');";
-
-	var entireCallWithParams = prefix + locale + postfix;
-	csInterface.evalScript(entireCallWithParams);
-}
-
-function dragHandler(event) {
-	var csInterface = new CSInterface();
-	var extPath 	= csInterface.getSystemPath(SystemPath.EXTENSION);
-	var OSVersion	= csInterface.getOSInformation();
-
-	/*
-		Note: PPro displays different behavior, depending on where the drag ends (and over which the panel has no control):
-
-		Project panel?	Import into project.
-		Sequence?		Import into project, add to sequence.
-		Source monitor? Open in source, but do NOT import into project.
-	
-	*/
-	
-	if (extPath !== null) {
-		extPath = extPath + "/payloads/test.jpg";
-		if (OSVersion.indexOf("Windows") >=0) {
-			var sep = "\\\\";
-			extPath = extPath.replace(/\//g, sep);
-		}
-		event.dataTransfer.setData("com.adobe.cep.dnd.file.0", extPath);
-	//	event.dataTransfer.setData("com.adobe.cep.dnd.file.N", path);  N = (items to import - 1)
-	}
-}
-
-function myCallBackFunction (data) {
-	// Updates seq_display with whatever ExtendScript function returns.
-	var boilerPlate		= "Active Sequence: ";
-	var seq_display		= document.getElementById("active_seq");
-	seq_display.innerHTML	= boilerPlate + data;
-}
-
-function myUserNameFunction (data) {
-	// Updates username with whatever ExtendScript function returns.
-	var user_name		= document.getElementById("username");
-	user_name.innerHTML	= data;
-}
-
-function myGetProxyFunction (data) {
-	// Updates proxy_display based on current sequence's value.
-	var boilerPlate		   = "Proxies enabled for project: ";
-	var proxy_display	   = document.getElementById("proxies_on");
-
-	if (proxy_display !== null) {
-		proxy_display.innerHTML = boilerPlate + data;
-	}
-}
-
-function mySetProxyFunction (data) {
-	var csInterface = new CSInterface();
-	csInterface.evalScript("$._PPP_.getActiveSequenceName()", myCallBackFunction);
-	csInterface.evalScript("$._PPP_.getProjectProxySetting()", myGetProxyFunction);
-}
-
-function myVersionInfoFunction (data) {
-	var v_string		= document.getElementById("version_string");
-	v_string.innerHTML	= data;
+	csInterface.evalScript("$._PPP_.silenceSampleEventHandlers()");
 }
 
 /**
@@ -248,9 +142,4 @@ function loadJSX() {
 
 function evalScript(script, callback) {
 	new CSInterface().evalScript(script, callback);
-}
-
-function onClickButton(ppid) {
-	var extScript = "$._ext_" + ppid + ".run()";
-	evalScript(extScript);
 }

@@ -8,7 +8,7 @@ This feature implements it for Insta360 videos.
 Unlike GoPro, Insta360 records 360° video in the `.insv` format.
 The preview player projects it to a flat 16:9 view, and the user controls the reprojection with the mouse.
 
-GoPro preview is no longer supported: the player plays only the camera clips (Insta360). GoPro support will be removed after this feature.
+GoPro preview is no longer supported: the player plays only the camera clips (Insta360). GoPro support was later removed entirely (see `project-cleanup.md`).
 
 ## Investigation
 

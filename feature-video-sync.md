@@ -19,7 +19,7 @@ Everything that maps between video and instruments uses it:
 |-------|-----|
 | Preview player (`gui/ClipMediaPlayer.cpp`) | Video position → instrument index uses clip start + position + offset. Seeking from the map, timeline or chapters uses instrument UTC − offset to find the clip and position. |
 | Instrument overlays and pilot clips (`movie/MovieProducer.cpp`) | The overlay of a clip shows the instrument epochs in [clip start + offset, clip end + offset] (`MovieProducer::clipEpochs`). |
-| Premiere markers and manifest (`adobe_premiere/`) | Chapter times are converted to camera time with instrument UTC − offset, as before. |
+| Premiere manifest (`adobe_premiere/PremiereManifest.cpp`) | Chapter times are converted to camera time with instrument UTC − offset, as before. |
 
 ### Overlay frame timing
 Overlay and pilot clips are encoded at exactly 1 fps. `MovieProducer::clipEpochs` places frame k at clip start + offset + k seconds, holding the latest instrument epoch at or before that time.

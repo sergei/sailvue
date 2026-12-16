@@ -27,10 +27,6 @@ void Project::setPolarPath(const QString &path) {
 
 void Project::fromJson(const QJsonObject &json){
 
-    if(  QJsonValue v = json["goproPath"]; v.isString()){
-        setGoProPath(v.toString());
-    }
-
     if(  QJsonValue v = json["insta360Path"]; v.isString()){
         setInsta360Path(v.toString());
     }
@@ -85,7 +81,6 @@ void Project::fromJson(const QJsonObject &json){
 
 QJsonObject Project::toJson() const {
     QJsonObject json;
-    json["goproPath"] = goproPath();
     json["insta360Path"] = insta360Path();
     QJsonObject view;
     view["yaw"] = m_viewYaw;

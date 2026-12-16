@@ -6,8 +6,6 @@
 #include "navcomputer/NavStats.h"
 #include "ChapterMaker.h"
 #include "navcomputer/TimeDeltaComputer.h"
-#include "net_sim/NetworkSimulator.h"
-#include "adobe_premiere/MarkerReader.h"
 
 TreeItem::TreeItem(RaceData *pRaceData, Chapter *pChapter, TreeItem *parent)
         : m_pRaceData(pRaceData), m_pChapter(pChapter), m_parentItem(parent)
@@ -147,7 +145,7 @@ RaceTreeModel::RaceTreeModel(QObject *parent)
  m_project(m_RaceDataList) {
     rootItem = new TreeItem();
 
-    auto *worker = new Worker(m_GoProClipInfoList, m_CameraClipsList, m_InstrDataVector, m_PerformanceMap, m_RaceDataList);
+    auto *worker = new Worker(m_CameraClipsList, m_InstrDataVector, m_PerformanceMap, m_RaceDataList);
     worker->moveToThread(&workerThread);
     connect(&workerThread, &QThread::finished, worker, &QObject::deleteLater);
 
@@ -156,52 +154,25 @@ RaceTreeModel::RaceTreeModel(QObject *parent)
     connect(worker, &Worker::ProgressStatus, this, &RaceTreeModel::handleProgress);
     connect(worker, &Worker::pathAvailable, this, &RaceTreeModel::handleNewInstrDataVector);
 
-    connect(this, &RaceTreeModel::produce, worker, &Worker::produce);
-    connect(worker, &Worker::produceStarted, this, &RaceTreeModel::handleProduceStarted);
-    connect(worker, &Worker::produceFinished, this, &RaceTreeModel::handleProduceFinished);
 
-    connect(this, &RaceTreeModel::makePilotClips, worker, &Worker::makePilotClips);
-    connect(worker, &Worker::makePilotClipsStarted, this, &RaceTreeModel::handleMakePilotClipsStarted);
-    connect(worker, &Worker::makePilotClipsFinished, this, &RaceTreeModel::handleMakePilotClipsFinished);
 
     connect(this, &RaceTreeModel::exportPremiere, worker, &Worker::exportPremiere);
     connect(worker, &Worker::exportPremiereStarted, this, &RaceTreeModel::handleExportPremiereStarted);
     connect(worker, &Worker::exportPremiereFinished, this, &RaceTreeModel::handleExportPremiereFinished);
 
-    connect(worker, &Worker::markersImported, this, &RaceTreeModel::handleMarkersImported);
 
+    connect(worker, &Worker::exportStarted, this, &RaceTreeModel::exportStarted);
+    connect(worker, &Worker::exportFinished, this, &RaceTreeModel::exportFinished);
     connect(this, &RaceTreeModel::exportStats, worker, &Worker::exportStats);
     connect(this, &RaceTreeModel::exportGpx, worker, &Worker::exportGpx);
     connect(this, &RaceTreeModel::exportExpeditionCsvSignal, worker, &Worker::exportExpeditionCsv);
 
     workerThread.start();
-
-    startNetworkSimulator();
-}
-
-void RaceTreeModel::startNetworkSimulator() {
-    auto *netSim = new NetworkSimulator(m_InstrDataVector);
-    netSim->moveToThread(&m_netSimThread);
-
-    connect(&m_netSimThread, &QThread::finished, netSim, &QObject::deleteLater);
-    connect(this, &RaceTreeModel::racePathIdxChanged, netSim, &NetworkSimulator::idxChanged);
-    connect(this, &RaceTreeModel::beginSimulation, netSim, &NetworkSimulator::startSimulator);
-    connect(this, &RaceTreeModel::endSimulation, netSim, &NetworkSimulator::stopSimulator);
-
-    m_netSimThread.start();
-
-    emit beginSimulation("255.255.255.255", 12345);
 }
 
 RaceTreeModel::~RaceTreeModel() {
     workerThread.quit();
     workerThread.wait();
-
-    emit endSimulation();
-
-    QThread::msleep(1000);
-    m_netSimThread.quit();
-    m_netSimThread.wait();
 
     delete rootItem;
 }
@@ -356,27 +327,15 @@ void RaceTreeModel::handleNewInstrDataVector() {
     selectFirstChapter();
 }
 
-void RaceTreeModel::handleMarkersImported() {
-
-    showRaceData();
-    m_ulCurrentInstrDataIdx = 0;
-
-    emit loadFinished();
-
-    selectFirstChapter();
-}
-
 void RaceTreeModel::load(const QString &path) {
     if ( m_project.load(path) ){
         emit loadStarted();
         emit nmeaPathChanged();
-        emit goProPathChanged();
         emit insta360ViewChanged();
         emit polarPathChanged();
         emit projectNameChanged();
         emit isDirtyChanged();
-        emit readData(m_project.goproPath(),
-                      m_project.insta360Path(),
+        emit readData(m_project.insta360Path(),
                       m_project.logsType(), m_project.nmeaPath(), m_project.polarPath(), false);
     }
 }
@@ -384,8 +343,7 @@ void RaceTreeModel::load(const QString &path) {
 void RaceTreeModel::read(bool ignoreCache) {
     emit loadStarted();
     deleteAllRaces();
-    emit readData(m_project.goproPath(),
-                  m_project.insta360Path(),
+    emit readData(m_project.insta360Path(),
                   m_project.logsType(), m_project.nmeaPath(), m_project.polarPath(), ignoreCache);
 }
 
@@ -599,44 +557,6 @@ void RaceTreeModel::addChapter() {
     std::cerr << "No race found for the new chapter" << std::endl;
 }
 
-void RaceTreeModel::addChapter(Chapter *chapter){
-    // Find race to insert chapter into
-    for(int raceRow = 0; raceRow < rootItem->childCount(); raceRow++){
-        TreeItem *raceTreeItem = rootItem->child(raceRow);
-        RaceData *race = raceTreeItem->getRaceData();
-        if ( race->getStartIdx() <= chapter->getStartIdx() && race->getEndIdx() >= chapter->getEndIdx()){
-
-            emit layoutAboutToBeChanged();
-            // Found the race the UTC is pointing at
-
-            // Add data to underlying storage
-
-            std::cout << "insertChapter " << chapter->getName() <<  std::endl;
-            race->insertChapter(chapter);
-
-            // Add data to the view model
-            auto *chapterTreeItem = new TreeItem(race, chapter, raceTreeItem);
-            int chapterRow = raceTreeItem->insertChapterChild(chapterTreeItem);
-
-            m_project.raceDataChanged();
-            emit isDirtyChanged();
-            emit chapterAdded(chapter->getUuid(), QString::fromStdString(chapter->getName()), chapter->getChapterType(),
-                              chapter->getStartIdx(),  chapter->getEndIdx(), chapter->getGunIdx());
-            emit layoutChanged();
-
-            // Select newly added chapter
-            QModelIndex raceIndex = index(raceRow, 0 , QModelIndex());
-            m_selectedTreeIdx = index(chapterRow, 0, raceIndex);
-            m_selectionModel->setCurrentIndex(m_selectedTreeIdx, QItemSelectionModel::SelectCurrent);
-
-            return;
-        }
-    }
-    std::cerr << "No race found for the new chapter" << std::endl;
-
-}
-
-
 void RaceTreeModel::updateRace(const QString &raceName){
     std::cout << "updateRace " << raceName.toStdString() << std::endl;
     emit layoutAboutToBeChanged();
@@ -647,33 +567,6 @@ void RaceTreeModel::updateRace(const QString &raceName){
 
     emit isDirtyChanged();
     emit layoutChanged();
-}
-
-void RaceTreeModel::updateChapter(Chapter *pChapter) {
-    // Find the chapter to be updated ( it should have the same UUID)
-    for (int raceRow = 0; raceRow < rootItem->childCount(); raceRow++) {
-        TreeItem *raceTreeItem = rootItem->child(raceRow);
-        for (int chapterRow = 0; chapterRow < raceTreeItem->childCount(); chapterRow++) {
-            TreeItem *chapterTreeItem = raceTreeItem->child(chapterRow);
-            Chapter *chapter = chapterTreeItem->getChapter();
-            if (chapter->getUuid() == pChapter->getUuid()) {
-                emit layoutAboutToBeChanged();
-                // Found the chapter
-                std::cout << "updateChapter " << pChapter->getName() << std::endl;
-                chapter->SetName(pChapter->getName());
-                // Don't change the chapter type
-                // chapter->setChapterType(pChapter->getChapterType());
-                chapter->setStartIdx(pChapter->getStartIdx());
-                chapter->setEndIdx(pChapter->getEndIdx());
-                // Don't change the gun idx
-                // chapter->SetGunIdx(pChapter->getGunIdx());
-                m_project.raceDataChanged();
-                emit isDirtyChanged();
-                emit layoutChanged();
-                return;
-            }
-        }
-    }
 }
 
 void RaceTreeModel::updateChapter(const QString &uuid, const QString &chapterName, ChapterTypes::ChapterType chapterType, uint64_t startIdx,
@@ -1014,41 +907,12 @@ qint64 RaceTreeModel::gunUtcMs() const {
     return -1;
 }
 
-void RaceTreeModel::handleProduceStarted() {
-    emit produceStarted();
-}
-
-void RaceTreeModel::handleProduceFinished(const QString &moviePathUrl, const QString &message) {
-    if ( !moviePathUrl.isEmpty() ){
-        auto markerFileName = moviePathUrl + "/markers.csv";
-        exportAdobeMarkers(markerFileName);
-    }
-    emit produceFinished(message);
-}
-
-void RaceTreeModel::handleMakePilotClipsStarted() {
-    emit makePilotClipsStarted();
-}
-
-void RaceTreeModel::handleMakePilotClipsFinished(const QString &moviePathUrl, const QString &message) {
-    emit makePilotClipsFinished(message);
-}
-
 void RaceTreeModel::exportToPremiere(const QString &produceFolder, const QString &prprojFile) {
     if ( m_pCurrentRace == nullptr ){
         emit exportPremiereFinished("Select a race first");
         return;
     }
     emit exportPremiere(produceFolder, prprojFile, polarPath(), cameraUtcOffsetMs(), projectName(),
-                        qint64(m_pCurrentRace->getStartIdx()), qint64(m_pCurrentRace->getEndIdx()));
-}
-
-void RaceTreeModel::makePilotClipsForRace(const QString &produceFolder) {
-    if ( m_pCurrentRace == nullptr ){
-        emit makePilotClipsFinished("Select a race first");
-        return;
-    }
-    emit makePilotClips(produceFolder, polarPath(),
                         qint64(m_pCurrentRace->getStartIdx()), qint64(m_pCurrentRace->getEndIdx()));
 }
 
@@ -1093,52 +957,6 @@ void RaceTreeModel::detectManeuvers() {
 
     m_project.raceDataChanged();
     emit isDirtyChanged();
-    emit layoutChanged();
-}
-
-void RaceTreeModel::makeAnalytics() {
-    if (!m_selectedTreeIdx.isValid())
-        return ;
-
-    // Find selected race
-    auto *raceTreeItem = static_cast<TreeItem*>(m_selectedTreeIdx.internalPointer());
-    if ( !raceTreeItem->isRace() ){
-        raceTreeItem = raceTreeItem->parentItem();
-    }
-
-    RaceData *pRaceData = raceTreeItem->getRaceData();
-
-    // Insert performance chapters
-    emit layoutAboutToBeChanged();
-
-    // Surf chapters overlap other chapters, so ignore them when looking for gaps
-    std::list<Chapter *> originalList;
-    for (Chapter *chapter: pRaceData->getChapters()) {
-        if (chapter->getChapterType() != ChapterTypes::SURF)
-            originalList.push_back(chapter);
-    }
-    ChapterMaker chapterMaker(raceTreeItem, m_InstrDataVector);
-
-    for(auto it = originalList.begin(); it != originalList.end(); it++) {
-        auto nextIt = it;
-        nextIt++;
-        if (nextIt != originalList.end()) {
-            auto *chapter = chapterMaker.makePerformanceChapter(*it, *nextIt);
-            if ( chapter != nullptr) {
-                pRaceData->insertChapter(chapter);
-
-                // Add data to the view model
-                auto *chapterTreeItem = new TreeItem(pRaceData, chapter, raceTreeItem);
-                raceTreeItem->insertChapterChild(chapterTreeItem);
-
-                m_project.raceDataChanged();
-                emit isDirtyChanged();
-                emit chapterAdded(chapter->getUuid(), QString::fromStdString(chapter->getName()), chapter->getChapterType(),
-                                  chapter->getStartIdx(),  chapter->getEndIdx(), chapter->getGunIdx());
-            }
-        }
-    }
-
     emit layoutChanged();
 }
 
@@ -1282,97 +1100,5 @@ qint64 RaceTreeModel::moveIdxByMs(qint64 idx, qint64 ms) const {
     }
 
     return idx;
-}
-
-void RaceTreeModel::importAdobeMarkers(const QString &markersFile) {
-    const std::string &markersCsv = QUrl(markersFile).toLocalFile().toStdString();
-    MarkerReader markerReader;
-    markerReader.setTimeAdjustmentMs(cameraUtcOffsetMs());
-    markerReader.read(markersCsv, m_CameraClipsList);
-
-    std::list<Chapter *> importedChapters;
-    markerReader.makeChapters(importedChapters, m_InstrDataVector);
-
-    auto existingChapters = m_pCurrentRace->getChapters();
-
-    std::set<QString> existingUuids;
-    for( auto chapter : existingChapters){
-        const QString &uuid = chapter->getUuid();
-        std::cout << "Existing chapter " << chapter->getName() << " uuid " << uuid.toStdString() << std::endl;
-        existingUuids.emplace(uuid);
-    }
-
-    std::set<QString> importedUuids;
-    for( auto chapter : importedChapters){
-        const QString &uuid = chapter->getUuid();
-        std::cout << "Imported chapter " << chapter->getName() << " uuid " << uuid.toStdString() << std::endl;
-        importedUuids.emplace(uuid);
-    }
-
-    // Set of new uuids to be added
-    std::set<QString> newUuids;
-    std::set_difference(importedUuids.begin(), importedUuids.end(), existingUuids.begin(), existingUuids.end(),
-                        std::inserter(newUuids, newUuids.end()));
-
-    // Set of uuids to be updated
-    std::set<QString> updateUuids;
-    std::set_intersection(importedUuids.begin(), importedUuids.end(), existingUuids.begin(), existingUuids.end(),
-                          std::inserter(updateUuids, updateUuids.end()));
-
-    // Set of uuids to be deleted
-    std::set<QString> deleteUuids;
-    std::set_difference(existingUuids.begin(), existingUuids.end(), importedUuids.begin(), importedUuids.end(),
-                        std::inserter(deleteUuids, deleteUuids.end()));
-
-    // Also delete all SPEED_PERFORMANCE chapters as they will need to be recreated
-    for( auto chapter : existingChapters){
-        if ( chapter->getChapterType() == ChapterTypes::SPEED_PERFORMANCE ){
-            deleteUuids.emplace(chapter->getUuid());
-        }
-    }
-
-    // Delete chapters
-    for( auto chapter : existingChapters){
-        if ( deleteUuids.find(chapter->getUuid()) != deleteUuids.end()  )  {
-            std::cout << "Delete chapter " << chapter->getName() << std::endl;
-            deleteChapterByUUid(chapter->getUuid());
-        }
-    }
-
-    // Add or update chapters
-    for( auto chapter : importedChapters){
-        if ( newUuids.find(chapter->getUuid()) != newUuids.end()  )  {
-            std::cout << "Add chapter " << chapter->getName() << std::endl;
-            addChapter(chapter);
-        }else{ // Just update the chapter
-            std::cout << "Update chapter " << chapter->getName() << std::endl;
-            updateChapter(chapter);
-        }
-    }
-
-}
-
-void RaceTreeModel::exportAdobeMarkers(const QString &path) {
-    MarkerReader markerReader;
-    markerReader.setTimeAdjustmentMs(cameraUtcOffsetMs());
-
-    auto chapters = m_pCurrentRace->getChapters();
-    markerReader.makeMarkers(chapters, m_InstrDataVector, m_CameraClipsList, QUrl(path).toLocalFile().toStdString());
-
-}
-
-void RaceTreeModel::deleteChapterByUUid(const QString& uuid) {
-    for( auto race : m_RaceDataList) {
-        for (auto chapter: race->getChapters()) {
-            if (chapter->getUuid() == uuid) {
-                race->getChapters().remove(chapter);
-                std::cout << "deleteChapterByUUid Chapter: " << chapter->getName() << std::endl;
-                m_project.raceDataChanged();
-                emit isDirtyChanged();
-                emit chapterDeleted(chapter->getUuid());
-                return;
-            }
-        }
-    }
 }
 

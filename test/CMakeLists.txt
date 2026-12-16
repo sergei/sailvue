@@ -39,13 +39,10 @@ add_executable (TestPolars
         ../movie/OverlayMaker.cpp
         ../movie/PolarOverlayMaker.cpp
         ../movie/RudderOverlayMaker.cpp
-        ../movie/TargetsOverlayMaker.cpp
         ../movie/InstrOverlayMaker.cpp
-        ../movie/PerformanceOverlayMaker.cpp
         ../movie/StartTimerOverlayMaker.cpp
         ../movie/PilotClipOverlayMaker.cpp
         ../movie/MovieProducer.cpp
-        ../adobe_premiere/MarkerReader.cpp
         ../adobe_premiere/PremiereManifest.cpp
         ../Insta360/Insta360.cpp
         ../cameras/CameraBase.cpp
@@ -56,7 +53,6 @@ add_executable (TestPolars
         test_polars.cpp
         test_median.cpp
         test_overlays.cpp
-        test_adobe_markers.cpp
         test_premiere_manifest.cpp
         test_n2k.cpp
         test_surf_detector.cpp

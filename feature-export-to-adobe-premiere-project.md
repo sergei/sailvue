@@ -44,7 +44,7 @@ Why the work is split this way:
 
 ### In sailvue
 1. File → `Export to Adobe Premiere Pro…`. This item is enabled only when the project is saved, like the other export actions.
-2. Select the produce folder. It's the same folder used by `Produce…` and `Make pilot clips…`, and holds `40-PILOTS/` and `50-INSTR-OVERLAYS/`.
+2. Select the produce folder. It holds `40-PILOTS/` and `50-INSTR-OVERLAYS/`.
 3. Choose where to save the Premiere project, e.g. `00-PROJECTS/RACE2.prproj`. The file must not already exist; sailvue checks this, and that the template exists, before generating anything.
 4. sailvue then:
    - makes the instrument overlays (`50-INSTR-OVERLAYS/<clip>.overlay.mov`) and pilot clips (`40-PILOTS/<clip>.pilot.mov`) for every camera clip of the current race **whose file doesn't exist yet**. This is the existing skip-if-exists rule. To regenerate a clip, delete its file;
@@ -63,12 +63,12 @@ Why the work is split this way:
 - **`sailvue` track, instrument overlays:** each `<clip>.overlay.mov` starts at the same time as its Insta360 clip on V1. It's imported into `10-FOOTAGE/50-INSTR-OVERLAYS`. The overlay has the same duration as its source clip.
 - **`pilots` track, pilot clips:** each `<clip>.pilot.mov` starts at the same time as its Insta360 clip. It's imported into `10-FOOTAGE/40-PILOTS`.
 - **Chapter markers:** **clip markers** on the overlay and pilot project items only. Premiere cannot attach markers to tracks, and the `.insv` clips get **no** markers. Each chapter of the current race becomes a marker on the overlay and pilot clips of every camera clip it overlaps:
-  - **A chapter that spans several camera clips is split:** one marker per overlapped clip, each limited to that clip's range. Any part that falls in a gap between recordings has no footage and is dropped. All parts keep the chapter's `uuid`; the name gets a ` (n/N)` suffix, e.g. `Upwind 1 (1/2)` and `Upwind 1 (2/2)`. A chapter inside one clip keeps its plain name. The current `MarkerReader::makeCsvEntry` assigns a chapter only to the clip where it starts, so the manifest writer needs its own logic for this;
+  - **A chapter that spans several camera clips is split:** one marker per overlapped clip, each limited to that clip's range. Any part that falls in a gap between recordings has no footage and is dropped. All parts keep the chapter's `uuid`; the name gets a ` (n/N)` suffix, e.g. `Upwind 1 (1/2)` and `Upwind 1 (2/2)`. A chapter inside one clip keeps its plain name;
   - In/Out times are relative to the start of the clip, in milliseconds;
   - name: the chapter name;
   - type: Segmentation;
-  - comments: `<chapterType>,<uuid>,<chapterClipFileName>`, the same format as the existing `importSailvueMarkers`;
-  - color: by chapter type, as in `importSailvueMarkers` (type 1 → 4, otherwise 2).
+  - comments: `<chapterType>,<uuid>,<chapterClipFileName>`;
+  - color: by chapter type (type 1 → 4, otherwise 2).
 - **Insta360 Reframe V2** is applied to every Insta360 clip on V1 with the following values. The plugin's default values differ when the effect is applied by script, so **all** values must be set explicitly:
 
   | # | Property | Value | Meaning |
@@ -116,8 +116,7 @@ Why the work is split this way:
 
 - Clips are listed in time order. `overlay` and `pilot` are `null` if the file couldn't be produced, for example when the clip has no valid instrument epochs.
 - Chapters are already split per clip in the manifest; `part` / `parts` describe the split, and the name already carries the ` (n/N)` suffix when `parts > 1`.
-- Marker times are in milliseconds. The current marker CSV cuts them to whole seconds, and the manifest should not do that.
-- The data comes from the same sources as `MarkerReader::makeMarkers` / `makeCsvEntry` and `MovieProducer`.
+- Marker times are in milliseconds.
 
 ## Direction Lock
 

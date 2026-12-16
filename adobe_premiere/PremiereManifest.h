@@ -43,7 +43,7 @@ public:
     // Builds the clip list in time order. Clips whose file doesn't exist are skipped.
     // Chapters spanning several clips are split into one marker per clip ("name (n/N)");
     // parts that fall in gaps between clips are dropped.
-    // timeAdjustmentMs is subtracted from instrument UTC to get camera UTC (same as MarkerReader).
+    // timeAdjustmentMs is subtracted from instrument UTC to get camera UTC.
     static std::vector<ManifestClip> build(const std::list<Chapter *> &chapters,
                                            const std::vector<InstrumentInput> &instrDataVector,
                                            const std::list<CameraClipInfo *> &cameraClips,

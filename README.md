@@ -1,22 +1,20 @@
 # Sailvue 
 
 ## Overview 
-Sailvue is a video editor that does the following:
-- Analyzes GoPro footage and automatically finds the time intervals containing maneuvers like tacks, gybes, marks roundings.
-- The GUI allows the user to edit automatically detected time intervals, delete and add new ones.
-- After user is satisfied with maneuver events, so-called performance intervals are created in between the maneuvers. The performance intervals are supposed to represent some particular point of sail.
-- Once this breakdown is ready the video is produced. The performance intervals are rendered in time lapsed view, so regardless of the actual duration the screen time is 1 minute. The maneuvers are rendered in a real time.
-- The instrument data is rendered as graphic overlays
+Sailvue prepares sailing race videos from Insta360 footage and boat instrument data:
+- Plays the Insta360 360° video next to the race map, reprojected to a flat view, in sync with the GPS track.
+- Syncs the camera clock to the instruments, by the start gun or by a tack.
+- Finds the time intervals containing maneuvers like tacks, gybes and mark roundings. The GUI allows the user to edit them, delete them and add new ones.
+- Renders the instrument data as graphic overlays for every clip of the race:
   - Polar diagram overlay
   - Rudder angle and autopilot control overlay
-  - Time lost to the boat sailing the targets 
-  - Strip chart view of VMG and speed percentages to target values
   - Numerical readings of some instruments
   - During the start the race timer is shown
-  
+- Makes pilot clips, and exports an Adobe Premiere Pro project with the clips, overlays, pilot clips and chapter markers, ready to edit.
+
 ## Inputs
-- GoPro videos containing the GPS data encoded as [GPMF](https://gopro.github.io/gpmf-parser/) data. In my case it's Hero 11 with GPS turned on.
-- NMEA2000 data collected by [YDVR recorder](https://yachtdevicesus.com/products/voyage-recorder-ydvr-0).    
+- Insta360 360° videos (`.insv`), with the LRV proxy files the camera writes next to them.
+- NMEA2000 data collected by [YDVR recorder](https://yachtdevicesus.com/products/voyage-recorder-ydvr-0), or Expedition logs.
 
 ## Installation 
 - This [GiHub Action](https://github.com/sergei/sailvue/actions/workflows/cmake-single-platform.yml) creates Mac installer DMG file

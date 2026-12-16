@@ -7,7 +7,6 @@
 #include "InstrumentInput.h"
 #include "ChapterTypes.h"
 
-static const int MIN_PERF_CHAPTER_DURATION = 1 * 60 * 1000; //
 
 class Chapter {
 public:

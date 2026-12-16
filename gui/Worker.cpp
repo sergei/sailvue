@@ -6,13 +6,11 @@
 #include <qsettings.h>
 #include "Worker.h"
 #include "n2k/YdvrReader.h"
-#include "gopro/GoPro.h"
 #include "Settings.h"
 #include "navcomputer/TimeDeltaComputer.h"
 #include "Project.h"
 #include "navcomputer/Calibration.h"
 #include "n2k/ExpeditionReader.h"
-#include "adobe_premiere/MarkerReader.h"
 #include "adobe_premiere/PremiereManifest.h"
 #include "Insta360/Insta360.h"
 
@@ -20,14 +18,13 @@
 #include <cmath>
 #include <cstdint>
 
-void Worker::readData(const QString &goproDir, const QString &insta360Dir, const QString &logsType, const QString &nmeaDir, const QString &polarFile, bool bIgnoreCache){
-    std::cout << "goproDir " + goproDir.toStdString() << std::endl;
+void Worker::readData(const QString &insta360Dir, const QString &logsType, const QString &nmeaDir, const QString &polarFile, bool bIgnoreCache){
+    std::cout << "insta360Dir " + insta360Dir.toStdString() << std::endl;
     std::cout << "logsType " + nmeaDir.toStdString() << std::endl;
     std::cout << "nmeaDir " + nmeaDir.toStdString() << std::endl;
     std::cout << "polarFile " + polarFile.toStdString() << std::endl;
 
     std::string stYdvrDir = QUrl(nmeaDir).toLocalFile().toStdString();
-    std::string stGoProDir = QUrl(goproDir).toLocalFile().toStdString();
     const std::string &stInsta360Dir = QUrl(insta360Dir).toLocalFile().toStdString();
 
     std::string stCacheDir = "/tmp/sailvue";
@@ -66,22 +63,7 @@ void Worker::readData(const QString &goproDir, const QString &insta360Dir, const
 
     int pointsCount = 0;
     int clipCount = 0;
-    if ( ! stGoProDir.empty() ){
-        GoPro goPro(stGoProDir, stCacheDir, *reader, *this);
-
-        // Create path containing points from all gopro clips
-        m_rGoProClipInfoList.clear();
-        m_rInstrDataVector.clear();
-        for (auto& clip : goPro.getGoProClipList()) {
-            m_rGoProClipInfoList.push_back(clip);
-            clipCount++;
-            for( auto &ii : *clip.getInstrData()) {
-                calibration.calibrate(ii);
-                m_rInstrDataVector.push_back(ii);
-                pointsCount++;
-            }
-        }
-    }else if (!stInsta360Dir.empty() ) {
+    if (!stInsta360Dir.empty() ) {
 
         m_pCamera = new Insta360(*reader, *this);
         m_pCamera->processClipsDir(stInsta360Dir, stCacheDir);
@@ -143,31 +125,6 @@ std::list<CameraClipInfo *> Worker::raceClips(qint64 raceStartIdx, qint64 raceEn
   return clips;
 }
 
-void Worker::makePilotClips(const QString &moviePathUrl, const QString &polarUrl, qint64 raceStartIdx, qint64 raceEndIdx){
-  std::cout << " makePilotClips " << moviePathUrl.toStdString() << std::endl;
-
-  std::string moviePath = QUrl(moviePathUrl).toLocalFile().toStdString();
-  std::string polarPath = QUrl(polarUrl).toLocalFile().toStdString();
-
-
-  emit makePilotClipsStarted();
-
-  computeStats(polarUrl);
-
-  MovieProducer movieProducer(moviePath, polarPath, m_rGoProClipInfoList, m_rInstrDataVector, m_rPerformanceMap,
-                              m_RaceDataList, *this);
-  movieProducer.setCameraUtcOffsetMs(Project::cameraUtcOffset());
-
-  std::list<CameraClipInfo *> clips = raceClips(raceStartIdx, raceEndIdx);
-  std::cout << "makePilotClips: " << clips.size() << " of " << m_rCameraClipsList.size() << " clips are in the race" << std::endl;
-  movieProducer.makeOverlaysForAllClips(clips);
-  movieProducer.makePilotClips(clips);
-
-  emit makePilotClipsFinished(moviePathUrl, QString("Done making overlays and pilot clips for %1 clip(s) of the race")
-      .arg(clips.size()));
-
-}
-
 void Worker::exportPremiere(const QString &moviePathUrl, const QString &prprojUrl, const QString &polarUrl,
                             int cameraUtcOffsetMs, const QString &projectName,
                             qint64 raceStartIdx, qint64 raceEndIdx) {
@@ -209,8 +166,7 @@ void Worker::exportPremiere(const QString &moviePathUrl, const QString &prprojUr
   computeStats(polarUrl);
 
   // Overlays and pilot clips are made only if their files don't exist yet
-  MovieProducer movieProducer(moviePath, polarPath, m_rGoProClipInfoList, m_rInstrDataVector, m_rPerformanceMap,
-                              m_RaceDataList, *this);
+  MovieProducer movieProducer(moviePath, polarPath, m_rInstrDataVector, m_RaceDataList, *this);
   movieProducer.setCameraUtcOffsetMs(Project::cameraUtcOffset());
   movieProducer.makeOverlaysForAllClips(clips);
   movieProducer.makePilotClips(clips);
@@ -248,26 +204,6 @@ void Worker::exportPremiere(const QString &moviePathUrl, const QString &prprojUr
 
   emit exportPremiereFinished(moviePathUrl, message);
 }
-
-void Worker::produce(const QString &moviePathUrl, const QString &polarUrl) {
-    std::cout << "produce " << moviePathUrl.toStdString() << std::endl;
-    std::string moviePath = QUrl(moviePathUrl).toLocalFile().toStdString();
-    std::string polarPath = QUrl(polarUrl).toLocalFile().toStdString();
-
-
-    emit produceStarted();
-
-    computeStats(polarUrl);
-
-    MovieProducer movieProducer(moviePath, polarPath, m_rGoProClipInfoList, m_rInstrDataVector, m_rPerformanceMap,
-                                m_RaceDataList, *this);
-    movieProducer.setCameraUtcOffsetMs(Project::cameraUtcOffset());
-
-    movieProducer.produce();
-
-    emit produceFinished(moviePathUrl, "Production complete");
-}
-
 
 // Surf chapters overlap the legs, so they are not part of the stats
 static std::list<Chapter *> legChapters(RaceData *race) {
@@ -450,7 +386,7 @@ void Worker::exportGpx(const QString &path) {
     std::cout << "exporting GPX to  " << gpxName << std::endl;
 
     progress("Exporting GPX", 0);
-    emit produceStarted();
+    emit exportStarted();
     QXmlStreamWriter s(&gpxFile);
     s.setAutoFormatting(true);
     s.writeStartDocument();
@@ -511,13 +447,13 @@ void Worker::exportGpx(const QString &path) {
 
     progress("Exporting GPX", 100);
     std::cout << "Export complete" << std::endl;
-    emit produceFinished("", "GPX export complete");
+    emit exportFinished("GPX export complete");
 }
 
 void Worker::exportStats(const QString &polarUrl, const QString &path) {
 
     std::cout << "Computing stats" << std::endl;
-    emit produceStarted();
+    emit exportStarted();
     progress("Computing stats for CSV", 0);
 
     computeStatsForCsv(polarUrl);
@@ -555,7 +491,7 @@ void Worker::exportStats(const QString &polarUrl, const QString &path) {
     }
 
     ofs.close();
-    emit produceFinished("", "CSV export complete");
+    emit exportFinished("CSV export complete");
 
     progress("Exporting CSV", 100);
     std::cout << "Export complete" << std::endl;

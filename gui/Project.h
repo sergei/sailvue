@@ -18,12 +18,6 @@ public:
         m_isDirty = true;
     }
 
-    void setGoProPath(const QString &path){
-        m_goproPath = path;
-        m_isDirty = true;
-        std::cout << "set gopro path to " << path.toStdString() << std::endl;
-    }
-
     void setInsta360Path(const QString &path){
         m_insta360Path = path;
         m_isDirty = true;
@@ -67,10 +61,6 @@ public:
         return m_isDirty;
     }
 
-    [[nodiscard]] QString goproPath() const{
-        return m_goproPath;
-    }
-
     [[nodiscard]] QString insta360Path() const{
         return m_insta360Path;
     }
@@ -110,7 +100,6 @@ public:
 private:
     std::list<RaceData *> &m_RaceDataList;
     QString m_projectName = "Untitled";
-    QString m_goproPath = "";
     QString m_insta360Path = "";
     QString m_nmeaPath = "";
     QString m_logsType = "";

@@ -67,9 +67,9 @@ void CameraBase::processClipFile(const std::string &mp4FileName, const std::file
         std::cout << "have cache and summary" << std::endl;
         auto *pInstrData = new std::list<InstrumentInput>;
         ReadCacheAndSummary(stCacheFile, stSummaryFile, *pInstrData,width, height);
-        auto goProClipInfo = new CameraClipInfo (mp4FileName, m_ulClipStartUtcMs, m_ulClipEndUtcMs,
+        auto clipInfo = new CameraClipInfo (mp4FileName, m_ulClipStartUtcMs, m_ulClipEndUtcMs,
                                     pInstrData, width, height);
-        m_clipInfoList.push_back(goProClipInfo);
+        m_clipInfoList.push_back(clipInfo);
     }else{
         auto *cameraInstrData = new std::list<InstrumentInput>();
         std::tie(width, height) = readClipFile(mp4FileName, *cameraInstrData);
