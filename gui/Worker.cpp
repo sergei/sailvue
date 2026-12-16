@@ -125,7 +125,25 @@ bool Worker::stopRequested() {
     return !b_keepRunning;
 }
 
-void Worker::makePilotClips(const QString &moviePathUrl, const QString &polarUrl){
+std::list<CameraClipInfo *> Worker::raceClips(qint64 raceStartIdx, qint64 raceEndIdx) const {
+  std::list<CameraClipInfo *> clips;
+  if (raceStartIdx < 0 || raceEndIdx >= qint64(m_rInstrDataVector.size()) || raceStartIdx > raceEndIdx) {
+    return clips;
+  }
+  auto raceStartUtcMs = int64_t(m_rInstrDataVector[raceStartIdx].utc.getUnixTimeMs());
+  auto raceEndUtcMs = int64_t(m_rInstrDataVector[raceEndIdx].utc.getUnixTimeMs());
+  int64_t offsetMs = Project::cameraUtcOffset();
+  for (auto clip: m_rCameraClipsList) {
+    auto clipStartUtcMs = int64_t(clip->getClipStartUtcMs()) + offsetMs;
+    auto clipEndUtcMs = int64_t(clip->getClipEndUtcMs()) + offsetMs;
+    if (clipStartUtcMs < raceEndUtcMs && clipEndUtcMs > raceStartUtcMs) {
+      clips.push_back(clip);
+    }
+  }
+  return clips;
+}
+
+void Worker::makePilotClips(const QString &moviePathUrl, const QString &polarUrl, qint64 raceStartIdx, qint64 raceEndIdx){
   std::cout << " makePilotClips " << moviePathUrl.toStdString() << std::endl;
 
   std::string moviePath = QUrl(moviePathUrl).toLocalFile().toStdString();
@@ -140,15 +158,19 @@ void Worker::makePilotClips(const QString &moviePathUrl, const QString &polarUrl
                               m_RaceDataList, *this);
   movieProducer.setCameraUtcOffsetMs(Project::cameraUtcOffset());
 
-  movieProducer.makeOverlaysForAllClips(m_rCameraClipsList);
-  movieProducer.makePilotClips(m_rCameraClipsList);
+  std::list<CameraClipInfo *> clips = raceClips(raceStartIdx, raceEndIdx);
+  std::cout << "makePilotClips: " << clips.size() << " of " << m_rCameraClipsList.size() << " clips are in the race" << std::endl;
+  movieProducer.makeOverlaysForAllClips(clips);
+  movieProducer.makePilotClips(clips);
 
-  emit makePilotClipsFinished(moviePathUrl, "Done making pilot clips");
+  emit makePilotClipsFinished(moviePathUrl, QString("Done making overlays and pilot clips for %1 clip(s) of the race")
+      .arg(clips.size()));
 
 }
 
 void Worker::exportPremiere(const QString &moviePathUrl, const QString &prprojUrl, const QString &polarUrl,
-                            int cameraUtcOffsetMs, const QString &projectName) {
+                            int cameraUtcOffsetMs, const QString &projectName,
+                            qint64 raceStartIdx, qint64 raceEndIdx) {
   std::cout << "exportPremiere " << moviePathUrl.toStdString() << " -> " << prprojUrl.toStdString() << std::endl;
 
   std::string moviePath = QUrl(moviePathUrl).toLocalFile().toStdString();
@@ -178,37 +200,45 @@ void Worker::exportPremiere(const QString &moviePathUrl, const QString &prprojUr
     return;
   }
 
+  std::list<CameraClipInfo *> clips = raceClips(raceStartIdx, raceEndIdx);
+  if (clips.empty()) {
+    emit exportPremiereFinished(moviePathUrl, "Export failed: no clips in the current race.");
+    return;
+  }
+
   computeStats(polarUrl);
 
   // Overlays and pilot clips are made only if their files don't exist yet
   MovieProducer movieProducer(moviePath, polarPath, m_rGoProClipInfoList, m_rInstrDataVector, m_rPerformanceMap,
                               m_RaceDataList, *this);
   movieProducer.setCameraUtcOffsetMs(Project::cameraUtcOffset());
-  movieProducer.makeOverlaysForAllClips(m_rCameraClipsList);
-  movieProducer.makePilotClips(m_rCameraClipsList);
+  movieProducer.makeOverlaysForAllClips(clips);
+  movieProducer.makePilotClips(clips);
 
-  // Chapters of all races
+  // Chapters of the current race
   std::list<Chapter *> chapters;
   for (auto race: m_RaceDataList) {
-    for (auto chapter: race->getChapters()) {
-      chapters.push_back(chapter);
+    if (qint64(race->getStartIdx()) == raceStartIdx && qint64(race->getEndIdx()) == raceEndIdx) {
+      for (auto chapter: race->getChapters()) {
+        chapters.push_back(chapter);
+      }
     }
   }
 
   std::vector<std::string> warnings;
-  auto clips = PremiereManifest::build(chapters, m_rInstrDataVector, m_rCameraClipsList, moviePath,
-                                       cameraUtcOffsetMs, &warnings);
+  auto manifestClips = PremiereManifest::build(chapters, m_rInstrDataVector, clips, moviePath,
+                                               cameraUtcOffsetMs, &warnings);
   for (const auto &w: warnings) {
     std::cerr << "exportPremiere: " << w << std::endl;
   }
 
   QString message;
   try {
-    PremiereManifest::write(clips, manifestFile, projectName.toStdString(), moviePath);
+    PremiereManifest::write(manifestClips, manifestFile, projectName.toStdString(), moviePath);
     std::filesystem::create_directories(prprojFile.parent_path());
     std::filesystem::copy_file(templateFile, prprojFile);
     message = QString("Created %1 with %2 clips.\nOpen it in Premiere Pro and click 'Build First Cut from sailvue' in SailvuePanel.")
-        .arg(QString::fromStdString(prprojFile.string())).arg(clips.size());
+        .arg(QString::fromStdString(prprojFile.string())).arg(manifestClips.size());
     if (!warnings.empty()) {
       message += QString("\n%1 warning(s), see the log").arg(warnings.size());
     }

@@ -1035,7 +1035,21 @@ void RaceTreeModel::handleMakePilotClipsFinished(const QString &moviePathUrl, co
 }
 
 void RaceTreeModel::exportToPremiere(const QString &produceFolder, const QString &prprojFile) {
-    emit exportPremiere(produceFolder, prprojFile, polarPath(), cameraUtcOffsetMs(), projectName());
+    if ( m_pCurrentRace == nullptr ){
+        emit exportPremiereFinished("Select a race first");
+        return;
+    }
+    emit exportPremiere(produceFolder, prprojFile, polarPath(), cameraUtcOffsetMs(), projectName(),
+                        qint64(m_pCurrentRace->getStartIdx()), qint64(m_pCurrentRace->getEndIdx()));
+}
+
+void RaceTreeModel::makePilotClipsForRace(const QString &produceFolder) {
+    if ( m_pCurrentRace == nullptr ){
+        emit makePilotClipsFinished("Select a race first");
+        return;
+    }
+    emit makePilotClips(produceFolder, polarPath(),
+                        qint64(m_pCurrentRace->getStartIdx()), qint64(m_pCurrentRace->getEndIdx()));
 }
 
 void RaceTreeModel::handleExportPremiereStarted() {

@@ -34,8 +34,8 @@ public slots:
     void readData(const QString &goproDir, const QString &insta360Dir, const QString &logsType, const QString &nmeaDir, const QString &polarFile, bool bIgnoreCache);
     void stopWork() ;
     void produce(const QString &moviePathUrl, const QString &polarUrl);
-    void makePilotClips(const QString &produceFolder, const QString &polarFile);
-    void exportPremiere(const QString &produceFolder, const QString &prprojFile, const QString &polarFile, int cameraUtcOffsetMs, const QString &projectName);
+    void makePilotClips(const QString &produceFolder, const QString &polarFile, qint64 raceStartIdx, qint64 raceEndIdx);
+    void exportPremiere(const QString &produceFolder, const QString &prprojFile, const QString &polarFile, int cameraUtcOffsetMs, const QString &projectName, qint64 raceStartIdx, qint64 raceEndIdx);
     void exportStats(const QString &polarUrl, const QString &path);
     void exportGpx(const QString &path);
     void exportExpeditionCsv(const QString &path);
@@ -55,6 +55,8 @@ signals:
     void produceFinished(const QString &moviePathUrl, const QString &message);
 
 private:
+    // Camera clips whose time, shifted by the camera offset, overlaps the race [raceStartIdx, raceEndIdx]
+    std::list<CameraClipInfo *> raceClips(qint64 raceStartIdx, qint64 raceEndIdx) const;
     bool b_keepRunning = true;
     std::list<GoProClipInfo> &m_rGoProClipInfoList;
     std::list<CameraClipInfo *> &m_rCameraClipsList;

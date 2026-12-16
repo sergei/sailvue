@@ -457,7 +457,7 @@ ApplicationWindow {
         currentFolder: lastProduceFolder
         onAccepted: {
             lastProduceFolder = selectedFolder
-            raceTreeModel.makePilotClips(selectedFolder, raceTreeModel.polarPath)
+            raceTreeModel.makePilotClipsForRace(selectedFolder)
         }
     }
 

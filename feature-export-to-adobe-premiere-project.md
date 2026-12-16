@@ -1,6 +1,10 @@
 # Export to Adobe Premiere Pro Project
 
 Build a ready-to-edit Adobe Premiere Pro project (`.prproj`) from a saved sailvue project.
+The export covers the **current race**: the race selected in the race tree, or the first race if none is selected.
+- A camera clip is part of the race when its time, shifted by the camera time offset, overlaps the race.
+- Clips outside the race, and the chapters of other races, are left out.
+
 The project is based on the SAILVUE-V3 template, and its `01-FIRST-CUT` sequence is filled with:
 - the Insta360 clips,
 - the instrument overlays,
@@ -43,7 +47,7 @@ Why the work is split this way:
 2. Select the produce folder. It's the same folder used by `Produce…` and `Make pilot clips…`, and holds `40-PILOTS/` and `50-INSTR-OVERLAYS/`.
 3. Choose where to save the Premiere project, e.g. `00-PROJECTS/RACE2.prproj`. The file must not already exist; sailvue checks this, and that the template exists, before generating anything.
 4. sailvue then:
-   - makes the instrument overlays (`50-INSTR-OVERLAYS/<clip>.overlay.mov`) and pilot clips (`40-PILOTS/<clip>.pilot.mov`) for every camera clip **whose file doesn't exist yet**. This is the existing skip-if-exists rule. To regenerate a clip, delete its file;
+   - makes the instrument overlays (`50-INSTR-OVERLAYS/<clip>.overlay.mov`) and pilot clips (`40-PILOTS/<clip>.pilot.mov`) for every camera clip of the current race **whose file doesn't exist yet**. This is the existing skip-if-exists rule. To regenerate a clip, delete its file;
    - writes the manifest next to the project: `RACE2.prproj` → `RACE2.sailvue-premiere.json`;
    - copies SAILVUE-V3 to `RACE2.prproj`, the same as Premiere's *New Project from template*. The template itself is never modified.
 
@@ -58,7 +62,7 @@ Why the work is split this way:
 - **V1 / A1, Insta360 clips:** every camera clip in the sailvue project, sorted by start time and placed **back to back** with no gaps, starting at 00:00:00:00. Each clip is imported into the bin `10-FOOTAGE/10-INSTA-360`.
 - **`sailvue` track, instrument overlays:** each `<clip>.overlay.mov` starts at the same time as its Insta360 clip on V1. It's imported into `10-FOOTAGE/50-INSTR-OVERLAYS`. The overlay has the same duration as its source clip.
 - **`pilots` track, pilot clips:** each `<clip>.pilot.mov` starts at the same time as its Insta360 clip. It's imported into `10-FOOTAGE/40-PILOTS`.
-- **Chapter markers:** **clip markers** on the overlay and pilot project items only. Premiere cannot attach markers to tracks, and the `.insv` clips get **no** markers. Each sailvue chapter becomes a marker on the overlay and pilot clips of every camera clip it overlaps:
+- **Chapter markers:** **clip markers** on the overlay and pilot project items only. Premiere cannot attach markers to tracks, and the `.insv` clips get **no** markers. Each chapter of the current race becomes a marker on the overlay and pilot clips of every camera clip it overlaps:
   - **A chapter that spans several camera clips is split:** one marker per overlapped clip, each limited to that clip's range. Any part that falls in a gap between recordings has no footage and is dropped. All parts keep the chapter's `uuid`; the name gets a ` (n/N)` suffix, e.g. `Upwind 1 (1/2)` and `Upwind 1 (2/2)`. A chapter inside one clip keeps its plain name. The current `MarkerReader::makeCsvEntry` assigns a chapter only to the clip where it starts, so the manifest writer needs its own logic for this;
   - In/Out times are relative to the start of the clip, in milliseconds;
   - name: the chapter name;

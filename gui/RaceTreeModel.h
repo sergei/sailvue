@@ -209,6 +209,8 @@ public:
     Q_INVOKABLE [[nodiscard]] qint64 moveIdxByMs(qint64 idx, qint64 ms) const;
     Q_INVOKABLE void exportAdobeMarkers(const QString &path);
     Q_INVOKABLE void exportToPremiere(const QString &produceFolder, const QString &prprojFile);
+    // Makes overlays and pilot clips for the clips of the current race
+    Q_INVOKABLE void makePilotClipsForRace(const QString &produceFolder);
 
     std::list<CameraClipInfo *> *getCameraClipList()  {return &m_CameraClipsList;};
 
@@ -266,8 +268,8 @@ signals:
 
     // Production related signals
     void produce(const QString &produceFolder, const QString &polarFile);
-    void makePilotClips(const QString &produceFolder, const QString &polarFile);
-    void exportPremiere(const QString &produceFolder, const QString &prprojFile, const QString &polarFile, int cameraUtcOffsetMs, const QString &projectName);
+    void makePilotClips(const QString &produceFolder, const QString &polarFile, qint64 raceStartIdx, qint64 raceEndIdx);
+    void exportPremiere(const QString &produceFolder, const QString &prprojFile, const QString &polarFile, int cameraUtcOffsetMs, const QString &projectName, qint64 raceStartIdx, qint64 raceEndIdx);
     void produceStarted();
     void produceFinished(const QString &message);
 
