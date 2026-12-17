@@ -5,7 +5,7 @@ Premiere Pro (CEP) panel for sailvue projects. Premiere loads it through a symli
 
 Buttons:
 - **Build First Cut from sailvue...**: fills `01-FIRST-CUT` of the open project from the sailvue manifest
-  (see [feature-export-to-adobe-premiere-project.md](../../../feature-export-to-adobe-premiere-project.md)).
+  (see [feature-export-to-adobe-premiere-project.md](../../../design/feature-export-to-adobe-premiere-project.md)).
 - **Insert Voiceover**: adds the clips of the selected `60-VOICEOVER` bin (or one of its child bins) to the `voiceover` audio track.
 - **Export sequence markers (.txt)**: writes the sequence markers as `mm:ss name` lines, for a YouTube video description.
 - **Refresh panel**: reloads the panel after editing its files.

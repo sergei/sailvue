@@ -9,7 +9,7 @@
 3. Turn on Direction Lock by hand, one clip at a time (Source Settings is greyed out for a multi-selection):
    for each `.insv` clip in bin `10-FOOTAGE/10-INSTA-360`, right-click → Modify → Source Settings..., tick Direction Lock, Confirm.
 
-Details: [feature-export-to-adobe-premiere-project.md](../feature-export-to-adobe-premiere-project.md)
+Details: [feature-export-to-adobe-premiere-project.md](../design/feature-export-to-adobe-premiere-project.md)
 
 ## Panel
 SailvuePanel lives in [extensions/SailvuePanel](extensions/SailvuePanel/README.md).
