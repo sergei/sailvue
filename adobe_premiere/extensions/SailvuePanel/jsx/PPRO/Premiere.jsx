@@ -316,7 +316,16 @@ $._PPP_={
 			app.project.openSequence(seq.sequenceID);
 			app.project.activeSequence = seq;
 			var v1 = seq.videoTracks[0];
-			if (v1.clips.numItems > 0) { throw new Error('01-FIRST-CUT already has clips on V1; the first cut was already built in this project'); }
+			// The template may already hold clips (e.g. an intro) at the start: keep them, and
+			// refuse only if one of the manifest's camera clips is already on V1.
+			var manifestPaths = {};
+			for (var mc = 0; mc < manifest.clips.length; mc++) { manifestPaths[new File(manifest.clips[mc].path).fsName] = true; }
+			for (var vc = 0; vc < v1.clips.numItems; vc++) {
+				var pi = v1.clips[vc].projectItem;
+				if (pi && typeof pi.getMediaPath === 'function' && manifestPaths[pi.getMediaPath()]) {
+					throw new Error('01-FIRST-CUT already has ' + pi.name + ' on V1; the first cut was already built in this project');
+				}
+			}
 			var overlayTrack = $._PPP_.findVideoTrackByName(seq, 'sailvue');
 			var pilotTrack = $._PPP_.findVideoTrackByName(seq, 'pilots');
 			if (!overlayTrack) { throw new Error('Video track "sailvue" not found in 01-FIRST-CUT'); }
@@ -335,7 +344,15 @@ $._PPP_={
 			var pilotBin = $._PPP_.getOrCreateBinByPath('10-FOOTAGE/40-PILOTS');
 			var overlayBin = $._PPP_.getOrCreateBinByPath('10-FOOTAGE/50-INSTR-OVERLAYS');
 
+			// Start after the last clip already in the sequence (on any video track)
 			var t = 0;
+			for (var vt = 0; vt < seq.videoTracks.numTracks; vt++) {
+				var trk = seq.videoTracks[vt];
+				for (var ci = 0; ci < trk.clips.numItems; ci++) {
+					if (trk.clips[ci].end.seconds > t) { t = trk.clips[ci].end.seconds; }
+				}
+			}
+			if (t > 0) { $._PPP_.updateEventPanel('First cut: template content ends at ' + t.toFixed(3) + ' s; camera clips start there'); }
 			for (var c = 0; c < manifest.clips.length; c++) {
 				var clip = manifest.clips[c];
 				var insvItem = $._PPP_.getOrImportItem(clip.path, insvBin);

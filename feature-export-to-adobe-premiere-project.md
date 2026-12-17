@@ -54,12 +54,12 @@ Why the work is split this way:
 ### In Premiere Pro
 1. Open `RACE2.prproj` (double-click it, or File → Open Project).
 2. In SailvuePanel, click `Build First Cut from sailvue…`. The panel finds the manifest next to the open project; if it isn't there, it asks for it.
-3. The panel builds `01-FIRST-CUT` (see below) and saves the project. It refuses a project whose `01-FIRST-CUT` already has clips on V1, so running it twice can't double the timeline.
+3. The panel builds `01-FIRST-CUT` (see below) and saves the project. It refuses a project whose `01-FIRST-CUT` already has one of the manifest's Insta360 clips on V1, so running it twice can't double the timeline. Other clips already in the template (e.g. an intro) are kept.
 4. Follow the reminder in the final alert: for each `.insv` clip in bin `10-FOOTAGE/10-INSTA-360`, right-click → Modify → **Source Settings…**, tick **Direction Lock**, and Confirm. This has to be done one clip at a time: Premiere greys out Source Settings when several clips are selected.
 
 ## What gets built in `01-FIRST-CUT`
 
-- **V1 / A1, Insta360 clips:** every camera clip in the sailvue project, sorted by start time and placed **back to back** with no gaps, starting at 00:00:00:00. Each clip is imported into the bin `10-FOOTAGE/10-INSTA-360`.
+- **V1 / A1, Insta360 clips:** every camera clip in the sailvue project, sorted by start time and placed **back to back** with no gaps, starting where the template's existing content ends (the end of the last clip on any video track, e.g. the intro; 00:00:00:00 if the sequence is empty). Template clips are never overwritten. Each clip is imported into the bin `10-FOOTAGE/10-INSTA-360`.
 - **`sailvue` track, instrument overlays:** each `<clip>.overlay.mov` starts at the same time as its Insta360 clip on V1. It's imported into `10-FOOTAGE/50-INSTR-OVERLAYS`. The overlay has the same duration as its source clip.
 - **`pilots` track, pilot clips:** each `<clip>.pilot.mov` starts at the same time as its Insta360 clip. It's imported into `10-FOOTAGE/40-PILOTS`.
 - **Chapter markers:** **clip markers** on the overlay and pilot project items only. Premiere cannot attach markers to tracks, and the `.insv` clips get **no** markers. Each chapter of the current race becomes a marker on the overlay and pilot clips of every camera clip it overlaps:
@@ -137,7 +137,7 @@ Direction Lock is set by hand after the build. Automating it was tried and dropp
 | No chapters | Build the sequence without markers |
 | Chapter spans several camera clips | Split into one marker per clip (see *Chapter markers*); parts falling in gaps are dropped and logged |
 | Output `.prproj` already exists | sailvue refuses before generating anything; choose a different name |
-| `01-FIRST-CUT` already has clips on V1 | The panel refuses; the first cut was already built in this project |
+| `01-FIRST-CUT` already has one of the manifest's Insta360 clips on V1 | The panel refuses; the first cut was already built in this project |
 | Manifest not next to the open project | The panel asks for it |
 | Template missing | sailvue stops with an error before generating anything |
 | `01-FIRST-CUT`, `sailvue`, `pilots` or `10-FOOTAGE` not found in the open project | The panel aborts with a message naming what is missing |
