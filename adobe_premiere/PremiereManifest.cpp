@@ -131,7 +131,8 @@ static QJsonValue optString(const std::optional<std::string> &s) {
 void PremiereManifest::write(const std::vector<ManifestClip> &clips,
                              const fs::path &jsonFile,
                              const std::string &sailvueProject,
-                             const fs::path &produceFolder) {
+                             const fs::path &produceFolder,
+                             const std::optional<std::string> &routeClip) {
     QJsonArray jClips;
     for (const auto &c: clips) {
         QJsonArray jMarkers;
@@ -161,6 +162,7 @@ void PremiereManifest::write(const std::vector<ManifestClip> &clips,
     root["version"] = MANIFEST_VERSION;
     root["sailvueProject"] = QString::fromStdString(sailvueProject);
     root["produceFolder"] = QString::fromStdString(produceFolder.string());
+    root["route"] = optString(routeClip);
     root["clips"] = jClips;
 
     fs::create_directories(jsonFile.parent_path());

@@ -19,6 +19,10 @@ add_executable (TestPolars
         ../navcomputer/SurfDetector.cpp
         ../navcomputer/Chapter.cpp
         ../navcomputer/RaceData.cpp
+        ../navcomputer/GpxRoute.cpp
+        ../magnetic/wmm.c
+        ../magnetic/GeomagnetismLibrary.c
+        ../magnetic/mem_file.c
 
         ../n2k/geo/Quantity.cpp
         ../n2k/YdvrReader.cpp
@@ -43,6 +47,8 @@ add_executable (TestPolars
         ../movie/StartTimerOverlayMaker.cpp
         ../movie/PilotClipOverlayMaker.cpp
         ../movie/MovieProducer.cpp
+        ../movie/MapSource.cpp
+        ../movie/RouteAnimationMaker.cpp
         ../adobe_premiere/PremiereManifest.cpp
         ../Insta360/Insta360.cpp
         ../cameras/CameraBase.cpp
@@ -57,6 +63,8 @@ add_executable (TestPolars
         test_n2k.cpp
         test_surf_detector.cpp
         test_insta360.cpp
+        test_gpx_route.cpp
+        test_route_animation.cpp
         )
 
 target_include_directories(TestPolars PUBLIC
@@ -71,6 +79,7 @@ target_link_libraries(TestPolars
         PRIVATE
         GTest::GTest
         Qt::Gui
+        Qt::Network
         Qt::Qml
         Qt::LocationPrivate
         Qt::Positioning

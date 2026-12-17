@@ -13,6 +13,8 @@
 #include "n2k/ExpeditionReader.h"
 #include "adobe_premiere/PremiereManifest.h"
 #include "Insta360/Insta360.h"
+#include "movie/MapSource.h"
+#include "movie/RouteAnimationMaker.h"
 
 #include <map>
 #include <cmath>
@@ -127,7 +129,7 @@ std::list<CameraClipInfo *> Worker::raceClips(qint64 raceStartIdx, qint64 raceEn
 
 void Worker::exportPremiere(const QString &moviePathUrl, const QString &prprojUrl, const QString &polarUrl,
                             int cameraUtcOffsetMs, const QString &projectName,
-                            qint64 raceStartIdx, qint64 raceEndIdx) {
+                            qint64 raceStartIdx, qint64 raceEndIdx, const QJsonObject &route) {
   std::cout << "exportPremiere " << moviePathUrl.toStdString() << " -> " << prprojUrl.toStdString() << std::endl;
 
   std::string moviePath = QUrl(moviePathUrl).toLocalFile().toStdString();
@@ -143,6 +145,7 @@ void Worker::exportPremiere(const QString &moviePathUrl, const QString &prprojUr
       QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation).toStdString();
   templateFile /= "Adobe/Common/Assets/Project Templates/SAILVUE-V3.prproj";
 
+  b_keepRunning = true;
   emit exportPremiereStarted();
 
   // Check before the long overlay/pilot generation
@@ -171,6 +174,18 @@ void Worker::exportPremiere(const QString &moviePathUrl, const QString &prprojUr
   movieProducer.makeOverlaysForAllClips(clips);
   movieProducer.makePilotClips(clips);
 
+  // The route animation is made if the project has a route and the clip doesn't exist yet
+  std::optional<std::string> routeClip;
+  if (!SailedRoute::fromJson(route).isEmpty()) {
+    auto routePath = RouteAnimationMaker::clipPath(moviePath);
+    QString routeMessage;
+    if (std::filesystem::exists(routePath) || renderRouteAnimation(moviePath, route, routeMessage)) {
+      routeClip = routePath.string();
+    } else {
+      std::cerr << "exportPremiere: " << routeMessage.toStdString() << std::endl;
+    }
+  }
+
   // Chapters of the current race
   std::list<Chapter *> chapters;
   for (auto race: m_RaceDataList) {
@@ -190,7 +205,7 @@ void Worker::exportPremiere(const QString &moviePathUrl, const QString &prprojUr
 
   QString message;
   try {
-    PremiereManifest::write(manifestClips, manifestFile, projectName.toStdString(), moviePath);
+    PremiereManifest::write(manifestClips, manifestFile, projectName.toStdString(), moviePath, routeClip);
     std::filesystem::create_directories(prprojFile.parent_path());
     std::filesystem::copy_file(templateFile, prprojFile);
     message = QString("Created %1 with %2 clips.\nOpen it in Premiere Pro and click 'Build First Cut from sailvue' in SailvuePanel.")
@@ -203,6 +218,78 @@ void Worker::exportPremiere(const QString &moviePathUrl, const QString &prprojUr
   }
 
   emit exportPremiereFinished(moviePathUrl, message);
+}
+
+static std::filesystem::path tileCacheDir() {
+  return std::filesystem::path(QStandardPaths::writableLocation(QStandardPaths::CacheLocation).toStdString()) / "map-tiles";
+}
+
+bool Worker::renderRouteAnimation(const std::filesystem::path &produceFolder, const QJsonObject &route, QString &message) {
+  SailedRoute sailedRoute = SailedRoute::fromJson(route);
+  if (sailedRoute.isEmpty()) {
+    message = "The project has no route. Import one with File > Import route from GPX.";
+    return false;
+  }
+
+  UsgsImagerySource source(tileCacheDir());
+  RouteAnimationMaker maker(sailedRoute, sailedRoute.animation());
+  progress("Downloading satellite imagery", 0);
+  bool loaded = maker.loadMap(source, [this](int done, int total) {
+    progress("Downloading satellite imagery", done * 100 / std::max(1, total));
+    return stopRequested();
+  });
+  if (!loaded) {
+    message = "Route animation stopped";
+    return false;
+  }
+
+  auto movPath = RouteAnimationMaker::clipPath(produceFolder);
+  auto durationMs = uint64_t(sailedRoute.animation().durationSec * 1000);
+  EncodingProgressListener listener("Rendering route animation", std::max<uint64_t>(1, durationMs), *this);
+  if (!maker.render(movPath, listener)) {
+    message = listener.isStopRequested() ? "Route animation stopped" : "Route animation failed, see the log";
+    return false;
+  }
+
+  message = QString("Created %1").arg(QString::fromStdString(movPath.string()));
+  if (maker.mosaic().missingTiles > 0) {
+    message += QString("\n%1 of %2 imagery tiles were missing (offline, or outside the US) and are drawn as plain water.")
+        .arg(maker.mosaic().missingTiles).arg(maker.mosaic().totalTiles);
+  }
+  return true;
+}
+
+void Worker::makeRouteAnimation(const QString &produceFolder, const QJsonObject &route) {
+  b_keepRunning = true;
+  emit exportStarted();
+  std::filesystem::path folder = QUrl(produceFolder).toLocalFile().toStdString();
+  // Render again on request: the old clip is replaced only once the new one is complete
+  QString message;
+  renderRouteAnimation(folder, route, message);
+  emit exportFinished(message);
+}
+
+void Worker::previewRouteAnimation(const QJsonObject &route, const QString &pngPath) {
+  b_keepRunning = true;
+  SailedRoute sailedRoute = SailedRoute::fromJson(route);
+  if (sailedRoute.isEmpty()) {
+    emit routePreviewReady("", "The project has no route");
+    return;
+  }
+  UsgsImagerySource source(tileCacheDir());
+  RouteAnimationMaker maker(sailedRoute, sailedRoute.animation());
+  maker.loadMap(source);
+  // The first frame: the whole course, as framed by the rotation
+  QImage img = maker.frame(0);
+  if (!img.save(pngPath)) {
+    emit routePreviewReady("", "Cannot write " + pngPath);
+    return;
+  }
+  QString message;
+  if (maker.mosaic().missingTiles > 0) {
+    message = QString("%1 of %2 imagery tiles missing").arg(maker.mosaic().missingTiles).arg(maker.mosaic().totalTiles);
+  }
+  emit routePreviewReady(QUrl::fromLocalFile(pngPath).toString(), message);
 }
 
 // Surf chapters overlap the legs, so they are not part of the stats

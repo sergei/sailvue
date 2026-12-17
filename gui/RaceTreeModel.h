@@ -63,6 +63,7 @@ class RaceTreeModel  : public QAbstractItemModel {
     Q_PROPERTY(float twaOffset READ twaOffset WRITE setTwaOffset NOTIFY twaOffsetChanged)
     Q_PROPERTY(int cameraUtcOffsetMs READ cameraUtcOffsetMs WRITE setCameraUtcOffsetMs NOTIFY cameraUtcOffsetMsChanged)
     Q_PROPERTY(QString gitHash READ gitHash )
+    Q_PROPERTY(QVariantMap route READ route NOTIFY routeChanged)
 
 
 public:
@@ -197,6 +198,17 @@ public:
     Q_INVOKABLE [[nodiscard]] qint64 moveIdxByMs(qint64 idx, qint64 ms) const;
     Q_INVOKABLE void exportToPremiere(const QString &produceFolder, const QString &prprojFile);
 
+    // Route animation
+    // Reads a GPX file: {"error": "", "routes": [{"name", "points"}], "waypoints": [names]}
+    Q_INVOKABLE QVariantMap readGpx(const QString &url);
+    // Sets the project route from the GPX file last read; returns an error message, empty on success
+    Q_INVOKABLE QString importRoute(const QString &routeName, const QString &startName);
+    Q_INVOKABLE void setRouteAnimation(double durationSec, double rotationDeg);
+    Q_INVOKABLE void previewRouteAnimation();
+    Q_INVOKABLE void makeRouteAnimation(const QString &produceFolder);
+    // {"hasRoute", "routeName", "startName", "points": [{"name", "lat", "lon"}], "durationSec", "rotationDeg"}
+    [[nodiscard]] QVariantMap route() const;
+
     std::list<CameraClipInfo *> *getCameraClipList()  {return &m_CameraClipsList;};
 
     [[nodiscard]] Chapter *getSelectedChapter() const;
@@ -227,6 +239,10 @@ signals:
     void polarPathChanged();
     void twaOffsetChanged();
     void cameraUtcOffsetMsChanged();
+    void routeChanged();
+    void routePreviewReady(const QString &pngUrl, const QString &message);
+    void previewRouteAnimationSignal(const QJsonObject &route, const QString &pngPath);
+    void makeRouteAnimationSignal(const QString &produceFolder, const QJsonObject &route);
 
     void readData(const QString &insta360Dir, const QString &logsType, const QString &nmeaDir, const QString &polarFile, bool ignoreCache);
     void stop();
@@ -246,7 +262,7 @@ signals:
     void raceUnSelected();
 
     // Production related signals
-    void exportPremiere(const QString &produceFolder, const QString &prprojFile, const QString &polarFile, int cameraUtcOffsetMs, const QString &projectName, qint64 raceStartIdx, qint64 raceEndIdx);
+    void exportPremiere(const QString &produceFolder, const QString &prprojFile, const QString &polarFile, int cameraUtcOffsetMs, const QString &projectName, qint64 raceStartIdx, qint64 raceEndIdx, const QJsonObject &route);
 
     void exportStarted();
     void exportFinished(const QString &message);
@@ -265,6 +281,8 @@ private:
 
 private:
     Project m_project;
+    GpxFile m_gpxFile;  // Last GPX file read, for importRoute
+    int m_previewCount = 0;
     TreeItem *rootItem;
     QThread workerThread;
     QGeoPath m_geoPath;

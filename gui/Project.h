@@ -7,6 +7,7 @@
 #include <QSettings>
 #include "navcomputer/RaceData.h"
 #include "navcomputer/SurfDetector.h"
+#include "navcomputer/GpxRoute.h"
 #include "Settings.h"
 
 class Project {
@@ -52,6 +53,20 @@ public:
     [[nodiscard]] double viewPitch() const { return m_viewPitch; }
     [[nodiscard]] double viewRoll() const { return m_viewRoll; }
     [[nodiscard]] double viewHfov() const { return m_viewHfov; }
+
+    // Course sailed, imported from GPX; empty if none
+    void setRoute(const SailedRoute &route){
+        m_route = route;
+        m_isDirty = true;
+    }
+    void setRouteAnimation(double durationSec, double rotationDeg){
+        if ( durationSec == m_route.animation().durationSec && rotationDeg == m_route.animation().rotationDeg )
+            return;
+        m_route.animation().durationSec = durationSec;
+        m_route.animation().rotationDeg = rotationDeg;
+        m_isDirty = true;
+    }
+    [[nodiscard]] const SailedRoute &route() const { return m_route; }
 
     [[nodiscard]] QString projectName() const{
         return m_projectName;
@@ -108,6 +123,7 @@ private:
     double m_viewPitch = 0;
     double m_viewRoll = 0;
     double m_viewHfov = 90;
+    SailedRoute m_route;
     bool m_isDirty = false;
 
     bool storeProject(const QString path);

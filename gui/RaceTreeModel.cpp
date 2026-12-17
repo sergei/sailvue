@@ -1,6 +1,7 @@
 #include <iostream>
 #include <fstream>
 #include <QQmlApplicationEngine>
+#include <QDir>
 #include "RaceTreeModel.h"
 #include "Worker.h"
 #include "navcomputer/NavStats.h"
@@ -166,6 +167,9 @@ RaceTreeModel::RaceTreeModel(QObject *parent)
     connect(this, &RaceTreeModel::exportStats, worker, &Worker::exportStats);
     connect(this, &RaceTreeModel::exportGpx, worker, &Worker::exportGpx);
     connect(this, &RaceTreeModel::exportExpeditionCsvSignal, worker, &Worker::exportExpeditionCsv);
+    connect(this, &RaceTreeModel::previewRouteAnimationSignal, worker, &Worker::previewRouteAnimation);
+    connect(this, &RaceTreeModel::makeRouteAnimationSignal, worker, &Worker::makeRouteAnimation);
+    connect(worker, &Worker::routePreviewReady, this, &RaceTreeModel::routePreviewReady);
 
     workerThread.start();
 }
@@ -334,6 +338,7 @@ void RaceTreeModel::load(const QString &path) {
         emit insta360ViewChanged();
         emit polarPathChanged();
         emit projectNameChanged();
+        emit routeChanged();
         emit isDirtyChanged();
         emit readData(m_project.insta360Path(),
                       m_project.logsType(), m_project.nmeaPath(), m_project.polarPath(), false);
@@ -913,7 +918,71 @@ void RaceTreeModel::exportToPremiere(const QString &produceFolder, const QString
         return;
     }
     emit exportPremiere(produceFolder, prprojFile, polarPath(), cameraUtcOffsetMs(), projectName(),
-                        qint64(m_pCurrentRace->getStartIdx()), qint64(m_pCurrentRace->getEndIdx()));
+                        qint64(m_pCurrentRace->getStartIdx()), qint64(m_pCurrentRace->getEndIdx()),
+                        m_project.route().toJson());
+}
+
+QVariantMap RaceTreeModel::readGpx(const QString &url) {
+    std::string error;
+    QVariantList routes;
+    QVariantList waypoints;
+    if ( m_gpxFile.load(QUrl(url).toLocalFile().toStdString(), error) ){
+        for (const auto &r : m_gpxFile.routes()) {
+            routes.append(QVariantMap{{"name", QString::fromStdString(r.name)}, {"points", int(r.points.size())}});
+        }
+        for (const auto &w : m_gpxFile.waypoints()) {
+            waypoints.append(QString::fromStdString(w.name));
+        }
+    }
+    return {{"error", QString::fromStdString(error)}, {"routes", routes}, {"waypoints", waypoints}};
+}
+
+QString RaceTreeModel::importRoute(const QString &routeName, const QString &startName) {
+    const GpxRoute *route = m_gpxFile.findRoute(routeName.toStdString());
+    const RoutePoint *start = m_gpxFile.findWaypoint(startName.toStdString());
+    if ( route == nullptr ) return "Route " + routeName + " not found";
+    if ( start == nullptr ) return "Waypoint " + startName + " not found";
+
+    SailedRoute sailedRoute(*route, *start);
+    if ( sailedRoute.isEmpty() ) return "Route " + routeName + " has no points";
+    // Keep the animation settings of the previous route
+    sailedRoute.animation() = m_project.route().animation();
+    m_project.setRoute(sailedRoute);
+    emit routeChanged();
+    emit isDirtyChanged();
+    return "";
+}
+
+void RaceTreeModel::setRouteAnimation(double durationSec, double rotationDeg) {
+    bool wasDirty = m_project.isDirty();
+    m_project.setRouteAnimation(durationSec, rotationDeg);
+    emit routeChanged();
+    if ( m_project.isDirty() != wasDirty )
+        emit isDirtyChanged();
+}
+
+void RaceTreeModel::previewRouteAnimation() {
+    // A new file name each time, so QML's Image doesn't show a cached preview
+    QString png = QDir::temp().filePath(QString("sailvue-route-preview-%1.png").arg(++m_previewCount));
+    emit previewRouteAnimationSignal(m_project.route().toJson(), png);
+}
+
+void RaceTreeModel::makeRouteAnimation(const QString &produceFolder) {
+    emit makeRouteAnimationSignal(produceFolder, m_project.route().toJson());
+}
+
+QVariantMap RaceTreeModel::route() const {
+    const SailedRoute &r = m_project.route();
+    QVariantList points;
+    for (const auto &p : r.points()) {
+        points.append(QVariantMap{{"name", QString::fromStdString(p.name)}, {"lat", p.lat}, {"lon", p.lon}});
+    }
+    return {{"hasRoute", !r.isEmpty()},
+            {"routeName", QString::fromStdString(r.routeName())},
+            {"startName", QString::fromStdString(r.startName())},
+            {"points", points},
+            {"durationSec", r.animation().durationSec},
+            {"rotationDeg", r.animation().rotationDeg}};
 }
 
 void RaceTreeModel::handleExportPremiereStarted() {

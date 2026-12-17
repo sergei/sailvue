@@ -5,6 +5,7 @@
 #include <QObject>
 #include <iostream>
 #include <QGeoPath>
+#include <QJsonObject>
 #include "navcomputer/IProgressListener.h"
 #include "navcomputer/InstrumentInput.h"
 #include "navcomputer/RaceData.h"
@@ -30,7 +31,10 @@ public:
 public slots:
     void readData(const QString &insta360Dir, const QString &logsType, const QString &nmeaDir, const QString &polarFile, bool bIgnoreCache);
     void stopWork() ;
-    void exportPremiere(const QString &produceFolder, const QString &prprojFile, const QString &polarFile, int cameraUtcOffsetMs, const QString &projectName, qint64 raceStartIdx, qint64 raceEndIdx);
+    void exportPremiere(const QString &produceFolder, const QString &prprojFile, const QString &polarFile, int cameraUtcOffsetMs, const QString &projectName, qint64 raceStartIdx, qint64 raceEndIdx, const QJsonObject &route);
+    // Route animation: route is SailedRoute::toJson()
+    void makeRouteAnimation(const QString &produceFolder, const QJsonObject &route);
+    void previewRouteAnimation(const QJsonObject &route, const QString &pngPath);
     void exportStats(const QString &polarUrl, const QString &path);
     void exportGpx(const QString &path);
     void exportExpeditionCsv(const QString &path);
@@ -41,13 +45,18 @@ signals:
     void exportPremiereStarted();
     void exportPremiereFinished(const QString &moviePathUrl, const QString &message);
 
-    // GPX and CSV exports
+    // pngUrl is empty if the preview failed
+    void routePreviewReady(const QString &pngUrl, const QString &message);
+
+    // GPX and CSV exports, route animation
     void exportStarted();
     void exportFinished(const QString &message);
 
 private:
     // Camera clips whose time, shifted by the camera offset, overlaps the race [raceStartIdx, raceEndIdx]
     std::list<CameraClipInfo *> raceClips(qint64 raceStartIdx, qint64 raceEndIdx) const;
+    // Renders the route animation into the produce folder. Returns false with a message on failure or stop.
+    bool renderRouteAnimation(const std::filesystem::path &produceFolder, const QJsonObject &route, QString &message);
     bool b_keepRunning = true;
     std::list<CameraClipInfo *> &m_rCameraClipsList;
     std::vector<InstrumentInput> &m_rInstrDataVector;

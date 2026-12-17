@@ -40,6 +40,62 @@ Rectangle {
         }
     }
 
+    // Course imported from GPX
+    MapPolyline {
+        id: routeLine
+        line.width: 3
+        line.color: "#F2C356"
+    }
+    property var routeMarks: []
+
+    Component {
+        id: routeMarkComponent
+        MapQuickItem {
+            property string label
+            anchorPoint.x: 6
+            anchorPoint.y: 6
+            sourceItem: Row {
+                spacing: 4
+                Rectangle {
+                    width: 12; height: 12; radius: 6
+                    color: "#F2C356"
+                    border.color: "black"
+                }
+                Text {
+                    text: label
+                    color: "white"
+                    style: Text.Outline
+                    styleColor: "black"
+                    font.bold: true
+                }
+            }
+        }
+    }
+
+    function showRoute(route) {
+        mapView.map.removeMapItem(routeLine)
+        for (let m of routeMarks) {
+            mapView.map.removeMapItem(m)
+            m.destroy()
+        }
+        routeMarks = []
+        if ( !route.hasRoute )
+            return
+
+        let path = []
+        let marks = []
+        for (let p of route.points) {
+            let coord = QtPositioning.coordinate(p.lat, p.lon)
+            path.push(coord)
+            let mark = routeMarkComponent.createObject(mapView.map, {"coordinate": coord, "label": p.name})
+            mapView.map.addMapItem(mark)
+            marks.push(mark)
+        }
+        routeMarks = marks
+        routeLine.path = path
+        mapView.map.addMapItem(routeLine)
+    }
+
     MapView {
         id: mapView
         visible: true

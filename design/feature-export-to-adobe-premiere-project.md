@@ -48,6 +48,7 @@ Why the work is split this way:
 3. Choose where to save the Premiere project, e.g. `00-PROJECTS/RACE2.prproj`. The file must not already exist; sailvue checks this, and that the template exists, before generating anything.
 4. sailvue then:
    - makes the instrument overlays (`50-INSTR-OVERLAYS/<clip>.overlay.mov`) and pilot clips (`40-PILOTS/<clip>.pilot.mov`) for every camera clip of the current race **whose file doesn't exist yet**. This is the existing skip-if-exists rule. To regenerate a clip, delete its file;
+   - if the project has a route (see [feature-add-route-animation.md](feature-add-route-animation.md)), makes the route animation `30-ROUTE/route.mov` if it doesn't exist yet;
    - writes the manifest next to the project: `RACE2.prproj` → `RACE2.sailvue-premiere.json`;
    - copies SAILVUE-V3 to `RACE2.prproj`, the same as Premiere's *New Project from template*. The template itself is never modified.
 
@@ -59,6 +60,7 @@ Why the work is split this way:
 
 ## What gets built in `01-FIRST-CUT`
 
+- **V1, route animation:** if the manifest has a `route`, it goes on V1 where the template's content ends, and the camera clips follow it. It's imported into `10-FOOTAGE/30-ROUTE`.
 - **V1 / A1, Insta360 clips:** every camera clip in the sailvue project, sorted by start time and placed **back to back** with no gaps, starting where the template's existing content ends (the end of the last clip on any video track, e.g. the intro; 00:00:00:00 if the sequence is empty). Template clips are never overwritten. Each clip is imported into the bin `10-FOOTAGE/10-INSTA-360`.
 - **`sailvue` track, instrument overlays:** each `<clip>.overlay.mov` starts at the same time as its Insta360 clip on V1. It's imported into `10-FOOTAGE/50-INSTR-OVERLAYS`. The overlay has the same duration as its source clip.
 - **`pilots` track, pilot clips:** each `<clip>.pilot.mov` starts at the same time as its Insta360 clip. It's imported into `10-FOOTAGE/40-PILOTS`.
@@ -98,6 +100,7 @@ Why the work is split this way:
   "version": 1,
   "sailvueProject": "<sailvue project name>",
   "produceFolder": "/path/to/produce",
+  "route": "/path/to/produce/30-ROUTE/route.mov",
   "clips": [
     {
       "path": "/abs/path/VID_20261213_115002_00_001.insv",
@@ -114,6 +117,7 @@ Why the work is split this way:
 }
 ```
 
+- `route` is `null` if the project has no route, or the route animation couldn't be made. Panels older than this field ignore it.
 - Clips are listed in time order. `overlay` and `pilot` are `null` if the file couldn't be produced, for example when the clip has no valid instrument epochs.
 - Chapters are already split per clip in the manifest; `part` / `parts` describe the split, and the name already carries the ` (n/N)` suffix when `parts > 1`.
 - Marker times are in milliseconds.

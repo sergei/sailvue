@@ -119,6 +119,10 @@ ApplicationWindow {
             finishedDialog.open()
         }
 
+        onRouteChanged: function () {
+            raceMap.showRoute(raceTreeModel.route)
+        }
+
         onExportPremiereStarted: function () {
             fileProgressDialog.open()
         }
@@ -168,6 +172,19 @@ ApplicationWindow {
                 enabled: raceTreeModel.projectName !== "Untitled"
             }
 
+
+            MenuSeparator { }
+            Action {
+                text: qsTr("Import route from GPX...")
+                onTriggered: routeImportDialog.open()
+                enabled: raceTreeModel.projectName !== "Untitled"
+            }
+            Action {
+                text: qsTr("Make route animation...")
+                onTriggered: routeAnimationDialog.open()
+                enabled: raceTreeModel.route.hasRoute
+            }
+            MenuSeparator { }
 
             Action {
                 text: qsTr("Export &CSV...")
@@ -407,6 +424,18 @@ ApplicationWindow {
             lastPremiereFolder = currentFolder
             raceTreeModel.exportToPremiere(lastProduceFolder, selectedFile)
         }
+    }
+
+    RouteImportDialog {
+        id: routeImportDialog
+        raceModel: raceTreeModel
+    }
+
+    RouteAnimationDialog {
+        id: routeAnimationDialog
+        raceModel: raceTreeModel
+        produceFolder: lastProduceFolder
+        onProduceFolderChosen: function (folder) { lastProduceFolder = folder }
     }
 
     // --------------------------------------------------

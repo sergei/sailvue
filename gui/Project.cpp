@@ -37,6 +37,12 @@ void Project::fromJson(const QJsonObject &json){
                         view["roll"].toDouble(0), view["hfov"].toDouble(90));
     }
 
+    // Optional: projects made before route animation have no route
+    m_route = SailedRoute();
+    if(  QJsonValue v = json["route"]; v.isObject()){
+        setRoute(SailedRoute::fromJson(v.toObject()));
+    }
+
     if(  QJsonValue v = json["nmeaPath"]; v.isString()){
         setNmeaPath(v.toString());
     }
@@ -90,6 +96,9 @@ QJsonObject Project::toJson() const {
     json["insta360View"] = view;
     json["nmeaPath"] = nmeaPath();
     json["logsType"] = logsType();
+    if ( !m_route.isEmpty() ){
+        json["route"] = m_route.toJson();
+    }
 
     QJsonArray racesArray;
 

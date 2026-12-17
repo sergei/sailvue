@@ -353,6 +353,18 @@ $._PPP_={
 				}
 			}
 			if (t > 0) { $._PPP_.updateEventPanel('First cut: template content ends at ' + t.toFixed(3) + ' s; camera clips start there'); }
+
+			// Route animation, if sailvue made one: on V1 before the camera clips
+			if (manifest.route) {
+				var routeBin = $._PPP_.getOrCreateBinByPath('10-FOOTAGE/30-ROUTE');
+				var routeItem = $._PPP_.getOrImportItem(manifest.route, routeBin);
+				if (routeItem) {
+					v1.overwriteClip(routeItem, t);
+					var routeTrackItem = $._PPP_.findTrackItem(v1, routeItem, t);
+					if (routeTrackItem) { t = routeTrackItem.end.seconds; }
+					else { warn('Cannot find ' + manifest.route + ' on V1 after insert'); }
+				} else { warn('Cannot import ' + manifest.route); }
+			}
 			for (var c = 0; c < manifest.clips.length; c++) {
 				var clip = manifest.clips[c];
 				var insvItem = $._PPP_.getOrImportItem(clip.path, insvBin);

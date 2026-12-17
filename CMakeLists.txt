@@ -102,6 +102,10 @@ set(MOVIE_SRC
         movie/PolarOverlayMaker.h
         movie/StartTimerOverlayMaker.cpp
         movie/StartTimerOverlayMaker.h
+        movie/MapSource.cpp
+        movie/MapSource.h
+        movie/RouteAnimationMaker.cpp
+        movie/RouteAnimationMaker.h
 )
 
 set(FFMPEG_SRC
@@ -128,6 +132,8 @@ set (NAV_SRC
         navcomputer/Performance.h
         navcomputer/Calibration.h
         navcomputer/Calibration.cpp
+        navcomputer/GpxRoute.cpp
+        navcomputer/GpxRoute.h
         movie/OverlayElement.cpp
         movie/OverlayElement.h
         movie/OverlayMaker.cpp
@@ -168,6 +174,7 @@ target_include_directories(sailvue PUBLIC
 target_link_libraries(sailvue PUBLIC
         Qt::Core
         Qt::Gui
+        Qt::Network
         Qt::LocationPrivate
         Qt::Positioning
         Qt::Qml
@@ -193,6 +200,8 @@ set(qml_resource_files
         "gui/RaceTreeView.qml"
         "gui/SurfParamsDialog.qml"
         "gui/RaceTimeLine.qml"
+        "gui/RouteImportDialog.qml"
+        "gui/RouteAnimationDialog.qml"
 )
 
 qt6_add_resources(sailvue "qml"
