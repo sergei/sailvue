@@ -197,6 +197,10 @@ public:
     Q_INVOKABLE [[nodiscard]] qint64 getIdxOffsetByMs(qint64 ms) const;
     Q_INVOKABLE [[nodiscard]] qint64 moveIdxByMs(qint64 idx, qint64 ms) const;
     Q_INVOKABLE void exportToPremiere(const QString &produceFolder, const QString &prprojFile);
+    // What the Premiere export would do, for its dialog:
+    // {"raceName" (empty if no race is selected), "chapters", "hasRoute", "templatePath", "templateExists",
+    //  "projectPath" (with .prproj added, empty if none chosen), "projectExists"}
+    Q_INVOKABLE QVariantMap premiereExportInfo(const QString &prprojUrl) const;
 
     // Route animation
     // Reads a GPX file: {"error": "", "routes": [{"name", "points"}], "waypoints": [names]}

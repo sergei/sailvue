@@ -39,6 +39,10 @@ public:
     static constexpr int MANIFEST_VERSION = 1;
     // The manifest sits next to the Premiere project: RACE.prproj -> RACE.sailvue-premiere.json
     static std::filesystem::path manifestPathFor(const std::filesystem::path &prprojFile);
+    // SAILVUE-V3, in Premiere's user Project Templates folder
+    static std::filesystem::path templatePath();
+    // The project file the export writes: ".prproj" is added if missing
+    static std::filesystem::path prprojPathFor(const std::filesystem::path &chosenFile);
 
     // Builds the clip list in time order. Clips whose file doesn't exist are skipped.
     // Chapters spanning several clips are split into one marker per clip ("name (n/N)");

@@ -2,6 +2,7 @@
 #include <fstream>
 #include <QQmlApplicationEngine>
 #include <QDir>
+#include "adobe_premiere/PremiereManifest.h"
 #include "RaceTreeModel.h"
 #include "Worker.h"
 #include "navcomputer/NavStats.h"
@@ -920,6 +921,26 @@ void RaceTreeModel::exportToPremiere(const QString &produceFolder, const QString
     emit exportPremiere(produceFolder, prprojFile, polarPath(), cameraUtcOffsetMs(), projectName(),
                         qint64(m_pCurrentRace->getStartIdx()), qint64(m_pCurrentRace->getEndIdx()),
                         m_project.route().toJson());
+}
+
+QVariantMap RaceTreeModel::premiereExportInfo(const QString &prprojUrl) const {
+    QVariantMap info;
+    info["raceName"] = m_pCurrentRace ? QString::fromStdString(m_pCurrentRace->getName()) : QString();
+    info["chapters"] = m_pCurrentRace ? int(m_pCurrentRace->getChapters().size()) : 0;
+    info["hasRoute"] = !m_project.route().isEmpty();
+    auto templatePath = PremiereManifest::templatePath();
+    info["templatePath"] = QString::fromStdString(templatePath.string());
+    info["templateExists"] = std::filesystem::exists(templatePath);
+    QString local = QUrl(prprojUrl).toLocalFile();
+    if ( local.isEmpty() ) {
+        info["projectPath"] = QString();
+        info["projectExists"] = false;
+    } else {
+        auto prproj = PremiereManifest::prprojPathFor(local.toStdString());
+        info["projectPath"] = QString::fromStdString(prproj.string());
+        info["projectExists"] = std::filesystem::exists(prproj);
+    }
+    return info;
 }
 
 QVariantMap RaceTreeModel::readGpx(const QString &url) {

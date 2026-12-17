@@ -84,8 +84,9 @@ Item {
     }
 
 
-    FolderDialog {
+    SvFolderDialog {
         id: nmeaFolderDialog
+        settingsKey: "pgnNmeaFolder"
         visible: false
         title: "Select nmea folder"
         onAccepted: {
@@ -93,8 +94,9 @@ Item {
         }
     }
 
-    FileDialog {
+    SvFileDialog {
         id: pgnScrsCsvFileDialog
+        settingsKey: "pgnSourcesSave"
         visible: false
         title: "PGN sources CSV file"
         fileMode: FileDialog.SaveFile
@@ -105,8 +107,9 @@ Item {
         }
     }
 
-    FileDialog {
+    SvFileDialog {
         id: loadPgnScrsCsvFileDialog
+        settingsKey: "pgnSourcesLoad"
         visible: false
         title: "PGN sources CSV file"
         fileMode: FileDialog.OpenFile

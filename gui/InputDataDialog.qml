@@ -71,21 +71,21 @@ Dialog {
         }
     }
 
-    FolderDialog {
+    SvFolderDialog {
         id: insta360FolderDialog
+        settingsKey: "insta360Folder"
         visible: false
         title: "Select Insta360 folder"
-        currentFolder: raceTreeModel.insta360Path
         onAccepted: {
             raceTreeModel.insta360Path = selectedFolder
         }
     }
 
-    FolderDialog {
+    SvFolderDialog {
         id: nmeaFolderDialog
+        settingsKey: "nmeaFolder"
         visible: false
         title: "Select nmea folder"
-        currentFolder: raceTreeModel.nmeaPath
         onAccepted: {
             raceTreeModel.nmeaPath = selectedFolder
         }

@@ -1,3 +1,4 @@
+import QtCore
 import QtQuick
 import QtQuick.Dialogs
 import QtQuick.Controls
@@ -344,8 +345,9 @@ ApplicationWindow {
         raceTreeModel: raceTreeModel
     }
 
-    FileDialog {
+    SvFileDialog {
         id: projectOpenDialog
+        settingsKey: "openProject"
         visible: false
         title: "Open project file"
         fileMode: FileDialog.OpenFile
@@ -355,8 +357,9 @@ ApplicationWindow {
         }
     }
 
-    FileDialog {
+    SvFileDialog {
         id: projectSaveAsFileDialog
+        settingsKey: "saveProject"
         visible: false
         title: "Save project file"
         fileMode: FileDialog.SaveFile
@@ -366,8 +369,9 @@ ApplicationWindow {
         }
     }
 
-    FileDialog {
+    SvFileDialog {
         id: statsFileDialog
+        settingsKey: "exportStats"
         visible: false
         title: "Export stats CSV file"
         fileMode: FileDialog.SaveFile
@@ -377,8 +381,9 @@ ApplicationWindow {
         }
     }
 
-    FileDialog {
+    SvFileDialog {
         id: gpxFileDialog
+        settingsKey: "exportGpx"
         visible: false
         title: "Export GPX file"
         fileMode: FileDialog.SaveFile
@@ -388,8 +393,9 @@ ApplicationWindow {
         }
     }
 
-    FileDialog {
+    SvFileDialog {
         id: expeditionCsvFileDialog
+        settingsKey: "exportExpedition"
         visible: false
         title: "Export Expedition file"
         fileMode: FileDialog.SaveFile
@@ -399,31 +405,9 @@ ApplicationWindow {
         }
     }
 
-    property url lastProduceFolder: StandardPaths.writableLocation(StandardPaths.DocumentsLocation) // default
-    FolderDialog {
+    ExportPremiereDialog {
         id: exportPremiereDialog
-        visible: false
-        title: "Select produce folder for Adobe Premiere Pro export"
-        currentFolder: lastProduceFolder
-        onAccepted: {
-            lastProduceFolder = selectedFolder
-            exportPremiereProjectDialog.open()
-        }
-    }
-
-    property url lastPremiereFolder: lastProduceFolder
-    FileDialog {
-        id: exportPremiereProjectDialog
-        visible: false
-        title: "Save Adobe Premiere Pro project as"
-        fileMode: FileDialog.SaveFile
-        nameFilters: ["Adobe Premiere Pro project (*.prproj)"]
-        defaultSuffix: "prproj"
-        currentFolder: lastPremiereFolder
-        onAccepted: {
-            lastPremiereFolder = currentFolder
-            raceTreeModel.exportToPremiere(lastProduceFolder, selectedFile)
-        }
+        raceModel: raceTreeModel
     }
 
     RouteImportDialog {
@@ -434,8 +418,6 @@ ApplicationWindow {
     RouteAnimationDialog {
         id: routeAnimationDialog
         raceModel: raceTreeModel
-        produceFolder: lastProduceFolder
-        onProduceFolderChosen: function (folder) { lastProduceFolder = folder }
     }
 
     // --------------------------------------------------

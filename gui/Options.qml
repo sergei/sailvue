@@ -102,11 +102,11 @@ Dialog {
         }
     }
 
-    FileDialog {
+    SvFileDialog {
         id: polarFileDialog
+        settingsKey: "polarFile"
         visible: false
         title: "Select polar file"
-        currentFolder: raceTreeModel.polarPath
         onAccepted: {
             raceTreeModel.polarPath = currentFile
         }

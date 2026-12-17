@@ -2,11 +2,25 @@
 
 #include <algorithm>
 #include <QFile>
+#include <QStandardPaths>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 
 namespace fs = std::filesystem;
+
+fs::path PremiereManifest::templatePath() {
+    fs::path p = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation).toStdString();
+    return p / "Adobe/Common/Assets/Project Templates/SAILVUE-V3.prproj";
+}
+
+fs::path PremiereManifest::prprojPathFor(const fs::path &chosenFile) {
+    fs::path p = chosenFile;
+    if (p.extension() != ".prproj") {
+        p += ".prproj";
+    }
+    return p;
+}
 
 fs::path PremiereManifest::overlayPath(const fs::path &produceFolder, const std::string &clipFileName) {
     // Same naming as MovieProducer::makeOverlaysForAllClips

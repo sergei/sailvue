@@ -44,9 +44,11 @@ Why the work is split this way:
 
 ### In sailvue
 1. File → `Export to Adobe Premiere Pro…`. This item is enabled only when the project is saved, like the other export actions.
-2. Select the produce folder. It holds `40-PILOTS/` and `50-INSTR-OVERLAYS/`.
-3. Choose where to save the Premiere project, e.g. `00-PROJECTS/RACE2.prproj`. The file must not already exist; sailvue checks this, and that the template exists, before generating anything.
-4. sailvue then:
+2. One dialog, "Export to Adobe Premiere Pro", shows the race being exported (the selected race) and asks for:
+   - **Produce folder**, which holds `40-PILOTS/` and `50-INSTR-OVERLAYS/`. It is filled in with the last one used;
+   - **Premiere Pro project to create**, e.g. `00-PROJECTS/RACE2.prproj`. It must not already exist.
+   The dialog explains each choice and keeps Export disabled until both are chosen. It also says why, if no race is selected, the project already exists, or the SAILVUE-V3 template is missing. sailvue checks the project and template again before generating anything.
+3. sailvue then:
    - makes the instrument overlays (`50-INSTR-OVERLAYS/<clip>.overlay.mov`) and pilot clips (`40-PILOTS/<clip>.pilot.mov`) for every camera clip of the current race **whose file doesn't exist yet**. This is the existing skip-if-exists rule. To regenerate a clip, delete its file;
    - if the project has a route (see [feature-add-route-animation.md](feature-add-route-animation.md)), makes the route animation `30-ROUTE/route.mov` if it doesn't exist yet;
    - writes the manifest next to the project: `RACE2.prproj` → `RACE2.sailvue-premiere.json`;

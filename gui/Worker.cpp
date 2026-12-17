@@ -134,16 +134,10 @@ void Worker::exportPremiere(const QString &moviePathUrl, const QString &prprojUr
 
   std::string moviePath = QUrl(moviePathUrl).toLocalFile().toStdString();
   std::string polarPath = QUrl(polarUrl).toLocalFile().toStdString();
-  std::filesystem::path prprojFile = QUrl(prprojUrl).toLocalFile().toStdString();
-  if (prprojFile.extension() != ".prproj") {
-    prprojFile += ".prproj";
-  }
+  std::filesystem::path prprojFile = PremiereManifest::prprojPathFor(QUrl(prprojUrl).toLocalFile().toStdString());
   auto manifestFile = PremiereManifest::manifestPathFor(prprojFile);
 
-  // SAILVUE-V3 lives in Premiere's user Project Templates folder
-  std::filesystem::path templateFile =
-      QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation).toStdString();
-  templateFile /= "Adobe/Common/Assets/Project Templates/SAILVUE-V3.prproj";
+  std::filesystem::path templateFile = PremiereManifest::templatePath();
 
   b_keepRunning = true;
   emit exportPremiereStarted();

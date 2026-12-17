@@ -159,6 +159,8 @@ qt_add_executable(sailvue WIN32 MACOSX_BUNDLE
 
         utils/Caffeine.cpp
         utils/Caffeine.h
+        utils/PathUtils.cpp
+        utils/PathUtils.h
 
         ${app_icon_macos}
 )
@@ -202,6 +204,9 @@ set(qml_resource_files
         "gui/RaceTimeLine.qml"
         "gui/RouteImportDialog.qml"
         "gui/RouteAnimationDialog.qml"
+        "gui/SvFileDialog.qml"
+        "gui/SvFolderDialog.qml"
+        "gui/ExportPremiereDialog.qml"
 )
 
 qt6_add_resources(sailvue "qml"
@@ -241,6 +246,8 @@ qt_add_qml_module(sailvue
         SOURCES gui/PgnSrcTreeModel.h
         SOURCES gui/PgnSrcTreeModel.cpp
         SOURCES gui/ChapterTypes.h
+        SOURCES gui/DialogFolders.h
+        SOURCES gui/DialogFolders.cpp
 )
 
 add_executable(ffmpeg_test

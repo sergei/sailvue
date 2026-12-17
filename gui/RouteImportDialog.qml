@@ -36,8 +36,9 @@ Dialog {
             errorText.text = error
     }
 
-    FileDialog {
+    SvFileDialog {
         id: gpxFileDialog
+        settingsKey: "importGpx"
         title: "Choose a GPX file with routes and waypoints"
         fileMode: FileDialog.OpenFile
         nameFilters: ["GPX files (*.gpx)", "All files (*)"]

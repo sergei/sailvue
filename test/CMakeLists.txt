@@ -55,6 +55,7 @@ add_executable (TestPolars
         ../ffmpeg/FFMpeg.cpp
 
         ../utils/Caffeine.cpp
+        ../utils/PathUtils.cpp
 
         test_polars.cpp
         test_median.cpp
@@ -65,6 +66,10 @@ add_executable (TestPolars
         test_insta360.cpp
         test_gpx_route.cpp
         test_route_animation.cpp
+        test_path_utils.cpp
+        test_dialog_folders.cpp
+        ../gui/DialogFolders.cpp
+        ../gui/DialogFolders.h
         )
 
 target_include_directories(TestPolars PUBLIC

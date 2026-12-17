@@ -12,10 +12,6 @@ Dialog {
     anchors.centerIn: Overlay.overlay
 
     required property var raceModel
-    property url produceFolder
-
-    // Emitted with the produce folder chosen for the clip
-    signal produceFolderChosen(url folder)
 
     standardButtons: Dialog.Close
 
@@ -49,12 +45,11 @@ Dialog {
         onTriggered: requestPreview()
     }
 
-    FolderDialog {
+    SvFolderDialog {
         id: produceFolderDialog
+        settingsKey: "routeProduceFolder"
         title: "Select produce folder: the clip goes to 30-ROUTE/route.mov"
-        currentFolder: produceFolder
         onAccepted: {
-            produceFolderChosen(selectedFolder)
             raceModel.setRouteAnimation(duration.value, rotation.value)
             raceModel.makeRouteAnimation(selectedFolder)
             routeAnimationDialog.close()
