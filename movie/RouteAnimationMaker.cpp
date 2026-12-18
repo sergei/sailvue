@@ -29,6 +29,11 @@ static QPointF lerp(QPointF a, QPointF b, double f) {
     return a + (b - a) * f;
 }
 
+static double magneticDeclination(double lat, double lon) {
+    QDate d = QDate::currentDate();
+    return computeMagDecl(lat, lon, d.year() + (d.dayOfYear() - 1) / double(d.daysInYear()));
+}
+
 RouteAnimationMaker::RouteAnimationMaker(const SailedRoute &route, const RouteAnimationParams &params)
     : MapAnimation(params.width, params.height, params.fps, params.durationSec, params.rotationDeg),
       m_route(route), m_params(params) {
@@ -38,6 +43,11 @@ RouteAnimationMaker::RouteAnimationMaker(const SailedRoute &route, const RouteAn
         m_cumDistM.push_back(i == 0 ? 0 : m_cumDistM.back() + SailedRoute::distanceM(pts[i - 1], pts[i]));
     }
     m_totalDistM = m_cumDistM.empty() ? 0 : m_cumDistM.back();
+    // Once, not per frame: the magnetic model reads its coefficients from a file on every call
+    for (size_t i = 1; i < pts.size(); i++) {
+        double mag = SailedRoute::bearingDeg(pts[i - 1], pts[i]) - magneticDeclination(pts[i - 1].lat, pts[i - 1].lon);
+        m_legMagBearingDeg.push_back(std::fmod(mag + 360, 360));
+    }
     fitOverview(m_world0, OVERVIEW_MARGIN, MIN_COURSE_SIZE_M);
     m_overview = {m_overviewCenter, m_overviewScale};
     m_closeScale = m_overviewScale * CLOSE_ZOOM;
@@ -145,7 +155,7 @@ QImage RouteAnimationMaker::frame(int idx) const {
     Camera cam = cameraAt(u, progress);
     QTransform t = transformFor(cam.center, cam.scale);
 
-    QImage img(m_params.width, m_params.height, QImage::Format_ARGB32);
+    QImage img(m_params.width, m_params.height, QImage::Format_ARGB32_Premultiplied);
     QPainter painter(&img);
     painter.setRenderHint(QPainter::SmoothPixmapTransform);
     painter.setRenderHint(QPainter::Antialiasing);
@@ -156,10 +166,6 @@ QImage RouteAnimationMaker::frame(int idx) const {
     return img;
 }
 
-static double magneticDeclination(double lat, double lon) {
-    QDate d = QDate::currentDate();
-    return computeMagDecl(lat, lon, d.year() + (d.dayOfYear() - 1) / double(d.daysInYear()));
-}
 
 void RouteAnimationMaker::drawOverlay(QPainter &painter, const QTransform &t, double progress, double u) const {
     const double k = m_params.height / 1080.0;
@@ -252,8 +258,7 @@ void RouteAnimationMaker::drawOverlay(QPainter &painter, const QTransform &t, do
     // Current leg, while flying along
     if (u >= ZOOM_IN_END && u < LEGS_END) {
         const auto &a = pts[leg - 1], &b = pts[leg];
-        double magBearing = SailedRoute::bearingDeg(a, b) - magneticDeclination(a.lat, a.lon);
-        magBearing = std::fmod(magBearing + 360, 360);
+        double magBearing = m_legMagBearingDeg[leg - 1];
         QFont legFont(FONT_FAMILY_LABEL);
         legFont.setPixelSize(int(40 * k));
         legFont.setBold(true);

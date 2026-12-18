@@ -192,6 +192,7 @@ target_include_directories(sailvue PUBLIC
 
 target_link_libraries(sailvue PUBLIC
         Qt::Core
+        Qt::CorePrivate
         Qt::Gui
         Qt::Network
         Qt::LocationPrivate

@@ -29,6 +29,7 @@ public:
     [[nodiscard]] virtual QImage frame(int idx) const = 0;
 
     // Renders and encodes all frames into a ProRes .mov, through a .part file. Returns false on failure or stop.
+    // Frames are drawn on several threads at once, so frame() must be safe to call from any thread.
     bool render(const std::filesystem::path &movPath, FfmpegProgressListener &progressListener);
 
     [[nodiscard]] const MapMosaic &mosaic() const { return m_mosaic; }
@@ -59,8 +60,11 @@ protected:
     void drawMap(QPainter &painter, const QTransform &t) const;
     // The current particles of frame idx, if any
     void drawCurrents(QPainter &painter, int idx) const;
+    // Simulates the particles of frames [from, to) now, so that those frames can be drawn in parallel
+    void prepareCurrents(int from, int to) const;
     // What frame idx shows: world0 -> output pixels, and the time of its currents
-    [[nodiscard]] virtual QTransform transformAt(int idx) const { return transformFor(m_overviewCenter, m_overviewScale); }
+    [[nodiscard]] virtual QTransform transformAt(int idx) const { return overviewTransform(); }
+    [[nodiscard]] QTransform overviewTransform() const { return transformFor(m_overviewCenter, m_overviewScale); }
     [[nodiscard]] virtual int64_t currentsUtcAt(int idx) const { return 0; }
     void drawCredit(QPainter &painter) const;
     static void drawShadowText(QPainter &painter, const QPointF &pos, const QString &text, const QColor &color,
@@ -86,6 +90,7 @@ private:
     QImage m_styledMap;
     QRectF m_mosaicRect0;   // Mosaic area in world0
     QImage m_vignette;
+    QImage m_overviewMap;   // What drawMap draws at the overview transform
     std::string m_attribution;
     std::unique_ptr<CurrentParticles> m_currents;
 };

@@ -52,6 +52,7 @@ private:
     std::vector<QPointF> m_world0;        // Route points
     std::vector<double> m_cumDistM;       // Distance from the start to each point
     double m_totalDistM = 0;
+    std::vector<double> m_legMagBearingDeg;   // Magnetic bearing of each leg, from point i to i + 1
 
     Camera m_overview{};
     double m_closeScale = 0;

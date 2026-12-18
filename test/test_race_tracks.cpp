@@ -410,6 +410,7 @@ TEST_F(RaceAnimationTest, DrawsCurrents) {
     auto field = currentsOver(maker.area(), from);
     ASSERT_FALSE(field->empty());
     CurrentStyle hidden;
+    hidden.show = false;
     maker.setCurrents(field, hidden);
     EXPECT_FALSE(maker.hasCurrents());   // Not shown
     maker.setCurrents(field, m_params.currents);

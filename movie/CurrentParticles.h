@@ -3,10 +3,12 @@
 
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <random>
 #include <vector>
+#include <QLineF>
 #include <QPainter>
 #include <QPointF>
 #include <QTransform>
@@ -32,7 +34,11 @@ public:
 
     // Draws the particles of frame idx. Frames are simulated in order from the first, so going back starts
     // again: rendering in order costs one step a frame, a preview of any frame the steps up to it.
+    // Thread-safe; only the simulation is serialized, not the drawing.
     void draw(QPainter &painter, int idx);
+    // Simulates frames [from, to) in order now and keeps what each one draws, so that they can then be
+    // drawn in any order, from several threads at once. Each kept frame is dropped once drawn.
+    void prepare(int from, int to);
 
     [[nodiscard]] size_t particleCount() const { return m_particles.size(); }
 
@@ -47,7 +53,12 @@ private:
         float speed = 0;        // m/s, last step
     };
 
+    // Segments of one frame in screen pixels, by opacity level
+    using Segments = std::vector<std::vector<QLineF>>;
+
     void reset();
+    // The segments of frame idx, simulating up to it. Called with the mutex held.
+    Segments segmentsAt(int idx);
     void step(int idx);
     bool spawn(Particle &p, const View &v, const QTransform &inv);
 
@@ -62,6 +73,7 @@ private:
     std::vector<Particle> m_particles;
     std::mt19937 m_rng;
     int m_frame = -1;   // Last frame simulated
+    std::map<int, Segments> m_prepared;
 };
 
 #endif //SAILVUE_CURRENTPARTICLES_H

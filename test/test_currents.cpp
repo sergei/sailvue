@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <fstream>
 #include <sstream>
+#include <thread>
 #include <gtest/gtest.h>
 #include <QDateTime>
 #include <QImage>
@@ -261,13 +262,13 @@ TEST(CurrentSourceTest, ArchivePicksTheNewestForecastBeforeTheClip) {
 
 TEST(CurrentStyleTest, Json) {
     CurrentStyle s;
-    s.show = true;
+    s.show = false;
     s.color = "#80FFEE00";
     s.density = 2.5;
     s.speed = 0.5;
     EXPECT_EQ(CurrentStyle::fromJson(s.toJson()), s);
-    // Saved before the currents: none shown
-    EXPECT_FALSE(CurrentStyle::fromJson({}).show);
+    // Saved before the currents: shown, as in a new project
+    EXPECT_TRUE(CurrentStyle::fromJson({}).show);
     EXPECT_EQ(CurrentStyle::fromJson({}), CurrentStyle());
 
     RaceTracksSettings rt;
@@ -310,8 +311,9 @@ protected:
         }};
     }
 
-    QImage drawn(CurrentParticles &p, int idx) {
-        QImage img(320, 180, QImage::Format_ARGB32);
+    // As the clips draw them: on a premultiplied frame, straight into its pixels
+    QImage drawn(CurrentParticles &p, int idx, QImage::Format format = QImage::Format_ARGB32_Premultiplied) {
+        QImage img(320, 180, format);
         img.fill(Qt::black);
         QPainter painter(&img);
         p.draw(painter, idx);
@@ -347,6 +349,29 @@ TEST_F(CurrentParticlesTest, SameFrameWhicheverWayItIsReached) {
     CurrentParticles c = make();
     for (int i = 0; i < 20; i++) drawn(c, i);
     EXPECT_EQ(direct, drawn(c, 20));
+}
+
+TEST_F(CurrentParticlesTest, PreparedFramesDrawnInAnyOrderFromThreads) {
+    CurrentParticles a = make();
+    std::vector<QImage> inOrder;
+    for (int i = 0; i < 12; i++) inOrder.push_back(drawn(a, i));
+
+    CurrentParticles b = make();
+    b.prepare(0, 12);
+    std::vector<QImage> parallel(12);
+    std::vector<std::thread> threads;
+    for (int i = 11; i >= 0; i--) threads.emplace_back([&, i]() { parallel[i] = drawn(b, i); });
+    for (auto &t: threads) t.join();
+    for (int i = 0; i < 12; i++) EXPECT_EQ(parallel[i], inOrder[i]) << "frame " << i;
+}
+
+TEST_F(CurrentParticlesTest, DrawsThroughQPainterOnOtherImages) {
+    CurrentParticles a = make();
+    QImage straight = drawn(a, 20, QImage::Format_ARGB32);
+    CurrentParticles b = make();
+    QImage premultiplied = drawn(b, 20);
+    // The same particles, drawn by QPainter instead: about as many pixels lit
+    EXPECT_NEAR(double(litPixels(straight)), double(litPixels(premultiplied)), 0.5 * litPixels(premultiplied));
 }
 
 TEST_F(CurrentParticlesTest, DensityScalesTheCount) {

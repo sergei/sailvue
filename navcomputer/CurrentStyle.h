@@ -8,7 +8,7 @@
 // How the tidal current particles are drawn in a map clip.
 // Saved with the race tracks (raceTracks.currents) and with the route animation (route.animation.currents).
 struct CurrentStyle {
-    bool show = false;
+    bool show = true;                  // Also in projects saved before the currents
     std::string color = "#B3FFFFFF";   // #AARRGGBB: the alpha applies to all particles
     double density = 1.0;              // Particles on screen, relative to the default number
     double speed = 1.0;                // On-screen particle speed, relative to the default

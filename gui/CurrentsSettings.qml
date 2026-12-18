@@ -11,7 +11,7 @@ ColumnLayout {
 
     required property var raceModel
     // CurrentStyle::toJson(); set it when the dialog opens
-    property var style: ({"show": false, "color": "#B3FFFFFF", "density": 1, "speed": 1})
+    property var style: ({"show": true, "color": "#B3FFFFFF", "density": 1, "speed": 1})
     // Why the clip has no currents, shown in place of the download status (e.g. no gun)
     property string note: ""
 
@@ -21,7 +21,7 @@ ColumnLayout {
     signal downloaded()
 
     function load(s) {
-        style = Object.assign({"show": false, "color": "#B3FFFFFF", "density": 1, "speed": 1}, s || {})
+        style = Object.assign({"show": true, "color": "#B3FFFFFF", "density": 1, "speed": 1}, s || {})
         density.value = Math.round(style.density * 100)
         speed.value = Math.round(style.speed * 100)
         apiKey.text = raceModel.tidetechApiKey()

@@ -99,6 +99,7 @@ target_link_libraries(TestPolars
         Qt::Network
         Qt::Qml
         Qt::LocationPrivate
+        Qt::CorePrivate
         Qt::Positioning
         PkgConfig::FFMPEG
 

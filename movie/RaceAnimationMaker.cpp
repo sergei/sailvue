@@ -69,10 +69,10 @@ int64_t RaceAnimationMaker::utcAt(int idx) const {
 }
 
 QImage RaceAnimationMaker::frame(int idx) const {
-    QTransform t = transformFor(m_overviewCenter, m_overviewScale);
+    QTransform t = overviewTransform();
     int64_t utc = utcAt(idx);
 
-    QImage img(m_width, m_height, QImage::Format_ARGB32);
+    QImage img(m_width, m_height, QImage::Format_ARGB32_Premultiplied);
     QPainter painter(&img);
     painter.setRenderHint(QPainter::SmoothPixmapTransform);
     painter.setRenderHint(QPainter::Antialiasing);

@@ -140,7 +140,7 @@ YRA-16 140 m west of where the GPX put them. "Adjust marks..." in the race track
   wide view.
 - Frames are simulated in order from a fixed seed, so a preview of any frame and the render match.
 - "Currents: Tidetech" is added to the credit.
-- "Tidal currents" in the race tracks dialog: show (off by default), color with transparency, density, speed,
+- "Tidal currents" in the race tracks dialog: show (on by default, also in projects saved before the currents), color with transparency, density, speed,
   API key, "Download forecast". Saved as `raceTracks.currents`, and old projects open without it. The race clip
   uses the race time of each frame.
 
@@ -152,3 +152,12 @@ YRA-16 140 m west of where the GPX put them. "Adjust marks..." in the race track
   its own currents from `~/currents` when it is on the machine (`archive_currents_frame_*.png`), skipped otherwise. The race
   and route frames lay the fixture's day over the race and go to `test/overlays_race` and `test/overlays_route`
   (`currents_frame_*.png`).
+
+### Rendering speed (race and route clips)
+
+A 5-minute race clip at 1080p (9000 frames) with currents took about 8 minutes (release build) to 11 minutes (debug); it now takes 15 to 30 seconds. Measured on the race fixture, per frame: 54 ms → 2 ms release, 76 ms → 3 ms debug. Encoding was never the cost (under 1 ms a frame).
+
+- `MapAnimation::render` draws frames ahead on all cores and encodes them in order. The frames run on Qt's own painting pool (`QThreadPoolPrivate::qtGuiInstance()`, private API, hence `Qt::CorePrivate`): QPainter on any other thread hands its large fills to that pool and waits, so frames on threads of our own queued behind each other and got slower than one thread.
+- The particles are simulated in order (`CurrentParticles::prepare`, a batch ahead) and drawn in any order. They are blended straight into the frame's pixels as anti-aliased round-ended lines: QPainter takes a global lock for every line it fills, and a frame has about 12,000 of them. Other images (another format, a transform or a clip on the painter) still get QPainter lines.
+- Frames are `Format_ARGB32_Premultiplied` (Qt's fast path; opaque, so the same bytes as the straight ARGB32 the encoder reads), the styled map is `RGB32`, and the overview map with its vignette is drawn once and copied into each race frame.
+- The route clip worked out each leg's magnetic bearing every frame, and the WMM model reads its coefficient file on every call: now once per leg in the constructor.

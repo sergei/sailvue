@@ -1,4 +1,8 @@
 #include <cmath>
+#include <deque>
+#include <future>
+#include <QThreadPool>
+#include <QtCore/private/qthreadpool_p.h>
 #include <iostream>
 #include <QPolygonF>
 #include <QRadialGradient>
@@ -87,7 +91,7 @@ bool MapAnimation::loadMosaic(MapSource &source, double maxScale, const std::fun
     m_mosaicRect0 = QRectF(m_mosaic.origin / k, QSizeF(m_mosaic.image.size()) / k);
 
     // Darken and desaturate the imagery a little, so what is drawn on it stands out
-    m_styledMap = m_mosaic.image.convertToFormat(QImage::Format_ARGB32);
+    m_styledMap = m_mosaic.image.convertToFormat(QImage::Format_RGB32);
     for (int y = 0; y < m_styledMap.height(); y++) {
         auto *line = reinterpret_cast<QRgb *>(m_styledMap.scanLine(y));
         for (int x = 0; x < m_styledMap.width(); x++) {
@@ -97,6 +101,15 @@ bool MapAnimation::loadMosaic(MapSource &source, double maxScale, const std::fun
             line[x] = qRgb(f(qRed(p)), f(qGreen(p)), f(qBlue(p)));
         }
     }
+    // The overview, as every frame of the race clip and the ends of the route clip show it, is drawn once
+    m_overviewMap = QImage();
+    QImage overview(m_width, m_height, QImage::Format_ARGB32_Premultiplied);
+    QPainter painter(&overview);
+    painter.setRenderHint(QPainter::SmoothPixmapTransform);
+    drawMap(painter, overviewTransform());
+    painter.end();
+    m_overviewMap = overview;
+
     std::cout << "Map animation: map zoom " << zoom << ", " << m_mosaic.image.width() << "x"
               << m_mosaic.image.height() << " px" << std::endl;
     return !stopped;
@@ -123,6 +136,10 @@ void MapAnimation::drawCurrents(QPainter &painter, int idx) const {
     if (m_currents) m_currents->draw(painter, idx);
 }
 
+void MapAnimation::prepareCurrents(int from, int to) const {
+    if (m_currents) m_currents->prepare(from, to);
+}
+
 void MapAnimation::makeVignette() {
     const int W = m_width, H = m_height;
     m_vignette = QImage(W, H, QImage::Format_ARGB32_Premultiplied);
@@ -140,6 +157,10 @@ int MapAnimation::frameCount() const {
 }
 
 void MapAnimation::drawMap(QPainter &painter, const QTransform &t) const {
+    if (!m_overviewMap.isNull() && t == overviewTransform()) {
+        painter.drawImage(0, 0, m_overviewMap);
+        return;
+    }
     painter.fillRect(0, 0, m_width, m_height, WATER_COLOR);
     if (!m_styledMap.isNull()) {
         painter.setTransform(t);
@@ -197,10 +218,41 @@ bool MapAnimation::render(const std::filesystem::path &movPath, FfmpegProgressLi
         return false;
     }
 
-    bool ok = true;
+    // Frames are drawn ahead on several threads and encoded in order. The particles are simulated in order,
+    // a batch ahead of the frames that draw them.
+    // The threads are those of Qt's own pool for painting: from any other thread, QPainter hands large fills
+    // to that pool and waits, and frames drawn on threads of our own would queue behind each other's fills.
+    QThreadPool *pool = QThreadPoolPrivate::qtGuiInstance();
     const int N = frameCount();
+    const int ahead = std::clamp(pool ? pool->maxThreadCount() : 1, 1, 16);
+    std::deque<std::future<QImage>> drawing;
+    int next = 0, prepared = 0;
+    auto launch = [&]() {
+        while (next < N && int(drawing.size()) < ahead) {
+            if (next >= prepared) {
+                prepared = std::min(N, next + ahead);
+                prepareCurrents(next, prepared);
+            }
+            auto promise = std::make_shared<std::promise<QImage>>();
+            drawing.push_back(promise->get_future());
+            if (pool) {
+                pool->start([this, promise, idx = next]() { promise->set_value(frame(idx)); });
+            } else {
+                promise->set_value(frame(next));
+            }
+            next++;
+        }
+    };
+
+    bool ok = true;
     for (int i = 0; i < N && ok; i++) {
-        QImage img = frame(i);
+        launch();
+        const QImage drawn = drawing.front().get();
+        drawing.pop_front();
+        // The frames are opaque, where premultiplied and straight alpha are the same bytes: no conversion
+        const QImage img = drawn.format() == QImage::Format_ARGB32_Premultiplied
+            ? QImage(drawn.constBits(), drawn.width(), drawn.height(), drawn.bytesPerLine(), QImage::Format_ARGB32)
+            : drawn;
         if (av_frame_make_writable(avFrame) < 0 || !ffmpeg.copyQImageToAVFrame(img, avFrame) ||
             !ffmpeg.encodeFrame(avFrame)) {
             std::cerr << "Failed to encode frame " << i << std::endl;
@@ -210,6 +262,7 @@ bool MapAnimation::render(const std::filesystem::path &movPath, FfmpegProgressLi
             ok = false;  // Stopped
         }
     }
+    for (auto &f: drawing) f.wait();   // Frames still being drawn when stopped
     bool finalized = ffmpeg.finalizeEncoding();
     av_frame_free(&avFrame);
 

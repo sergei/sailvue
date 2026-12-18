@@ -83,20 +83,18 @@ void CurrentParticles::step(int idx) {
     }
 }
 
-void CurrentParticles::draw(QPainter &painter, int idx) {
+void CurrentParticles::prepare(int from, int to) {
     std::lock_guard<std::mutex> lock(m_mutex);
     if (!m_field || m_field->empty() || m_particles.empty()) return;
+    for (int idx = from; idx < to; idx++) m_prepared[idx] = segmentsAt(idx);
+}
+
+CurrentParticles::Segments CurrentParticles::segmentsAt(int idx) {
     if (m_frame < 0 || idx < m_frame) reset();
     while (m_frame < idx) step(++m_frame);
 
-    QColor color(QString::fromStdString(m_style.color));
-    if (!color.isValid()) color = Qt::white;
-    const double baseAlpha = color.alphaF();
-    color.setAlpha(255);
-
     const QTransform t = m_viewAt(idx).t;
-    // Segments by opacity, drawn in a few batches
-    std::vector<std::vector<QLineF>> batches(OPACITY_LEVELS);
+    Segments batches(OPACITY_LEVELS);
     for (const auto &p: m_particles) {
         if (p.len < 2) continue;
         double fade = std::min({1.0, double(p.age) / FADE_FRAMES, double(p.life - p.age) / FADE_FRAMES});
@@ -113,13 +111,77 @@ void CurrentParticles::draw(QPainter &painter, int idx) {
             prev = cur;
         }
     }
+    return batches;
+}
+
+// Blends anti-aliased lines with round ends into a premultiplied image, each pixel by its distance from the
+// segment. QPainter would do the same, but takes a lock shared by all threads for every line it fills, and the
+// particles are thousands of short lines a frame drawn from many threads at once.
+static void blendLines(QImage &img, const std::vector<QLineF> &lines, QColor color, double width) {
+    const double half = width / 2;
+    const int W = img.width(), H = img.height();
+    const int r = color.red(), g = color.green(), b = color.blue(), a = color.alpha();
+    for (const auto &l: lines) {
+        const double ax = l.x1(), ay = l.y1(), dx = l.x2() - ax, dy = l.y2() - ay;
+        const double len2 = dx * dx + dy * dy;
+        const int x0 = std::max(0, int(std::floor(std::min(l.x1(), l.x2()) - half - 1)));
+        const int x1 = std::min(W - 1, int(std::ceil(std::max(l.x1(), l.x2()) + half + 1)));
+        const int y0 = std::max(0, int(std::floor(std::min(l.y1(), l.y2()) - half - 1)));
+        const int y1 = std::min(H - 1, int(std::ceil(std::max(l.y1(), l.y2()) + half + 1)));
+        for (int y = y0; y <= y1; y++) {
+            auto *line = reinterpret_cast<QRgb *>(img.scanLine(y));
+            const double py = y + 0.5 - ay;
+            for (int x = x0; x <= x1; x++) {
+                const double px = x + 0.5 - ax;
+                const double t = len2 > 0 ? std::clamp((px * dx + py * dy) / len2, 0.0, 1.0) : 0.0;
+                const double ex = px - t * dx, ey = py - t * dy;
+                const double coverage = std::clamp(half + 0.5 - std::sqrt(ex * ex + ey * ey), 0.0, 1.0);
+                if (coverage <= 0) continue;
+                const int k = int(a * coverage + 0.5);   // Source alpha, 0 to 255
+                if (k == 0) continue;
+                const QRgb d = line[x];
+                auto mix = [k](int s, int dv) { return (s * k + dv * (255 - k) + 127) / 255; };
+                line[x] = qRgba(mix(r, qRed(d)), mix(g, qGreen(d)), mix(b, qBlue(d)), mix(255, qAlpha(d)));
+            }
+        }
+    }
+}
+
+void CurrentParticles::draw(QPainter &painter, int idx) {
+    Segments batches;
+    {
+        std::lock_guard<std::mutex> lock(m_mutex);
+        if (!m_field || m_field->empty() || m_particles.empty()) return;
+        if (auto it = m_prepared.find(idx); it != m_prepared.end()) {
+            batches = std::move(it->second);
+            m_prepared.erase(it);
+        } else {
+            batches = segmentsAt(idx);
+        }
+    }
+
+    QColor color(QString::fromStdString(m_style.color));
+    if (!color.isValid()) color = Qt::white;
+    const double baseAlpha = color.alphaF();
+    color.setAlpha(255);
+    const double width = 2.0 * m_k;
+    // Straight into the pixels when the painter draws on a premultiplied image as it is
+    auto *img = dynamic_cast<QImage *>(painter.device());
+    const bool direct = img && img->format() == QImage::Format_ARGB32_Premultiplied &&
+                        painter.transform().isIdentity() && !painter.hasClipping() &&
+                        painter.compositionMode() == QPainter::CompositionMode_SourceOver;
     painter.save();
     for (int level = 0; level < OPACITY_LEVELS; level++) {
         if (batches[level].empty()) continue;
         QColor c = color;
-        c.setAlphaF(float(baseAlpha * (level + 0.5) / OPACITY_LEVELS));
-        painter.setPen(QPen(c, 2.0 * m_k, Qt::SolidLine, Qt::RoundCap));
-        painter.drawLines(batches[level].data(), int(batches[level].size()));
+        c.setAlphaF(float(baseAlpha * painter.opacity() * (level + 0.5) / OPACITY_LEVELS));
+        if (direct) {
+            blendLines(*img, batches[level], c, width);
+        } else {
+            c.setAlphaF(float(baseAlpha * (level + 0.5) / OPACITY_LEVELS));
+            painter.setPen(QPen(c, width, Qt::SolidLine, Qt::RoundCap));
+            painter.drawLines(batches[level].data(), int(batches[level].size()));
+        }
     }
     painter.restore();
 }
