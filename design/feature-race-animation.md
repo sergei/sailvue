@@ -64,3 +64,18 @@ This feature creates the clip showing the sailboat race.
   Of the 14 boats picked by hand, the 12 in AIS range are found; FARAH II and MERLIN never came within 6 km in the AIS.
 - Settings JSON, the clip plan, frames and a full render from the tiles in `test/data/race-tracks/tiles`
   (`SAILVUE_FETCH_TILES=1` to fetch them again). Frames go to `test/overlays_race`.
+
+### Mark positions
+
+The GPX positions of the marks are not always where the marks were: in race 2, YRA-6 was 70 m south and
+YRA-16 140 m west of where the GPX put them. "Adjust marks..." in the race tracks dialog opens `MarksDialog.qml`.
+- It shows each mark close up on the imagery (`movie/MarkCloseUpMaker`, north up, 250 m to 2 km across), with the
+  picked boats' tracks and their AIS reports as dots.
+- Clicking the picture puts the mark there.
+- "Fit to tracks" (`RaceTrackFilter::fitMark`) moves the mark to the point within 300 m of it that the picked
+  boats' tracks pass closest to. Each boat's distance is capped at 100 m, so a boat that rounded wide or had few
+  AIS reports doesn't pull the mark away. It is off for the start and finish, which are lines rather than marks.
+- "Reset to GPX" puts the mark back.
+- A mark that appears twice in the course moves everywhere it appears. The GPX position is kept in the route
+  (`gpxLat`/`gpxLon`, written only for moved marks), and the moved position is used everywhere: the boat filter,
+  the route animation and the race animation. Closing the dialog re-runs the boat filter.

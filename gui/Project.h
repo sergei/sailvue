@@ -68,6 +68,10 @@ public:
         m_isDirty = true;
     }
     [[nodiscard]] const SailedRoute &route() const { return m_route; }
+    SailedRoute &route() { return m_route; }
+    void routeChanged(){
+        m_isDirty = true;
+    }
 
     // Race animation: boats picked from the AIS, groups and colors
     void setRaceTracks(const RaceTracksSettings &raceTracks){

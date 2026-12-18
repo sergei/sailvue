@@ -38,6 +38,9 @@ public slots:
     void findRaceTracks(const QJsonObject &job, bool ignoreCache);
     void previewRaceAnimation(const QJsonObject &job, const QString &pngPath, double atFraction);
     void makeRaceAnimation(const QString &produceFolder, const QJsonObject &job);
+    // Mark positions: a close-up of a mark with the picked boats' tracks, and the fit of a mark to them
+    void previewMark(const QJsonObject &job, const QString &markName, const QString &pngPath, double viewWidthM);
+    void fitMark(const QJsonObject &job, const QString &markName);
     // Route animation: route is SailedRoute::toJson()
     void makeRouteAnimation(const QString &produceFolder, const QJsonObject &route);
     void previewRouteAnimation(const QJsonObject &route, const QString &pngPath);
@@ -57,6 +60,9 @@ signals:
     // One map per AIS target, see RaceTreeModel::raceTracksFound
     void raceTracksFound(const QVariantList &boats, const QString &message);
     void raceAnimationPreviewReady(const QString &pngUrl, const QString &message);
+    // geometry: MarkCloseUpMaker::geometry(), to turn a click into a position
+    void markPreviewReady(const QString &pngUrl, const QString &markName, const QJsonObject &geometry, const QString &message);
+    void markFitted(const QString &markName, bool ok, double lat, double lon, const QString &message);
 
     // GPX and CSV exports, route animation
     void exportStarted();

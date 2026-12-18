@@ -100,6 +100,10 @@ static QJsonObject pointToJson(const RoutePoint &p) {
     j["name"] = QString::fromStdString(p.name);
     j["lat"] = p.lat;
     j["lon"] = p.lon;
+    if (p.moved()) {
+        j["gpxLat"] = p.gpxLat;
+        j["gpxLon"] = p.gpxLon;
+    }
     return j;
 }
 
@@ -126,12 +130,46 @@ SailedRoute SailedRoute::fromJson(const QJsonObject &json) {
     r.m_startName = json["startName"].toString().toStdString();
     for (const auto &v: json["points"].toArray()) {
         QJsonObject j = v.toObject();
-        r.m_points.push_back({j["name"].toString().toStdString(), j["lat"].toDouble(), j["lon"].toDouble()});
+        RoutePoint p{j["name"].toString().toStdString(), j["lat"].toDouble(), j["lon"].toDouble()};
+        if (j["gpxLat"].isDouble() && j["gpxLon"].isDouble()) {
+            p.gpxLat = j["gpxLat"].toDouble();
+            p.gpxLon = j["gpxLon"].toDouble();
+        }
+        r.m_points.push_back(p);
     }
     QJsonObject anim = json["animation"].toObject();
     r.m_animation.durationSec = anim["durationSec"].toDouble(r.m_animation.durationSec);
     r.m_animation.rotationDeg = anim["rotationDeg"].toDouble(r.m_animation.rotationDeg);
     return r;
+}
+
+bool SailedRoute::moveMark(const std::string &name, double lat, double lon) {
+    bool found = false;
+    for (auto &p: m_points) {
+        if (p.name != name) continue;
+        if (!p.moved()) {
+            p.gpxLat = p.lat;
+            p.gpxLon = p.lon;
+        }
+        p.lat = lat;
+        p.lon = lon;
+        found = true;
+    }
+    return found;
+}
+
+bool SailedRoute::resetMark(const std::string &name) {
+    bool found = false;
+    for (auto &p: m_points) {
+        if (p.name != name) continue;
+        if (p.moved()) {
+            p.lat = p.gpxLat;
+            p.lon = p.gpxLon;
+            p.gpxLat = p.gpxLon = NAN;
+        }
+        found = true;
+    }
+    return found;
 }
 
 static constexpr double EARTH_RADIUS_M = 6371008.8;

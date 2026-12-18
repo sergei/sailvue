@@ -1,6 +1,7 @@
 #ifndef SAILVUE_GPXROUTE_H
 #define SAILVUE_GPXROUTE_H
 
+#include <cmath>
 #include <string>
 #include <vector>
 #include <QJsonObject>
@@ -9,6 +10,11 @@ struct RoutePoint {
     std::string name;
     double lat = 0;
     double lon = 0;
+    // Where the GPX put the mark, when the user moved it to where the boats rounded it; NaN if not moved
+    double gpxLat = NAN;
+    double gpxLon = NAN;
+
+    [[nodiscard]] bool moved() const { return !std::isnan(gpxLat); }
 };
 
 // A named list of points, as found in a GPX <rte>
@@ -60,6 +66,12 @@ public:
 
     [[nodiscard]] QJsonObject toJson() const;
     static SailedRoute fromJson(const QJsonObject &json);
+
+    // Moves every point with this name (a mark rounded twice, a start that is also the finish).
+    // The GPX position is kept for resetMark. Returns false if there is no such point.
+    bool moveMark(const std::string &name, double lat, double lon);
+    // Back to the GPX position
+    bool resetMark(const std::string &name);
 
     // Great circle distance in meters and initial true bearing in degrees between two points
     static double distanceM(const RoutePoint &a, const RoutePoint &b);

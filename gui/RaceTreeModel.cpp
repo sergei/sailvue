@@ -1,8 +1,10 @@
+#include <set>
 #include <iostream>
 #include <fstream>
 #include <QQmlApplicationEngine>
 #include <QDir>
 #include "adobe_premiere/PremiereManifest.h"
+#include "movie/MarkCloseUpMaker.h"
 #include "RaceTreeModel.h"
 #include "Worker.h"
 #include "navcomputer/NavStats.h"
@@ -176,6 +178,10 @@ RaceTreeModel::RaceTreeModel(QObject *parent)
     connect(this, &RaceTreeModel::makeRaceAnimationSignal, worker, &Worker::makeRaceAnimation);
     connect(worker, &Worker::raceTracksFound, this, &RaceTreeModel::raceTracksFound);
     connect(worker, &Worker::raceAnimationPreviewReady, this, &RaceTreeModel::raceAnimationPreviewReady);
+    connect(this, &RaceTreeModel::previewMarkSignal, worker, &Worker::previewMark);
+    connect(this, &RaceTreeModel::fitMarkSignal, worker, &Worker::fitMark);
+    connect(worker, &Worker::markPreviewReady, this, &RaceTreeModel::markPreviewReady);
+    connect(worker, &Worker::markFitted, this, &RaceTreeModel::markFitted);
 
     workerThread.start();
 }
@@ -1087,6 +1093,59 @@ void RaceTreeModel::makeRaceAnimation(const QString &produceFolder) {
         return;
     }
     emit makeRaceAnimationSignal(produceFolder, job);
+}
+
+QVariantList RaceTreeModel::marks() const {
+    QVariantList list;
+    std::set<std::string> seen;
+    const SailedRoute &route = m_project.route();
+    for (const auto &p : route.points()) {
+        if ( !seen.insert(p.name).second ) continue;
+        double movedM = p.moved() ? SailedRoute::distanceM({"", p.gpxLat, p.gpxLon}, p) : 0;
+        list.append(QVariantMap{{"name", QString::fromStdString(p.name)}, {"lat", p.lat}, {"lon", p.lon},
+                                {"moved", p.moved()}, {"movedM", movedM}, {"isStart", p.name == route.startName()}});
+    }
+    return list;
+}
+
+void RaceTreeModel::moveMark(const QString &name, double lat, double lon) {
+    if ( !m_project.route().moveMark(name.toStdString(), lat, lon) ) return;
+    m_project.routeChanged();
+    emit routeChanged();
+    emit isDirtyChanged();
+}
+
+void RaceTreeModel::resetMark(const QString &name) {
+    if ( !m_project.route().resetMark(name.toStdString()) ) return;
+    m_project.routeChanged();
+    emit routeChanged();
+    emit isDirtyChanged();
+}
+
+void RaceTreeModel::previewMark(const QString &name, double viewWidthM) {
+    QString reason;
+    QJsonObject job = raceJob(&reason);
+    if ( job.isEmpty() ) {
+        // Without a race the close-up still shows the mark, with no tracks
+        job["route"] = m_project.route().toJson();
+    }
+    QString png = QDir::temp().filePath(QString("sailvue-mark-preview-%1.png").arg(++m_previewCount));
+    emit previewMarkSignal(job, name, png, viewWidthM);
+}
+
+void RaceTreeModel::moveMarkToImagePoint(const QString &name, const QVariantMap &geometry, double fx, double fy) {
+    RoutePoint p = MarkCloseUpMaker::positionAt(QJsonObject::fromVariantMap(geometry), fx, fy);
+    moveMark(name, p.lat, p.lon);
+}
+
+void RaceTreeModel::fitMark(const QString &name) {
+    QString reason;
+    QJsonObject job = raceJob(&reason);
+    if ( job.isEmpty() ) {
+        emit markFitted(name, false, 0, 0, reason);
+        return;
+    }
+    emit fitMarkSignal(job, name);
 }
 
 void RaceTreeModel::handleExportPremiereStarted() {

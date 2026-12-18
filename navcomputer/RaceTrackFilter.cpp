@@ -100,6 +100,77 @@ BoatRaceResult evaluate(const AisTrack &track, const SailedRoute &route, const R
     return r;
 }
 
+MarkFit fitMark(const std::vector<AisTrack> &tracks, const RoutePoint &mark, double searchRadiusM,
+                double maxGapMin, int minBoats) {
+    // The mark is where the tracks pass closest: the point that minimizes the sum of each track's closest
+    // approach, each capped so that a boat with sparse AIS at the rounding, or one that rounded wide,
+    // does not pull the mark away. Searched on a grid around the given position, then finer.
+    static constexpr double CAP_M = 100;
+    MarkFit fit;
+    const auto maxGapMs = uint64_t(maxGapMin * 60000);
+    Flat flat(mark.lat);
+    const double mx = flat.x(mark.lon), my = flat.y(mark.lat);
+
+    // Segments near the mark, in meters around it, per track
+    struct Seg { double ax, ay, bx, by; };
+    std::vector<std::vector<Seg>> near;
+    for (const auto &t: tracks) {
+        std::vector<Seg> segs;
+        bool close = false;
+        for (size_t i = 0; i + 1 < t.points.size(); i++) {
+            const AisPoint &a = t.points[i], &b = t.points[i + 1];
+            if (b.utcMs - a.utcMs > maxGapMs) continue;
+            double d;
+            uint64_t tm;
+            closestApproach(flat, a, b, mark, d, tm);
+            if (d > searchRadiusM + CAP_M) continue;
+            if (d <= searchRadiusM) close = true;
+            segs.push_back({flat.x(a.lon) - mx, flat.y(a.lat) - my, flat.x(b.lon) - mx, flat.y(b.lat) - my});
+        }
+        if (close) near.push_back(std::move(segs));
+    }
+    fit.boats = int(near.size());
+    if (fit.boats < minBoats) return fit;
+
+    auto cost = [&](double px, double py) {
+        double sum = 0;
+        for (const auto &segs: near) {
+            double best = CAP_M;
+            for (const auto &s: segs) {
+                double dx = s.bx - s.ax, dy = s.by - s.ay;
+                double len2 = dx * dx + dy * dy;
+                double f = len2 > 0 ? std::clamp(((px - s.ax) * dx + (py - s.ay) * dy) / len2, 0.0, 1.0) : 0.0;
+                best = std::min(best, std::hypot(s.ax + f * dx - px, s.ay + f * dy - py));
+            }
+            sum += best;
+        }
+        return sum;
+    };
+    double bx = 0, by = 0, bestCost = cost(0, 0);
+    auto search = [&](double cx, double cy, double half, double step) {
+        for (double y = cy - half; y <= cy + half + 1e-9; y += step) {
+            for (double x = cx - half; x <= cx + half + 1e-9; x += step) {
+                if (std::hypot(x, y) > searchRadiusM) continue;
+                double c = cost(x, y);
+                // Ties go to the point nearer the given position
+                if (c < bestCost - 1e-9 || (std::fabs(c - bestCost) < 1e-9 && std::hypot(x, y) < std::hypot(bx, by))) {
+                    bestCost = c;
+                    bx = x;
+                    by = y;
+                }
+            }
+        }
+    };
+    search(0, 0, searchRadiusM, 10);
+    search(bx, by, 15, 2);
+
+    fit.ok = true;
+    fit.lat = (my + by) / flat.ky;
+    fit.lon = (mx + bx) / flat.kx;
+    fit.movedM = std::hypot(bx, by);
+    return fit;
+}
+
 bool isOwnTrack(const AisTrack &track, const std::vector<AisPoint> &ownTrack, double maxDistanceM) {
     if (ownTrack.size() < 2 || track.points.empty()) return false;
     AisTrack own{0, "", -1, ownTrack};

@@ -223,6 +223,18 @@ public:
     Q_INVOKABLE void previewRaceAnimation(double atFraction);
     Q_INVOKABLE void makeRaceAnimation(const QString &produceFolder);
 
+    // Mark positions: the GPX ones may be off. A mark that appears twice in the course moves everywhere.
+    // {"name", "lat", "lon", "moved", "movedM" (from the GPX position), "isStart"} for each mark once
+    Q_INVOKABLE [[nodiscard]] QVariantList marks() const;
+    Q_INVOKABLE void moveMark(const QString &name, double lat, double lon);
+    Q_INVOKABLE void resetMark(const QString &name);
+    // A close-up of the mark, viewWidthM across, through markPreviewReady
+    Q_INVOKABLE void previewMark(const QString &name, double viewWidthM);
+    // Moves the mark to the click at (fx, fy), fractions of the close-up with this geometry
+    Q_INVOKABLE void moveMarkToImagePoint(const QString &name, const QVariantMap &geometry, double fx, double fy);
+    // Finds where the picked boats rounded the mark, through markFitted; the mark is not moved
+    Q_INVOKABLE void fitMark(const QString &name);
+
     std::list<CameraClipInfo *> *getCameraClipList()  {return &m_CameraClipsList;};
 
     [[nodiscard]] Chapter *getSelectedChapter() const;
@@ -260,6 +272,10 @@ signals:
     //          "marksTotal", "startSec", "finishSec", "lastSec"}], times in seconds from the gun, null if none
     void raceTracksFound(const QVariantList &boats, const QString &message);
     void raceAnimationPreviewReady(const QString &pngUrl, const QString &message);
+    void markPreviewReady(const QString &pngUrl, const QString &markName, const QJsonObject &geometry, const QString &message);
+    void markFitted(const QString &markName, bool ok, double lat, double lon, const QString &message);
+    void previewMarkSignal(const QJsonObject &job, const QString &markName, const QString &pngPath, double viewWidthM);
+    void fitMarkSignal(const QJsonObject &job, const QString &markName);
     void findRaceTracksSignal(const QJsonObject &job, bool ignoreCache);
     void previewRaceAnimationSignal(const QJsonObject &job, const QString &pngPath, double atFraction);
     void makeRaceAnimationSignal(const QString &produceFolder, const QJsonObject &job);

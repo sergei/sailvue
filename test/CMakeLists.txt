@@ -55,6 +55,7 @@ add_executable (TestPolars
         ../movie/MapAnimation.cpp
         ../movie/RouteAnimationMaker.cpp
         ../movie/RaceAnimationMaker.cpp
+        ../movie/MarkCloseUpMaker.cpp
         ../adobe_premiere/PremiereManifest.cpp
         ../Insta360/Insta360.cpp
         ../cameras/CameraBase.cpp

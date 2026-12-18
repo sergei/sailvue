@@ -16,6 +16,7 @@
 #include "movie/MapSource.h"
 #include "movie/RouteAnimationMaker.h"
 #include "movie/RaceAnimationMaker.h"
+#include "movie/MarkCloseUpMaker.h"
 #include "n2k/AisReader.h"
 #include "navcomputer/RaceTrackFilter.h"
 #include "navcomputer/RaceTracksSettings.h"
@@ -476,6 +477,67 @@ void Worker::previewRaceAnimation(const QJsonObject &job, const QString &pngPath
     message = QString("%1 of %2 imagery tiles missing").arg(maker->mosaic().missingTiles).arg(maker->mosaic().totalTiles);
   }
   emit raceAnimationPreviewReady(QUrl::fromLocalFile(pngPath).toString(), message);
+}
+
+// The picked boats, with their colors, and our boat from the GPS
+static std::vector<RaceBoat> pickedBoats(const QJsonObject &job, const std::vector<AisTrack> &tracks,
+                                         const std::vector<AisPoint> &own) {
+  auto plan = planRaceAnimation(SailedRoute::fromJson(job["route"].toObject()), tracks, own,
+                                RaceTracksSettings::fromJson(job["settings"].toObject()), job["gunUtcMs"].toInteger(),
+                                job["raceEndUtcMs"].toInteger());
+  return plan.boats;
+}
+
+void Worker::previewMark(const QJsonObject &job, const QString &markName, const QString &pngPath, double viewWidthM) {
+  b_keepRunning = true;
+  QString message;
+  std::vector<RaceBoat> boats;
+  if (loadAisTracks(job, false, message)) {
+    boats = pickedBoats(job, m_aisTracks, ownTrack(job["raceStartIdx"].toInteger(), job["raceEndIdx"].toInteger()));
+  }
+  MarkCloseUpMaker maker(SailedRoute::fromJson(job["route"].toObject()), markName.toStdString(), boats, viewWidthM);
+  UsgsImagerySource source(tileCacheDir());
+  maker.loadMap(source);
+  if (!maker.frame().save(pngPath)) {
+    emit markPreviewReady("", markName, {}, "Cannot write " + pngPath);
+    return;
+  }
+  if (maker.mosaic().missingTiles > 0) {
+    message = QString("%1 of %2 imagery tiles missing").arg(maker.mosaic().missingTiles).arg(maker.mosaic().totalTiles);
+  }
+  emit markPreviewReady(QUrl::fromLocalFile(pngPath).toString(), markName, maker.geometry(), message);
+}
+
+void Worker::fitMark(const QJsonObject &job, const QString &markName) {
+  b_keepRunning = true;
+  QString message;
+  if (!loadAisTracks(job, false, message)) {
+    emit markFitted(markName, false, 0, 0, message);
+    return;
+  }
+  SailedRoute route = SailedRoute::fromJson(job["route"].toObject());
+  const RoutePoint *mark = nullptr;
+  for (const auto &p: route.points()) {
+    if (p.name == markName.toStdString()) mark = &p;
+  }
+  if (mark == nullptr) {
+    emit markFitted(markName, false, 0, 0, "No mark " + markName + " in the route");
+    return;
+  }
+  std::vector<AisTrack> tracks;
+  for (const auto &b: pickedBoats(job, m_aisTracks,
+                                  ownTrack(job["raceStartIdx"].toInteger(), job["raceEndIdx"].toInteger()))) {
+    tracks.push_back(b.track);
+  }
+  auto fit = RaceTrackFilter::fitMark(tracks, *mark);
+  if (!fit.ok) {
+    emit markFitted(markName, false, 0, 0,
+                    QString("Only %1 of the picked boats came within 300 m of %2: place it by hand")
+                        .arg(fit.boats).arg(markName));
+    return;
+  }
+  emit markFitted(markName, true, fit.lat, fit.lon,
+                  QString("Moved %1 m to where %2 boats rounded it").arg(fit.movedM, 0, 'f', 0).arg(fit.boats));
 }
 
 // Surf chapters overlap the legs, so they are not part of the stats

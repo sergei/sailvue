@@ -212,6 +212,13 @@ Dialog {
 
     ListModel { id: boatsModel }
 
+    // Moving the marks changes which boats sailed the course
+    MarksDialog {
+        id: marksDialog
+        raceModel: raceTracksDialog.raceModel
+        onClosed: find(false)
+    }
+
     RowLayout {
         spacing: 16
 
@@ -242,6 +249,13 @@ Dialog {
                 Label { id: status; color: "#F2C356"; Layout.fillWidth: true; elide: Text.ElideRight }
                 BusyIndicator { running: busy; visible: busy; implicitHeight: 24; implicitWidth: 24 }
                 Button { text: "Read again"; enabled: !busy; onClicked: find(true) }
+                Button {
+                    text: "Adjust marks..."
+                    enabled: !busy && allBoats.length > 0
+                    ToolTip.visible: hovered
+                    ToolTip.text: "The GPX positions of the marks may be off: move them to where the boats rounded them"
+                    onClicked: marksDialog.open()
+                }
             }
 
             RowLayout {

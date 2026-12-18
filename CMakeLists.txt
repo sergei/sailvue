@@ -112,6 +112,8 @@ set(MOVIE_SRC
         movie/RouteAnimationMaker.h
         movie/RaceAnimationMaker.cpp
         movie/RaceAnimationMaker.h
+        movie/MarkCloseUpMaker.cpp
+        movie/MarkCloseUpMaker.h
 )
 
 set(FFMPEG_SRC
@@ -217,6 +219,7 @@ set(qml_resource_files
         "gui/RouteImportDialog.qml"
         "gui/RouteAnimationDialog.qml"
         "gui/RaceTracksDialog.qml"
+        "gui/MarksDialog.qml"
         "gui/SvFileDialog.qml"
         "gui/SvFolderDialog.qml"
         "gui/ExportPremiereDialog.qml"

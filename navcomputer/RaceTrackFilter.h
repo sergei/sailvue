@@ -38,6 +38,15 @@ struct BoatRaceResult {
     [[nodiscard]] bool autoSelected() const { return started && !own; }
 };
 
+// Where the boats rounded a mark
+struct MarkFit {
+    bool ok = false;       // Too few boats came near the mark
+    double lat = 0;
+    double lon = 0;
+    int boats = 0;         // Tracks that rounded it
+    double movedM = 0;     // From the position given
+};
+
 namespace RaceTrackFilter {
     // One result per track, in the same order. ownTrack is our boat's GPS track, may be empty.
     std::vector<BoatRaceResult> evaluate(const std::vector<AisTrack> &tracks, const SailedRoute &route,
@@ -45,6 +54,11 @@ namespace RaceTrackFilter {
                                          const std::vector<AisPoint> &ownTrack = {});
 
     BoatRaceResult evaluate(const AisTrack &track, const SailedRoute &route, const RaceTrackFilterParams &params);
+
+    // Where the tracks pass closest to each other near the mark, within searchRadiusM of it: the point that
+    // minimizes the sum of each track's closest approach (capped at 100 m). Needs minBoats tracks near the mark.
+    MarkFit fitMark(const std::vector<AisTrack> &tracks, const RoutePoint &mark, double searchRadiusM = 300,
+                    double maxGapMin = 10, int minBoats = 3);
 
     // True if the track follows ownTrack: most of its reports are within maxDistanceM of our position then
     bool isOwnTrack(const AisTrack &track, const std::vector<AisPoint> &ownTrack, double maxDistanceM);

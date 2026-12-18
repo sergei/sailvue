@@ -426,3 +426,103 @@ TEST(RaceAnimationPlanTest, OwnBoatFromGpsAndLegendOfUsedGroups) {
     plan = planRaceAnimation(route, tracks, {}, s, GUN_UTC_MS, raceEnd);
     EXPECT_FALSE(plan.message.empty());
 }
+
+// ---- Mark positions ----
+
+TEST(MarkTest, MoveAndResetKeepTheGpxPosition) {
+    SailedRoute route = mw13();
+    const RoutePoint a = route.points()[0];
+    ASSERT_EQ(a.name, "YRA-A");
+    EXPECT_FALSE(a.moved());
+    // YRA-A is the start and the finish: both move
+    ASSERT_TRUE(route.moveMark("YRA-A", a.lat + 0.001, a.lon - 0.001));
+    EXPECT_TRUE(route.points().front().moved());
+    EXPECT_DOUBLE_EQ(route.points().back().lat, a.lat + 0.001);
+    EXPECT_DOUBLE_EQ(route.points().back().gpxLat, a.lat);
+    // Moved again: the GPX position is still the first one
+    route.moveMark("YRA-A", a.lat + 0.002, a.lon);
+    EXPECT_DOUBLE_EQ(route.points().front().gpxLat, a.lat);
+
+    SailedRoute loaded = SailedRoute::fromJson(route.toJson());
+    EXPECT_DOUBLE_EQ(loaded.points().front().lat, a.lat + 0.002);
+    EXPECT_DOUBLE_EQ(loaded.points().front().gpxLon, a.lon);
+    EXPECT_FALSE(loaded.points()[1].moved());
+
+    ASSERT_TRUE(loaded.resetMark("YRA-A"));
+    EXPECT_FALSE(loaded.points().back().moved());
+    EXPECT_DOUBLE_EQ(loaded.points().back().lat, a.lat);
+    EXPECT_FALSE(loaded.moveMark("NO SUCH MARK", 0, 0));
+    // Not moved: no GPX position in the JSON, as before
+    EXPECT_FALSE(loaded.toJson()["points"].toArray()[0].toObject().contains("gpxLat"));
+}
+
+// Median distance of each boat's closest pass to the mark
+static double medianPassM(const std::vector<AisTrack> &tracks, const RoutePoint &m) {
+    std::vector<double> d;
+    for (const auto &t: tracks) {
+        double best = 1e9;
+        for (const auto &p: t.points) best = std::min(best, SailedRoute::distanceM({"", p.lat, p.lon}, m));
+        if (best < 500) d.push_back(best);
+    }
+    std::sort(d.begin(), d.end());
+    return d.empty() ? 1e9 : d[d.size() / 2];
+}
+
+TEST(MarkTest, FitToTheBoatsThatRoundedIt) {
+    SailedRoute route = mw13();
+    std::vector<AisTrack> all;
+    ASSERT_TRUE(AisTracks::readCsv(AIS_FIXTURE, all));
+    auto results = RaceTrackFilter::evaluate(all, route, params());
+    // Where the boats turned (the median of each boat's sharpest turn near the mark), measured from the GPX
+    // position in meters east and north: the GPX has YRA-6 70 m too far north, YRA-16 140 m too far east
+    struct Expected { int idx; double eastM, northM; };
+    for (Expected e: {Expected{1, 3, -71}, Expected{2, -141, 3}}) {
+        const RoutePoint &gpx = route.points()[e.idx];
+        std::vector<AisTrack> racers;  // The boats that rounded it
+        for (size_t j = 0; j < all.size(); j++) {
+            if (results[j].started && results[j].marksRounded >= e.idx) racers.push_back(all[j]);
+        }
+        auto fit = RaceTrackFilter::fitMark(racers, gpx);
+        ASSERT_TRUE(fit.ok) << gpx.name;
+        RoutePoint fitted{gpx.name, fit.lat, fit.lon};
+        RoutePoint turned{gpx.name, gpx.lat + e.northM / 110540,
+                          gpx.lon + e.eastM / (111320 * std::cos(gpx.lat * M_PI / 180))};
+        std::cout << gpx.name << ": moved " << fit.movedM << " m by " << fit.boats << " boats, median pass "
+                  << medianPassM(racers, gpx) << " m -> " << medianPassM(racers, fitted) << " m, "
+                  << SailedRoute::distanceM(fitted, turned) << " m from where they turned" << std::endl;
+        EXPECT_GE(fit.boats, 10);
+        EXPECT_LT(SailedRoute::distanceM(fitted, turned), 30);
+        EXPECT_LT(medianPassM(racers, fitted), medianPassM(racers, gpx));
+    }
+    // Too few boats
+    EXPECT_FALSE(RaceTrackFilter::fitMark({}, route.points()[1]).ok);
+}
+
+#include "movie/MarkCloseUpMaker.h"
+
+TEST(MarkTest, CloseUpPixelsMapToPositions) {
+    SailedRoute route = mw13();
+    route.moveMark("YRA-6", route.points()[1].lat - 0.0006, route.points()[1].lon);
+    std::vector<AisTrack> tracks;
+    ASSERT_TRUE(AisTracks::readCsv(AIS_FIXTURE, tracks));
+    std::vector<RaceBoat> boats;
+    for (const auto &t: tracks) boats.push_back({t, QColor("#4FC3F7"), t.name == "SUN DRAGON"});
+    MarkCloseUpMaker maker(route, "YRA-6", boats, 500, 640, 400);
+    // The image center is the mark
+    RoutePoint c = maker.positionAt(QPointF(320, 200));
+    EXPECT_LT(SailedRoute::distanceM(c, route.points()[1]), 1);
+    // 500 m across
+    RoutePoint w = maker.positionAt(QPointF(0, 200)), e = maker.positionAt(QPointF(640, 200));
+    EXPECT_NEAR(SailedRoute::distanceM(w, e), 500, 5);
+    // The same from the saved geometry, with the click as a fraction of the image
+    RoutePoint g = MarkCloseUpMaker::positionAt(maker.geometry(), 0.25, 0.75);
+    RoutePoint p = maker.positionAt(QPointF(160, 300));
+    EXPECT_NEAR(g.lat, p.lat, 1e-9);
+    EXPECT_NEAR(g.lon, p.lon, 1e-9);
+
+    UsgsImagerySource source(RACE_TILE_DIR);
+    source.setOffline(std::getenv("SAILVUE_FETCH_TILES") == nullptr);
+    maker.loadMap(source);
+    EXPECT_EQ(maker.mosaic().missingTiles, 0) << "Tile fixture incomplete, run with SAILVUE_FETCH_TILES=1";
+    EXPECT_TRUE(maker.frame().save(QString(RACE_OUT_DIR) + "/mark_YRA-6.png"));
+}
