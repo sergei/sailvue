@@ -20,6 +20,10 @@ add_executable (TestPolars
         ../navcomputer/Chapter.cpp
         ../navcomputer/RaceData.cpp
         ../navcomputer/GpxRoute.cpp
+        ../navcomputer/AisTrack.cpp
+        ../navcomputer/RaceTrackFilter.cpp
+        ../navcomputer/RaceTracksSettings.cpp
+        ../n2k/AisReader.cpp
         ../magnetic/wmm.c
         ../magnetic/GeomagnetismLibrary.c
         ../magnetic/mem_file.c
@@ -48,7 +52,9 @@ add_executable (TestPolars
         ../movie/PilotClipOverlayMaker.cpp
         ../movie/MovieProducer.cpp
         ../movie/MapSource.cpp
+        ../movie/MapAnimation.cpp
         ../movie/RouteAnimationMaker.cpp
+        ../movie/RaceAnimationMaker.cpp
         ../adobe_premiere/PremiereManifest.cpp
         ../Insta360/Insta360.cpp
         ../cameras/CameraBase.cpp
@@ -66,6 +72,7 @@ add_executable (TestPolars
         test_insta360.cpp
         test_gpx_route.cpp
         test_route_animation.cpp
+        test_race_tracks.cpp
         test_path_utils.cpp
         test_dialog_folders.cpp
         ../gui/DialogFolders.cpp

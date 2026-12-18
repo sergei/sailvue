@@ -15,6 +15,10 @@
 #include "Insta360/Insta360.h"
 #include "movie/MapSource.h"
 #include "movie/RouteAnimationMaker.h"
+#include "movie/RaceAnimationMaker.h"
+#include "n2k/AisReader.h"
+#include "navcomputer/RaceTrackFilter.h"
+#include "navcomputer/RaceTracksSettings.h"
 
 #include <map>
 #include <cmath>
@@ -129,7 +133,8 @@ std::list<CameraClipInfo *> Worker::raceClips(qint64 raceStartIdx, qint64 raceEn
 
 void Worker::exportPremiere(const QString &moviePathUrl, const QString &prprojUrl, const QString &polarUrl,
                             int cameraUtcOffsetMs, const QString &projectName,
-                            qint64 raceStartIdx, qint64 raceEndIdx, const QJsonObject &route) {
+                            qint64 raceStartIdx, qint64 raceEndIdx, const QJsonObject &route,
+                            const QJsonObject &raceJob) {
   std::cout << "exportPremiere " << moviePathUrl.toStdString() << " -> " << prprojUrl.toStdString() << std::endl;
 
   std::string moviePath = QUrl(moviePathUrl).toLocalFile().toStdString();
@@ -180,6 +185,18 @@ void Worker::exportPremiere(const QString &moviePathUrl, const QString &prprojUr
     }
   }
 
+  // The race animation is made if boats were picked for it and the clip doesn't exist yet
+  std::optional<std::string> raceClip;
+  if (!raceJob.isEmpty()) {
+    auto racePath = RaceAnimationMaker::clipPath(moviePath);
+    QString raceMessage;
+    if (std::filesystem::exists(racePath) || renderRaceAnimation(moviePath, raceJob, raceMessage)) {
+      raceClip = racePath.string();
+    } else {
+      std::cerr << "exportPremiere: " << raceMessage.toStdString() << std::endl;
+    }
+  }
+
   // Chapters of the current race
   std::list<Chapter *> chapters;
   for (auto race: m_RaceDataList) {
@@ -199,7 +216,7 @@ void Worker::exportPremiere(const QString &moviePathUrl, const QString &prprojUr
 
   QString message;
   try {
-    PremiereManifest::write(manifestClips, manifestFile, projectName.toStdString(), moviePath, routeClip);
+    PremiereManifest::write(manifestClips, manifestFile, projectName.toStdString(), moviePath, routeClip, raceClip);
     std::filesystem::create_directories(prprojFile.parent_path());
     std::filesystem::copy_file(templateFile, prprojFile);
     message = QString("Created %1 with %2 clips.\nOpen it in Premiere Pro and click 'Build First Cut from sailvue' in SailvuePanel.")
@@ -284,6 +301,181 @@ void Worker::previewRouteAnimation(const QJsonObject &route, const QString &pngP
     message = QString("%1 of %2 imagery tiles missing").arg(maker.mosaic().missingTiles).arg(maker.mosaic().totalTiles);
   }
   emit routePreviewReady(QUrl::fromLocalFile(pngPath).toString(), message);
+}
+
+// ---- Race animation ----
+
+static std::filesystem::path aisCacheDir() {
+  return std::filesystem::path(QStandardPaths::writableLocation(QStandardPaths::CacheLocation).toStdString()) / "ais";
+}
+
+bool Worker::loadAisTracks(const QJsonObject &job, bool ignoreCache, QString &message) {
+  std::string ydvrDir = job["ydvrDir"].toString().toStdString();
+  auto settings = RaceTracksSettings::fromJson(job["settings"].toObject());
+  auto gun = job["gunUtcMs"].toInteger();
+  auto raceEnd = job["raceEndUtcMs"].toInteger();
+  // Read a generous window, in 30 min steps, so a small change of the start window needs no new read
+  auto beforeMin = std::max<int64_t>(60, (int64_t(std::ceil((settings.startBeforeMin + 10) / 30)) * 30));
+  auto start = uint64_t(gun - beforeMin * 60000);
+  auto end = uint64_t(std::max(raceEnd, gun) + 30 * 60000);
+  std::string key = ydvrDir + "|" + std::to_string(start) + "|" + std::to_string(end);
+
+  if (!ignoreCache && key == m_aisKey && !m_aisTracks.empty()) return true;
+
+  std::stringstream name;
+  name << std::hex << std::hash<std::string>{}(key) << ".csv";
+  auto cacheFile = aisCacheDir() / name.str();
+  m_aisKey.clear();
+  m_aisTracks.clear();
+  if (!ignoreCache && std::filesystem::exists(cacheFile) && AisTracks::readCsv(cacheFile, m_aisTracks)) {
+    std::cout << "AIS: " << m_aisTracks.size() << " targets from " << cacheFile << std::endl;
+  } else {
+    if (!std::filesystem::is_directory(ydvrDir)) {
+      message = QString("YDVR folder %1 not found").arg(QString::fromStdString(ydvrDir));
+      return false;
+    }
+    AisReader reader(*this);
+    if (!reader.read(ydvrDir, start, end, m_aisTracks)) {
+      message = "Reading AIS stopped";
+      m_aisTracks.clear();
+      return false;
+    }
+    AisTracks::writeCsv(cacheFile, m_aisTracks);
+    std::cout << "AIS: " << m_aisTracks.size() << " targets read, cached in " << cacheFile << std::endl;
+  }
+  if (m_aisTracks.empty()) {
+    message = "No AIS targets in the YDVR files around the race";
+    return false;
+  }
+  m_aisKey = key;
+  return true;
+}
+
+std::vector<AisPoint> Worker::ownTrack(qint64 raceStartIdx, qint64 raceEndIdx) const {
+  std::vector<AisPoint> track;
+  auto n = qint64(m_rInstrDataVector.size());
+  for (qint64 i = std::max<qint64>(0, raceStartIdx); i <= raceEndIdx && i < n; i++) {
+    const auto &ii = m_rInstrDataVector[i];
+    uint64_t utc = ii.utc.getUnixTimeMs();
+    if (!ii.loc.isValid(utc)) continue;
+    if (!track.empty() && utc < track.back().utcMs + 2000) continue;
+    track.push_back({utc, ii.loc.getLat(), ii.loc.getLon(), -1, -1});
+  }
+  return track;
+}
+
+void Worker::findRaceTracks(const QJsonObject &job, bool ignoreCache) {
+  b_keepRunning = true;
+  QString message;
+  QVariantList boats;
+  if (!loadAisTracks(job, ignoreCache, message)) {
+    emit raceTracksFound(boats, message);
+    return;
+  }
+  SailedRoute route = SailedRoute::fromJson(job["route"].toObject());
+  auto settings = RaceTracksSettings::fromJson(job["settings"].toObject());
+  RaceTrackFilterParams fp;
+  fp.gunUtcMs = job["gunUtcMs"].toInteger();
+  fp.startBeforeMin = settings.startBeforeMin;
+  fp.startAfterMin = settings.startAfterMin;
+  auto own = ownTrack(job["raceStartIdx"].toInteger(), job["raceEndIdx"].toInteger());
+  auto results = RaceTrackFilter::evaluate(m_aisTracks, route, fp, own);
+
+  auto relSec = [&](int64_t utc) { return utc < 0 ? QVariant() : QVariant(double(utc - fp.gunUtcMs) / 1000); };
+  int picked = 0;
+  for (const auto &r: results) {
+    boats.append(QVariantMap{
+        {"mmsi", qint64(r.mmsi)}, {"name", QString::fromStdString(r.name)}, {"shipType", r.shipType},
+        {"own", r.own}, {"started", r.started}, {"finished", r.finished}, {"autoSelected", r.autoSelected()},
+        {"marksRounded", r.marksRounded}, {"marksTotal", r.marksTotal},
+        {"startSec", relSec(r.startUtcMs)}, {"finishSec", relSec(r.finishUtcMs)}, {"lastSec", relSec(r.lastUtcMs)}});
+    if (r.autoSelected()) picked++;
+  }
+  message = QString("%1 AIS targets, %2 sailed the course").arg(results.size()).arg(picked);
+  progress("AIS read", 100);
+  emit raceTracksFound(boats, message);
+}
+
+static std::unique_ptr<RaceAnimationMaker> makeRaceMaker(const QJsonObject &job, const std::vector<AisTrack> &tracks,
+                                                          const std::vector<AisPoint> &own, QString &message) {
+  SailedRoute route = SailedRoute::fromJson(job["route"].toObject());
+  auto settings = RaceTracksSettings::fromJson(job["settings"].toObject());
+  auto plan = planRaceAnimation(route, tracks, own, settings, job["gunUtcMs"].toInteger(),
+                                job["raceEndUtcMs"].toInteger());
+  if (!plan.message.empty()) {
+    message = QString::fromStdString(plan.message);
+    return nullptr;
+  }
+  return std::make_unique<RaceAnimationMaker>(route, plan.boats, plan.legend, plan.params);
+}
+
+bool Worker::renderRaceAnimation(const std::filesystem::path &produceFolder, const QJsonObject &job, QString &message) {
+  if (!loadAisTracks(job, false, message)) return false;
+  auto maker = makeRaceMaker(job, m_aisTracks, ownTrack(job["raceStartIdx"].toInteger(), job["raceEndIdx"].toInteger()),
+                             message);
+  if (!maker) return false;
+
+  UsgsImagerySource source(tileCacheDir());
+  progress("Downloading satellite imagery", 0);
+  bool loaded = maker->loadMap(source, [this](int done, int total) {
+    progress("Downloading satellite imagery", done * 100 / std::max(1, total));
+    return stopRequested();
+  });
+  if (!loaded) {
+    message = "Race animation stopped";
+    return false;
+  }
+
+  auto movPath = RaceAnimationMaker::clipPath(produceFolder);
+  auto settings = RaceTracksSettings::fromJson(job["settings"].toObject());
+  auto durationMs = uint64_t(settings.durationSec * 1000);
+  EncodingProgressListener listener("Rendering race animation", std::max<uint64_t>(1, durationMs), *this);
+  if (!maker->render(movPath, listener)) {
+    message = listener.isStopRequested() ? "Race animation stopped" : "Race animation failed, see the log";
+    return false;
+  }
+  message = QString("Created %1").arg(QString::fromStdString(movPath.string()));
+  if (maker->mosaic().missingTiles > 0) {
+    message += QString("\n%1 of %2 imagery tiles were missing (offline, or outside the US) and are drawn as plain water.")
+        .arg(maker->mosaic().missingTiles).arg(maker->mosaic().totalTiles);
+  }
+  return true;
+}
+
+void Worker::makeRaceAnimation(const QString &produceFolder, const QJsonObject &job) {
+  b_keepRunning = true;
+  emit exportStarted();
+  std::filesystem::path folder = QUrl(produceFolder).toLocalFile().toStdString();
+  QString message;
+  renderRaceAnimation(folder, job, message);
+  emit exportFinished(message);
+}
+
+void Worker::previewRaceAnimation(const QJsonObject &job, const QString &pngPath, double atFraction) {
+  b_keepRunning = true;
+  QString message;
+  if (!loadAisTracks(job, false, message)) {
+    emit raceAnimationPreviewReady("", message);
+    return;
+  }
+  auto maker = makeRaceMaker(job, m_aisTracks, ownTrack(job["raceStartIdx"].toInteger(), job["raceEndIdx"].toInteger()),
+                             message);
+  if (!maker) {
+    emit raceAnimationPreviewReady("", message);
+    return;
+  }
+  UsgsImagerySource source(tileCacheDir());
+  maker->loadMap(source);
+  int idx = int(std::lround(std::clamp(atFraction, 0.0, 1.0) * (maker->frameCount() - 1)));
+  QImage img = maker->frame(idx);
+  if (!img.save(pngPath)) {
+    emit raceAnimationPreviewReady("", "Cannot write " + pngPath);
+    return;
+  }
+  if (maker->mosaic().missingTiles > 0) {
+    message = QString("%1 of %2 imagery tiles missing").arg(maker->mosaic().missingTiles).arg(maker->mosaic().totalTiles);
+  }
+  emit raceAnimationPreviewReady(QUrl::fromLocalFile(pngPath).toString(), message);
 }
 
 // Surf chapters overlap the legs, so they are not part of the stats

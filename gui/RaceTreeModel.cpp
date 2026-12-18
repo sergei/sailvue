@@ -171,6 +171,11 @@ RaceTreeModel::RaceTreeModel(QObject *parent)
     connect(this, &RaceTreeModel::previewRouteAnimationSignal, worker, &Worker::previewRouteAnimation);
     connect(this, &RaceTreeModel::makeRouteAnimationSignal, worker, &Worker::makeRouteAnimation);
     connect(worker, &Worker::routePreviewReady, this, &RaceTreeModel::routePreviewReady);
+    connect(this, &RaceTreeModel::findRaceTracksSignal, worker, &Worker::findRaceTracks);
+    connect(this, &RaceTreeModel::previewRaceAnimationSignal, worker, &Worker::previewRaceAnimation);
+    connect(this, &RaceTreeModel::makeRaceAnimationSignal, worker, &Worker::makeRaceAnimation);
+    connect(worker, &Worker::raceTracksFound, this, &RaceTreeModel::raceTracksFound);
+    connect(worker, &Worker::raceAnimationPreviewReady, this, &RaceTreeModel::raceAnimationPreviewReady);
 
     workerThread.start();
 }
@@ -920,7 +925,8 @@ void RaceTreeModel::exportToPremiere(const QString &produceFolder, const QString
     }
     emit exportPremiere(produceFolder, prprojFile, polarPath(), cameraUtcOffsetMs(), projectName(),
                         qint64(m_pCurrentRace->getStartIdx()), qint64(m_pCurrentRace->getEndIdx()),
-                        m_project.route().toJson());
+                        m_project.route().toJson(),
+                        m_project.raceTracks().boats.empty() ? QJsonObject() : raceJob());
 }
 
 QVariantMap RaceTreeModel::premiereExportInfo(const QString &prprojUrl) const {
@@ -1004,6 +1010,83 @@ QVariantMap RaceTreeModel::route() const {
             {"points", points},
             {"durationSec", r.animation().durationSec},
             {"rotationDeg", r.animation().rotationDeg}};
+}
+
+QJsonObject RaceTreeModel::raceJob(QString *reason) const {
+    auto fail = [&](const QString &why) {
+        if ( reason ) *reason = why;
+        return QJsonObject();
+    };
+    if ( m_project.route().isEmpty() )
+        return fail("Import the route first: File > Import route from GPX");
+    if ( m_project.logsType() == "EXPEDITION" || m_project.nmeaPath().isEmpty() )
+        return fail("The AIS is read from YDVR files: the project's logs must be a YDVR folder");
+    if ( m_pCurrentRace == nullptr )
+        return fail("Select a race first");
+    qint64 gun = gunUtcMs();
+    if ( gun < 0 )
+        return fail("Add a start chapter with the gun time to the race");
+    auto endIdx = std::min<qint64>(qint64(m_pCurrentRace->getEndIdx()), qint64(m_InstrDataVector.size()) - 1);
+    if ( endIdx < 0 )
+        return fail("Read the data first");
+    QJsonObject job;
+    job["ydvrDir"] = QUrl(m_project.nmeaPath()).toLocalFile();
+    job["route"] = m_project.route().toJson();
+    job["gunUtcMs"] = gun;
+    job["raceStartIdx"] = qint64(m_pCurrentRace->getStartIdx());
+    job["raceEndIdx"] = endIdx;
+    job["raceEndUtcMs"] = qint64(m_InstrDataVector[endIdx].utc.getUnixTimeMs());
+    job["settings"] = m_project.raceTracks().toJson();
+    if ( reason ) reason->clear();
+    return job;
+}
+
+QVariantMap RaceTreeModel::raceTracksInfo() const {
+    QString reason;
+    QJsonObject job = raceJob(&reason);
+    return {{"canCreate", !job.isEmpty()},
+            {"reason", reason},
+            {"gunUtcMs", job.isEmpty() ? QVariant() : QVariant(job["gunUtcMs"].toInteger())},
+            {"settings", m_project.raceTracks().toJson().toVariantMap()}};
+}
+
+void RaceTreeModel::setRaceTracks(const QVariantMap &settings) {
+    bool wasDirty = m_project.isDirty();
+    m_project.setRaceTracks(RaceTracksSettings::fromJson(QJsonObject::fromVariantMap(settings)));
+    if ( m_project.isDirty() != wasDirty )
+        emit isDirtyChanged();
+}
+
+void RaceTreeModel::findRaceTracks(const QVariantMap &settings, bool ignoreCache) {
+    setRaceTracks(settings);
+    QString reason;
+    QJsonObject job = raceJob(&reason);
+    if ( job.isEmpty() ) {
+        emit raceTracksFound({}, reason);
+        return;
+    }
+    emit findRaceTracksSignal(job, ignoreCache);
+}
+
+void RaceTreeModel::previewRaceAnimation(double atFraction) {
+    QString reason;
+    QJsonObject job = raceJob(&reason);
+    if ( job.isEmpty() ) {
+        emit raceAnimationPreviewReady("", reason);
+        return;
+    }
+    QString png = QDir::temp().filePath(QString("sailvue-race-preview-%1.png").arg(++m_previewCount));
+    emit previewRaceAnimationSignal(job, png, atFraction);
+}
+
+void RaceTreeModel::makeRaceAnimation(const QString &produceFolder) {
+    QString reason;
+    QJsonObject job = raceJob(&reason);
+    if ( job.isEmpty() ) {
+        emit exportFinished(reason);
+        return;
+    }
+    emit makeRaceAnimationSignal(produceFolder, job);
 }
 
 void RaceTreeModel::handleExportPremiereStarted() {

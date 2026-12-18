@@ -56,11 +56,13 @@ public:
                                            std::vector<std::string> *warnings = nullptr);
 
     // routeClip: the route animation, placed before the camera clips; null if there is none
+    // raceClip: the race animation, placed after the route animation; null if there is none
     static void write(const std::vector<ManifestClip> &clips,
                       const std::filesystem::path &jsonFile,
                       const std::string &sailvueProject,
                       const std::filesystem::path &produceFolder,
-                      const std::optional<std::string> &routeClip = std::nullopt);
+                      const std::optional<std::string> &routeClip = std::nullopt,
+                      const std::optional<std::string> &raceClip = std::nullopt);
 
     static std::filesystem::path overlayPath(const std::filesystem::path &produceFolder, const std::string &clipFileName);
     static std::filesystem::path pilotPath(const std::filesystem::path &produceFolder, const std::string &clipFileName);

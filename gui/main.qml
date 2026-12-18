@@ -185,6 +185,11 @@ ApplicationWindow {
                 onTriggered: routeAnimationDialog.open()
                 enabled: raceTreeModel.route.hasRoute
             }
+            Action {
+                text: qsTr("Create race tracks...")
+                onTriggered: raceTracksDialog.open()
+                enabled: raceTreeModel.route.hasRoute && raceTreeModel.logsType !== "EXPEDITION"
+            }
             MenuSeparator { }
 
             Action {
@@ -417,6 +422,11 @@ ApplicationWindow {
 
     RouteAnimationDialog {
         id: routeAnimationDialog
+        raceModel: raceTreeModel
+    }
+
+    RaceTracksDialog {
+        id: raceTracksDialog
         raceModel: raceTreeModel
     }
 

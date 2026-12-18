@@ -213,6 +213,16 @@ public:
     // {"hasRoute", "routeName", "startName", "points": [{"name", "lat", "lon"}], "durationSec", "rotationDeg"}
     [[nodiscard]] QVariantMap route() const;
 
+    // Race animation
+    // {"canCreate", "reason" (why not), "gunUtcMs", "settings": RaceTracksSettings::toJson()}
+    Q_INVOKABLE [[nodiscard]] QVariantMap raceTracksInfo() const;
+    // Saves the settings, then reads the AIS and reports every target through raceTracksFound
+    Q_INVOKABLE void findRaceTracks(const QVariantMap &settings, bool ignoreCache);
+    Q_INVOKABLE void setRaceTracks(const QVariantMap &settings);
+    // A frame of the clip at atFraction (0 to 1) of it, through raceAnimationPreviewReady
+    Q_INVOKABLE void previewRaceAnimation(double atFraction);
+    Q_INVOKABLE void makeRaceAnimation(const QString &produceFolder);
+
     std::list<CameraClipInfo *> *getCameraClipList()  {return &m_CameraClipsList;};
 
     [[nodiscard]] Chapter *getSelectedChapter() const;
@@ -246,6 +256,13 @@ signals:
     void routeChanged();
     void routePreviewReady(const QString &pngUrl, const QString &message);
     void previewRouteAnimationSignal(const QJsonObject &route, const QString &pngPath);
+    // boats: [{"mmsi", "name", "shipType", "own", "started", "finished", "autoSelected", "marksRounded",
+    //          "marksTotal", "startSec", "finishSec", "lastSec"}], times in seconds from the gun, null if none
+    void raceTracksFound(const QVariantList &boats, const QString &message);
+    void raceAnimationPreviewReady(const QString &pngUrl, const QString &message);
+    void findRaceTracksSignal(const QJsonObject &job, bool ignoreCache);
+    void previewRaceAnimationSignal(const QJsonObject &job, const QString &pngPath, double atFraction);
+    void makeRaceAnimationSignal(const QString &produceFolder, const QJsonObject &job);
     void makeRouteAnimationSignal(const QString &produceFolder, const QJsonObject &route);
 
     void readData(const QString &insta360Dir, const QString &logsType, const QString &nmeaDir, const QString &polarFile, bool ignoreCache);
@@ -266,7 +283,7 @@ signals:
     void raceUnSelected();
 
     // Production related signals
-    void exportPremiere(const QString &produceFolder, const QString &prprojFile, const QString &polarFile, int cameraUtcOffsetMs, const QString &projectName, qint64 raceStartIdx, qint64 raceEndIdx, const QJsonObject &route);
+    void exportPremiere(const QString &produceFolder, const QString &prprojFile, const QString &polarFile, int cameraUtcOffsetMs, const QString &projectName, qint64 raceStartIdx, qint64 raceEndIdx, const QJsonObject &route, const QJsonObject &raceJob);
 
     void exportStarted();
     void exportFinished(const QString &message);
@@ -282,6 +299,8 @@ signals:
 
 private:
     void makeRaceList();
+    // The race animation job for the worker; empty, with the reason, if it can't be made
+    [[nodiscard]] QJsonObject raceJob(QString *reason = nullptr) const;
 
 private:
     Project m_project;
