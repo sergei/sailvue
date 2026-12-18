@@ -14,6 +14,7 @@
 #include "adobe_premiere/PremiereManifest.h"
 #include "Insta360/Insta360.h"
 #include "movie/MapSource.h"
+#include "movie/CurrentSource.h"
 #include "movie/RouteAnimationMaker.h"
 #include "movie/RaceAnimationMaker.h"
 #include "movie/MarkCloseUpMaker.h"
@@ -236,6 +237,72 @@ static std::filesystem::path tileCacheDir() {
   return std::filesystem::path(QStandardPaths::writableLocation(QStandardPaths::CacheLocation).toStdString()) / "map-tiles";
 }
 
+static std::filesystem::path currentsCacheDir() {
+  return std::filesystem::path(QStandardPaths::writableLocation(QStandardPaths::CacheLocation).toStdString()) / "currents";
+}
+
+bool Worker::addCurrents(MapAnimation &maker, const CurrentStyle &style, QString &note) {
+  if (!style.show) return true;
+  auto [from, to] = maker.currentsWindow();
+  if (from > to) {
+    note = "No currents: add a start chapter with the gun time to the race";
+    return true;
+  }
+  CurrentSource source(currentsCacheDir(), CurrentSource::apiKey(), CurrentSource::archiveDir());
+  std::string message;
+  progress("Loading tidal currents", 0);
+  auto field = source.fetch(maker.area(), from, to, [this](int64_t done, int64_t total) {
+    progress("Downloading tidal currents", total > 0 ? int(done * 100 / total) : 0);
+    return stopRequested();
+  }, message);
+  if (stopRequested()) return false;
+  note = QString::fromStdString(message);
+  maker.setCurrents(field, style);
+  return true;
+}
+
+void Worker::downloadCurrents(const QJsonObject &route) {
+  b_keepRunning = true;
+  SailedRoute sailedRoute = SailedRoute::fromJson(route);
+  if (sailedRoute.isEmpty()) {
+    emit currentsDownloaded("Import the route first");
+    return;
+  }
+  double lat = 0, lon = 0;
+  for (const auto &p: sailedRoute.points()) {
+    lat += p.lat / double(sailedRoute.points().size());
+    lon += p.lon / double(sailedRoute.points().size());
+  }
+  CurrentSource source(currentsCacheDir(), CurrentSource::apiKey(), CurrentSource::archiveDir());
+  std::string error;
+  std::string dataset = source.datasetFor(lat, lon, error);
+  if (dataset.empty()) {
+    emit currentsDownloaded(QString::fromStdString(error));
+    return;
+  }
+  progress("Downloading tidal currents", 0);
+  bool ok = source.download(dataset, [this](int64_t done, int64_t total) {
+    progress("Downloading tidal currents", total > 0 ? int(done * 100 / total) : 0);
+    return stopRequested();
+  }, error);
+  progress("Tidal currents", 100);
+  if (!ok) {
+    emit currentsDownloaded("Currents not downloaded: " + QString::fromStdString(error));
+    return;
+  }
+  // The days now in the cache
+  std::vector<std::string> days;
+  for (const auto &e: std::filesystem::directory_iterator(source.datasetDir(dataset))) {
+    if (e.path().extension() == ".grb") days.push_back(e.path().stem().string());
+  }
+  std::sort(days.begin(), days.end());
+  QString message = QString("Currents of %1 downloaded").arg(QString::fromStdString(dataset));
+  if (!days.empty()) {
+    message += QString(", kept for %1 to %2").arg(QString::fromStdString(days.front()), QString::fromStdString(days.back()));
+  }
+  emit currentsDownloaded(message);
+}
+
 bool Worker::renderRouteAnimation(const std::filesystem::path &produceFolder, const QJsonObject &route, QString &message) {
   SailedRoute sailedRoute = SailedRoute::fromJson(route);
   if (sailedRoute.isEmpty()) {
@@ -244,7 +311,14 @@ bool Worker::renderRouteAnimation(const std::filesystem::path &produceFolder, co
   }
 
   UsgsImagerySource source(tileCacheDir());
-  RouteAnimationMaker maker(sailedRoute, sailedRoute.animation());
+  RouteAnimationParams params = sailedRoute.animation();
+  params.gunUtcMs = route["gunUtcMs"].toInteger(-1);
+  RouteAnimationMaker maker(sailedRoute, params);
+  QString currentsNote;
+  if (!addCurrents(maker, params.currents, currentsNote)) {
+    message = "Route animation stopped";
+    return false;
+  }
   progress("Downloading satellite imagery", 0);
   bool loaded = maker.loadMap(source, [this](int done, int total) {
     progress("Downloading satellite imagery", done * 100 / std::max(1, total));
@@ -268,6 +342,7 @@ bool Worker::renderRouteAnimation(const std::filesystem::path &produceFolder, co
     message += QString("\n%1 of %2 imagery tiles were missing (offline, or outside the US) and are drawn as plain water.")
         .arg(maker.mosaic().missingTiles).arg(maker.mosaic().totalTiles);
   }
+  if (!currentsNote.isEmpty()) message += "\n" + currentsNote;
   return true;
 }
 
@@ -289,7 +364,11 @@ void Worker::previewRouteAnimation(const QJsonObject &route, const QString &pngP
     return;
   }
   UsgsImagerySource source(tileCacheDir());
-  RouteAnimationMaker maker(sailedRoute, sailedRoute.animation());
+  RouteAnimationParams params = sailedRoute.animation();
+  params.gunUtcMs = route["gunUtcMs"].toInteger(-1);
+  RouteAnimationMaker maker(sailedRoute, params);
+  QString currentsNote;
+  addCurrents(maker, params.currents, currentsNote);
   maker.loadMap(source);
   // The first frame: the whole course, as framed by the rotation
   QImage img = maker.frame(0);
@@ -297,10 +376,12 @@ void Worker::previewRouteAnimation(const QJsonObject &route, const QString &pngP
     emit routePreviewReady("", "Cannot write " + pngPath);
     return;
   }
-  QString message;
+  QStringList notes;
   if (maker.mosaic().missingTiles > 0) {
-    message = QString("%1 of %2 imagery tiles missing").arg(maker.mosaic().missingTiles).arg(maker.mosaic().totalTiles);
+    notes << QString("%1 of %2 imagery tiles missing").arg(maker.mosaic().missingTiles).arg(maker.mosaic().totalTiles);
   }
+  if (!currentsNote.isEmpty()) notes << currentsNote;
+  QString message = notes.join("\n");
   emit routePreviewReady(QUrl::fromLocalFile(pngPath).toString(), message);
 }
 
@@ -415,6 +496,11 @@ bool Worker::renderRaceAnimation(const std::filesystem::path &produceFolder, con
   auto maker = makeRaceMaker(job, m_aisTracks, ownTrack(job["raceStartIdx"].toInteger(), job["raceEndIdx"].toInteger()),
                              message);
   if (!maker) return false;
+  QString currentsNote;
+  if (!addCurrents(*maker, RaceTracksSettings::fromJson(job["settings"].toObject()).currents, currentsNote)) {
+    message = "Race animation stopped";
+    return false;
+  }
 
   UsgsImagerySource source(tileCacheDir());
   progress("Downloading satellite imagery", 0);
@@ -440,6 +526,7 @@ bool Worker::renderRaceAnimation(const std::filesystem::path &produceFolder, con
     message += QString("\n%1 of %2 imagery tiles were missing (offline, or outside the US) and are drawn as plain water.")
         .arg(maker->mosaic().missingTiles).arg(maker->mosaic().totalTiles);
   }
+  if (!currentsNote.isEmpty()) message += "\n" + currentsNote;
   return true;
 }
 
@@ -465,6 +552,8 @@ void Worker::previewRaceAnimation(const QJsonObject &job, const QString &pngPath
     emit raceAnimationPreviewReady("", message);
     return;
   }
+  QString currentsNote;
+  addCurrents(*maker, RaceTracksSettings::fromJson(job["settings"].toObject()).currents, currentsNote);
   UsgsImagerySource source(tileCacheDir());
   maker->loadMap(source);
   int idx = int(std::lround(std::clamp(atFraction, 0.0, 1.0) * (maker->frameCount() - 1)));
@@ -473,9 +562,12 @@ void Worker::previewRaceAnimation(const QJsonObject &job, const QString &pngPath
     emit raceAnimationPreviewReady("", "Cannot write " + pngPath);
     return;
   }
+  QStringList notes;
   if (maker->mosaic().missingTiles > 0) {
-    message = QString("%1 of %2 imagery tiles missing").arg(maker->mosaic().missingTiles).arg(maker->mosaic().totalTiles);
+    notes << QString("%1 of %2 imagery tiles missing").arg(maker->mosaic().missingTiles).arg(maker->mosaic().totalTiles);
   }
+  if (!currentsNote.isEmpty()) notes << currentsNote;
+  message = notes.join("\n");
   emit raceAnimationPreviewReady(QUrl::fromLocalFile(pngPath).toString(), message);
 }
 

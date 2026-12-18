@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 #include <QJsonObject>
+#include "CurrentStyle.h"
 
 // A group of boats drawn in one color, made by the user
 struct RaceTrackGroup {
@@ -36,6 +37,7 @@ struct RaceTracksSettings {
     std::vector<RaceTrackGroup> groups{{"Fleet", "#4FC3F7"}};
     std::map<uint32_t, int> boats;     // Selected boats: MMSI -> group index
     StartLineStyle startLine;
+    CurrentStyle currents;             // Tidal current particles
 
     // The user has picked the boats: an empty selection made by the user is kept as such
     bool selectionMade = false;

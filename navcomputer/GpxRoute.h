@@ -2,9 +2,11 @@
 #define SAILVUE_GPXROUTE_H
 
 #include <cmath>
+#include <cstdint>
 #include <string>
 #include <vector>
 #include <QJsonObject>
+#include "CurrentStyle.h"
 
 struct RoutePoint {
     std::string name;
@@ -67,6 +69,11 @@ struct RouteAnimationParams {
     double fps = 30;
     double durationSec = 15;
     double rotationDeg = 0;   // Bearing (true) that points up in the clip, 0 = north up
+    CurrentStyle currents;    // Tidal current particles
+
+    // Not saved: the currents are those of the race, the boat leaving at the gun and making this VMC
+    int64_t gunUtcMs = -1;    // No currents when unknown
+    double vmcKn = 5;
 };
 
 // The course sailed in a race: the start waypoint followed by the points of a GPX route

@@ -382,6 +382,75 @@ TEST_F(RaceAnimationTest, RendersFramesAndClip) {
     EXPECT_FALSE(fs::exists(produce / "35-RACE" / "race.mov.part"));
 }
 
+// The fixture's currents of another day, laid over the race
+static std::shared_ptr<CurrentField> currentsOver(const GeoBounds &area, int64_t fromUtcMs) {
+    std::vector<Grib1Message> messages;
+    std::string error;
+    EXPECT_TRUE(Grib1::read("data/currents/san-francisco-currents.grb", messages, error)) << error;
+    auto field = std::make_shared<CurrentField>();
+    if (messages.empty()) return field;
+    field->add(messages, area.latS, area.latN, area.lonW, area.lonE, messages.front().validUtcMs,
+               messages.back().validUtcMs);
+    field->shiftTime(fromUtcMs - field->firstUtcMs());
+    return field;
+}
+
+TEST_F(RaceAnimationTest, DrawsCurrents) {
+    UsgsImagerySource source(RACE_TILE_DIR);
+    source.setOffline(true);
+    RaceAnimationMaker plain(m_route, m_boats, m_legend, m_params);
+    plain.loadMap(source);
+    EXPECT_FALSE(plain.hasCurrents());
+
+    m_params.currents.show = true;
+    RaceAnimationMaker maker(m_route, m_boats, m_legend, m_params);
+    auto [from, to] = maker.currentsWindow();
+    EXPECT_EQ(from, m_params.startUtcMs);
+    EXPECT_EQ(to, m_params.endUtcMs);
+    auto field = currentsOver(maker.area(), from);
+    ASSERT_FALSE(field->empty());
+    CurrentStyle hidden;
+    hidden.show = false;
+    maker.setCurrents(field, hidden);
+    EXPECT_FALSE(maker.hasCurrents());   // Not shown
+    maker.setCurrents(field, m_params.currents);
+    EXPECT_TRUE(maker.hasCurrents());
+    maker.loadMap(source);
+
+    for (int idx: {0, 15}) {
+        QImage img = maker.frame(idx);
+        EXPECT_NE(img, plain.frame(idx));
+        fs::path png = fs::path(RACE_OUT_DIR) / ("currents_frame_" + std::to_string(idx) + ".png");
+        EXPECT_TRUE(img.save(QString::fromStdString(png.string())));
+    }
+}
+
+// The real currents of the race, from the archive of daily forecasts when it is on the machine
+TEST_F(RaceAnimationTest, CurrentsFromTheArchive) {
+    const char *home = std::getenv("HOME");
+    fs::path archive = fs::path(home ? home : "") / "currents";
+    if (!fs::exists(archive / "san-francisco-currents-2026-12-12-11.grb")) GTEST_SKIP() << "No forecast archive";
+    m_params.currents.show = true;
+    RaceAnimationMaker maker(m_route, m_boats, m_legend, m_params);
+    auto [from, to] = maker.currentsWindow();
+    // No key and no dataset list: the model is found in the archive
+    fs::path cache = fs::temp_directory_path() / "sailvue_test_currents_archive_cache";
+    fs::remove_all(cache);
+    CurrentSource source(cache, "", archive);
+    std::string message;
+    auto field = source.fetch(maker.area(), from, to, {}, message);
+    ASSERT_TRUE(field) << message;
+    EXPECT_TRUE(field->covers(from, to));
+    maker.setCurrents(field, m_params.currents);
+    UsgsImagerySource tiles(RACE_TILE_DIR);
+    tiles.setOffline(true);
+    maker.loadMap(tiles);
+    for (int idx: {0, 15, 29}) {
+        fs::path png = fs::path(RACE_OUT_DIR) / ("archive_currents_frame_" + std::to_string(idx) + ".png");
+        EXPECT_TRUE(maker.frame(idx).save(QString::fromStdString(png.string())));
+    }
+}
+
 TEST(RaceTracksSettingsTest, JsonRoundTrip) {
     RaceTracksSettings s;
     s.startBeforeMin = 20;

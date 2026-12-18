@@ -23,6 +23,7 @@ add_executable (TestPolars
         ../navcomputer/AisTrack.cpp
         ../navcomputer/RaceTrackFilter.cpp
         ../navcomputer/RaceTracksSettings.cpp
+        ../navcomputer/CurrentField.cpp
         ../n2k/AisReader.cpp
         ../magnetic/wmm.c
         ../magnetic/GeomagnetismLibrary.c
@@ -53,6 +54,8 @@ add_executable (TestPolars
         ../movie/MovieProducer.cpp
         ../movie/MapSource.cpp
         ../movie/MapAnimation.cpp
+        ../movie/CurrentParticles.cpp
+        ../movie/CurrentSource.cpp
         ../movie/RouteAnimationMaker.cpp
         ../movie/RaceAnimationMaker.cpp
         ../movie/MarkCloseUpMaker.cpp
@@ -74,6 +77,7 @@ add_executable (TestPolars
         test_gpx_route.cpp
         test_route_animation.cpp
         test_race_tracks.cpp
+        test_currents.cpp
         test_path_utils.cpp
         test_dialog_folders.cpp
         ../gui/DialogFolders.cpp
@@ -95,6 +99,7 @@ target_link_libraries(TestPolars
         Qt::Network
         Qt::Qml
         Qt::LocationPrivate
+        Qt::CorePrivate
         Qt::Positioning
         PkgConfig::FFMPEG
 

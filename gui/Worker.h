@@ -12,6 +12,9 @@
 #include "navcomputer/Performance.h"
 #include "cameras/CameraBase.h"
 #include "navcomputer/AisTrack.h"
+#include "navcomputer/CurrentStyle.h"
+
+class MapAnimation;
 
 class Worker : public QObject, IProgressListener  {
     Q_OBJECT
@@ -41,7 +44,9 @@ public slots:
     // Mark positions: a close-up of a mark with the picked boats' tracks, and the fit of a mark to them
     void previewMark(const QJsonObject &job, const QString &markName, const QString &pngPath, double viewWidthM);
     void fitMark(const QJsonObject &job, const QString &markName);
-    // Route animation: route is SailedRoute::toJson()
+    // Tidal currents: downloads the latest forecast of the current model covering the route
+    void downloadCurrents(const QJsonObject &route);
+    // Route animation: route is SailedRoute::toJson(), plus "gunUtcMs" of the race when known
     void makeRouteAnimation(const QString &produceFolder, const QJsonObject &route);
     void previewRouteAnimation(const QJsonObject &route, const QString &pngPath);
     void exportStats(const QString &polarUrl, const QString &path);
@@ -65,6 +70,7 @@ signals:
     void markFitted(const QString &markName, bool ok, double lat, double lon, const QString &message);
 
     // GPX and CSV exports, route animation
+    void currentsDownloaded(const QString &message);
     void exportStarted();
     void exportFinished(const QString &message);
 
@@ -78,6 +84,9 @@ private:
     // Our GPS track over the race, one point every 2 s
     [[nodiscard]] std::vector<AisPoint> ownTrack(qint64 raceStartIdx, qint64 raceEndIdx) const;
     bool renderRaceAnimation(const std::filesystem::path &produceFolder, const QJsonObject &job, QString &message);
+    // Gives the clip its tidal currents when the style shows them. note: why there are none, or other news.
+    // Returns false only when stopped.
+    bool addCurrents(MapAnimation &maker, const CurrentStyle &style, QString &note);
     std::string m_aisKey;              // What m_aisTracks were read for
     std::vector<AisTrack> m_aisTracks;
     bool b_keepRunning = true;

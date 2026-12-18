@@ -3,6 +3,7 @@
 
 #include <filesystem>
 #include <functional>
+#include <memory>
 #include <string>
 #include <vector>
 #include <QImage>
@@ -11,6 +12,8 @@
 #include <QRectF>
 #include <QTransform>
 #include "MapSource.h"
+#include "CurrentParticles.h"
+#include "CurrentSource.h"
 #include "ffmpeg/FFMpeg.h"
 
 // What the clips drawn on satellite imagery share: the overview framing of an area turned so that
@@ -26,9 +29,18 @@ public:
     [[nodiscard]] virtual QImage frame(int idx) const = 0;
 
     // Renders and encodes all frames into a ProRes .mov, through a .part file. Returns false on failure or stop.
+    // Frames are drawn on several threads at once, so frame() must be safe to call from any thread.
     bool render(const std::filesystem::path &movPath, FfmpegProgressListener &progressListener);
 
     [[nodiscard]] const MapMosaic &mosaic() const { return m_mosaic; }
+
+    // Area the clip can show, in degrees: what the currents are needed for
+    [[nodiscard]] GeoBounds area() const;
+    // Time span of the clip's currents; from > to when the clip has none
+    [[nodiscard]] virtual std::pair<int64_t, int64_t> currentsWindow() const { return {1, 0}; }
+    // Draws particles drifting with the current, as styled. A null or empty field: none.
+    void setCurrents(std::shared_ptr<const CurrentField> field, const CurrentStyle &style);
+    [[nodiscard]] bool hasCurrents() const { return m_currents != nullptr; }
 
     static const QColor WATER_COLOR;
 
@@ -46,6 +58,14 @@ protected:
 
     // Water, imagery and vignette
     void drawMap(QPainter &painter, const QTransform &t) const;
+    // The current particles of frame idx, if any
+    void drawCurrents(QPainter &painter, int idx) const;
+    // Simulates the particles of frames [from, to) now, so that those frames can be drawn in parallel
+    void prepareCurrents(int from, int to) const;
+    // What frame idx shows: world0 -> output pixels, and the time of its currents
+    [[nodiscard]] virtual QTransform transformAt(int idx) const { return overviewTransform(); }
+    [[nodiscard]] QTransform overviewTransform() const { return transformFor(m_overviewCenter, m_overviewScale); }
+    [[nodiscard]] virtual int64_t currentsUtcAt(int idx) const { return 0; }
     void drawCredit(QPainter &painter) const;
     static void drawShadowText(QPainter &painter, const QPointF &pos, const QString &text, const QColor &color,
                                double k, int flags = 0, const QRectF &box = {});
@@ -70,7 +90,9 @@ private:
     QImage m_styledMap;
     QRectF m_mosaicRect0;   // Mosaic area in world0
     QImage m_vignette;
+    QImage m_overviewMap;   // What drawMap draws at the overview transform
     std::string m_attribution;
+    std::unique_ptr<CurrentParticles> m_currents;
 };
 
 #endif //SAILVUE_MAPANIMATION_H

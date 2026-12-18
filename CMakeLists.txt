@@ -107,6 +107,8 @@ set(MOVIE_SRC
         movie/MapSource.cpp
         movie/MapSource.h
         movie/MapAnimation.cpp
+        movie/CurrentParticles.cpp
+        movie/CurrentSource.cpp
         movie/MapAnimation.h
         movie/RouteAnimationMaker.cpp
         movie/RouteAnimationMaker.h
@@ -147,6 +149,7 @@ set (NAV_SRC
         navcomputer/RaceTrackFilter.cpp
         navcomputer/RaceTrackFilter.h
         navcomputer/RaceTracksSettings.cpp
+        navcomputer/CurrentField.cpp
         navcomputer/RaceTracksSettings.h
         movie/OverlayElement.cpp
         movie/OverlayElement.h
@@ -189,6 +192,7 @@ target_include_directories(sailvue PUBLIC
 
 target_link_libraries(sailvue PUBLIC
         Qt::Core
+        Qt::CorePrivate
         Qt::Gui
         Qt::Network
         Qt::LocationPrivate
@@ -218,6 +222,7 @@ set(qml_resource_files
         "gui/RaceTimeLine.qml"
         "gui/RouteImportDialog.qml"
         "gui/RouteAnimationDialog.qml"
+        "gui/CurrentsSettings.qml"
         "gui/RaceTracksDialog.qml"
         "gui/MarksDialog.qml"
         "gui/SvFileDialog.qml"

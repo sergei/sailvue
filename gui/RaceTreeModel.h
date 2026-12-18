@@ -210,8 +210,20 @@ public:
     Q_INVOKABLE void setRouteAnimation(double durationSec, double rotationDeg);
     Q_INVOKABLE void previewRouteAnimation();
     Q_INVOKABLE void makeRouteAnimation(const QString &produceFolder);
-    // {"hasRoute", "routeName", "startName", "points": [{"name", "lat", "lon"}], "durationSec", "rotationDeg"}
+    // Tidal current particles of the route animation: CurrentStyle::toJson()
+    Q_INVOKABLE void setRouteCurrents(const QVariantMap &style);
+    // {"hasRoute", "routeName", "startName", "points": [{"name", "lat", "lon"}], "durationSec", "rotationDeg",
+    //  "currents": CurrentStyle::toJson(), "hasGun"}
     [[nodiscard]] QVariantMap route() const;
+
+    // Tidal currents from Tidetech: the API key (an app setting) and a download of the latest forecast
+    // of the model covering the route, reported through currentsDownloaded
+    Q_INVOKABLE [[nodiscard]] QString tidetechApiKey() const;
+    Q_INVOKABLE void setTidetechApiKey(const QString &key);
+    Q_INVOKABLE void downloadCurrents();
+    // Folder of whole forecasts downloaded earlier (<dataset>-YYYY-MM-DD-HH.grb), as a URL; empty if none
+    Q_INVOKABLE [[nodiscard]] QString currentsArchive() const;
+    Q_INVOKABLE void setCurrentsArchive(const QString &folderUrl);
 
     // Race animation
     // {"canCreate", "reason" (why not), "gunUtcMs", "settings": RaceTracksSettings::toJson()}
@@ -277,6 +289,8 @@ signals:
     void cameraUtcOffsetMsChanged();
     void routeChanged();
     void routePreviewReady(const QString &pngUrl, const QString &message);
+    void currentsDownloaded(const QString &message);
+    void downloadCurrentsSignal(const QJsonObject &route);
     void previewRouteAnimationSignal(const QJsonObject &route, const QString &pngPath);
     // boats: [{"mmsi", "name", "shipType", "own", "started", "finished", "autoSelected", "marksRounded",
     //          "marksTotal", "startSec", "finishSec", "lastSec"}], times in seconds from the gun, null if none
@@ -327,6 +341,8 @@ private:
     void makeRaceList();
     // The race animation job for the worker; empty, with the reason, if it can't be made
     [[nodiscard]] QJsonObject raceJob(QString *reason = nullptr) const;
+    // The route animation job: the route and the gun of the current race, if known
+    [[nodiscard]] QJsonObject routeJob() const;
     // The start line the instruments had at the gun, if it was pinged near the start mark; else {}
     [[nodiscard]] StartLine pingedStartLine() const;
 

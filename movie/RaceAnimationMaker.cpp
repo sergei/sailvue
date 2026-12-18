@@ -69,14 +69,15 @@ int64_t RaceAnimationMaker::utcAt(int idx) const {
 }
 
 QImage RaceAnimationMaker::frame(int idx) const {
-    QTransform t = transformFor(m_overviewCenter, m_overviewScale);
+    QTransform t = overviewTransform();
     int64_t utc = utcAt(idx);
 
-    QImage img(m_width, m_height, QImage::Format_ARGB32);
+    QImage img(m_width, m_height, QImage::Format_ARGB32_Premultiplied);
     QPainter painter(&img);
     painter.setRenderHint(QPainter::SmoothPixmapTransform);
     painter.setRenderHint(QPainter::Antialiasing);
     drawMap(painter, t);
+    drawCurrents(painter, idx);
     drawCourse(painter, t);
     for (const auto &b: m_boats) drawBoat(painter, t, b, utc);
     drawLabels(painter, utc);
@@ -353,6 +354,7 @@ RaceAnimationPlan planRaceAnimation(const SailedRoute &route, const std::vector<
     p.rotationDeg = route.animation().rotationDeg;
     p.gunUtcMs = gunUtcMs;
     p.startLineStyle = settings.startLine;
+    p.currents = settings.currents;
     if (settings.startLine.show) p.startLine = route.startLine().over(pingedLine);
     p.startUtcMs = first != INT64_MAX ? first - LEAD_MS : gunUtcMs;
     p.endUtcMs = last != INT64_MIN ? std::min(last + LEAD_MS, raceEndUtcMs) : raceEndUtcMs;
