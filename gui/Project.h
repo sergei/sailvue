@@ -8,6 +8,7 @@
 #include "navcomputer/RaceData.h"
 #include "navcomputer/SurfDetector.h"
 #include "navcomputer/GpxRoute.h"
+#include "navcomputer/RaceTracksSettings.h"
 #include "Settings.h"
 
 class Project {
@@ -67,6 +68,19 @@ public:
         m_isDirty = true;
     }
     [[nodiscard]] const SailedRoute &route() const { return m_route; }
+    SailedRoute &route() { return m_route; }
+    void routeChanged(){
+        m_isDirty = true;
+    }
+
+    // Race animation: boats picked from the AIS, groups and colors
+    void setRaceTracks(const RaceTracksSettings &raceTracks){
+        if ( raceTracks == m_raceTracks )
+            return;
+        m_raceTracks = raceTracks;
+        m_isDirty = true;
+    }
+    [[nodiscard]] const RaceTracksSettings &raceTracks() const { return m_raceTracks; }
 
     [[nodiscard]] QString projectName() const{
         return m_projectName;
@@ -124,6 +138,7 @@ private:
     double m_viewRoll = 0;
     double m_viewHfov = 90;
     SailedRoute m_route;
+    RaceTracksSettings m_raceTracks;
     bool m_isDirty = false;
 
     bool storeProject(const QString path);

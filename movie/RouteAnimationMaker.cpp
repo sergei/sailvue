@@ -3,7 +3,6 @@
 #include <QDate>
 #include <QPainter>
 #include <QPainterPath>
-#include <QRadialGradient>
 #include "RouteAnimationMaker.h"
 #include "ColorPalette.h"
 #include "magnetic/wmm.h"
@@ -17,9 +16,7 @@ static constexpr double ZOOM_OUT_END = 0.95;   // Zoom out, then hold on the who
 static constexpr double OVERVIEW_MARGIN = 0.15;   // Around the course, each side
 static constexpr double CLOSE_ZOOM = 2.2;         // Fly-along scale relative to the overview
 static constexpr double MIN_COURSE_SIZE_M = 600;  // Smallest area shown
-static constexpr double MAX_MOSAIC_PIXELS = 120e6;
 
-static const QColor WATER_COLOR = QColor::fromString("#1D3B4A");
 static const QColor ROUTE_COLOR = POLAR_ARM_COLOR;
 static const QColor BOAT_COLOR = POLAR_HISTORY_COLOR;
 
@@ -28,57 +25,22 @@ static double smooth(double x) {
     return x * x * (3 - 2 * x);
 }
 
-// Unlike QRectF::united, keeps zero-size rectangles (one point, or points on a line)
-static QRectF boundingRect(const std::vector<QPointF> &points) {
-    if (points.empty()) return {};
-    double x0 = points[0].x(), x1 = x0, y0 = points[0].y(), y1 = y0;
-    for (const auto &p: points) {
-        x0 = std::min(x0, p.x()); x1 = std::max(x1, p.x());
-        y0 = std::min(y0, p.y()); y1 = std::max(y1, p.y());
-    }
-    return {x0, y0, x1 - x0, y1 - y0};
-}
-
 static QPointF lerp(QPointF a, QPointF b, double f) {
     return a + (b - a) * f;
 }
 
 RouteAnimationMaker::RouteAnimationMaker(const SailedRoute &route, const RouteAnimationParams &params)
-    : m_route(route), m_params(params) {
+    : MapAnimation(params.width, params.height, params.fps, params.durationSec, params.rotationDeg),
+      m_route(route), m_params(params) {
     const auto &pts = m_route.points();
     for (size_t i = 0; i < pts.size(); i++) {
         m_world0.push_back(WebMercator::toWorld(pts[i].lat, pts[i].lon, 0));
         m_cumDistM.push_back(i == 0 ? 0 : m_cumDistM.back() + SailedRoute::distanceM(pts[i - 1], pts[i]));
     }
     m_totalDistM = m_cumDistM.empty() ? 0 : m_cumDistM.back();
-    m_rotOrigin = boundingRect(m_world0).center();
-
-    // Course extent in rotated coordinates, so the overview fits the course as it is shown
-    std::vector<QPointF> rotated;
-    for (const auto &w: m_world0) rotated.push_back(toRotated(w));
-    QRectF rot = boundingRect(rotated);
-    double lat = pts.empty() ? 0 : pts.front().lat;
-    double world0PerM = 256.0 / (40075016.686 * std::cos(lat * M_PI / 180));
-    double minSize = MIN_COURSE_SIZE_M * world0PerM;
-    QPointF c = rot.center();
-    double w = std::max(rot.width(), minSize) * (1 + 2 * OVERVIEW_MARGIN);
-    double h = std::max(rot.height(), minSize) * (1 + 2 * OVERVIEW_MARGIN);
-
-    double scale = std::min(m_params.width / w, m_params.height / h);
-    m_overviewRot = QRectF(c.x() - m_params.width / scale / 2, c.y() - m_params.height / scale / 2,
-                           m_params.width / scale, m_params.height / scale);
-    m_overview = {fromRotated(c), scale};
-    m_closeScale = scale * CLOSE_ZOOM;
-
-    makeVignette();
-}
-
-QPointF RouteAnimationMaker::toRotated(QPointF world0) const {
-    return QTransform().rotate(-m_params.rotationDeg).map(world0 - m_rotOrigin);
-}
-
-QPointF RouteAnimationMaker::fromRotated(QPointF rotated) const {
-    return QTransform().rotate(m_params.rotationDeg).map(rotated) + m_rotOrigin;
+    fitOverview(m_world0, OVERVIEW_MARGIN, MIN_COURSE_SIZE_M);
+    m_overview = {m_overviewCenter, m_overviewScale};
+    m_closeScale = m_overviewScale * CLOSE_ZOOM;
 }
 
 std::filesystem::path RouteAnimationMaker::clipPath(const std::filesystem::path &produceFolder) {
@@ -86,59 +48,7 @@ std::filesystem::path RouteAnimationMaker::clipPath(const std::filesystem::path 
 }
 
 bool RouteAnimationMaker::loadMap(MapSource &source, const std::function<bool(int, int)> &progress) {
-    // Area seen in the overview, in world0
-    QPolygonF corners;
-    corners << fromRotated(m_overviewRot.topLeft()) << fromRotated(m_overviewRot.topRight())
-            << fromRotated(m_overviewRot.bottomRight()) << fromRotated(m_overviewRot.bottomLeft());
-    QRectF area = corners.boundingRect();
-    area.adjust(-area.width() * 0.02, -area.height() * 0.02, area.width() * 0.02, area.height() * 0.02);
-
-    // About one map pixel per output pixel in the fly-along, but not more than the source has
-    int zoom = std::clamp(int(std::ceil(std::log2(m_closeScale))), 0, source.maxZoom());
-    while (zoom > 0 && area.width() * area.height() * std::ldexp(1.0, 2 * zoom) > MAX_MOSAIC_PIXELS) {
-        zoom--;
-    }
-    double k = std::ldexp(1.0, zoom);
-
-    bool stopped = false;
-    m_mosaic = source.mosaic(zoom, QRectF(area.topLeft() * k, area.size() * k), WATER_COLOR,
-                             [&](int done, int total) {
-                                 stopped = progress && progress(done, total);
-                                 return stopped;
-                             });
-    m_attribution = source.attribution();
-    m_mosaicRect0 = QRectF(m_mosaic.origin / k, QSizeF(m_mosaic.image.size()) / k);
-
-    // Darken and desaturate the imagery a little, so the route stands out
-    m_styledMap = m_mosaic.image.convertToFormat(QImage::Format_ARGB32);
-    for (int y = 0; y < m_styledMap.height(); y++) {
-        auto *line = reinterpret_cast<QRgb *>(m_styledMap.scanLine(y));
-        for (int x = 0; x < m_styledMap.width(); x++) {
-            QRgb p = line[x];
-            double gray = 0.3 * qRed(p) + 0.59 * qGreen(p) + 0.11 * qBlue(p);
-            auto f = [gray](int v) { return std::clamp(int((v * 0.7 + gray * 0.3) * 0.85), 0, 255); };
-            line[x] = qRgb(f(qRed(p)), f(qGreen(p)), f(qBlue(p)));
-        }
-    }
-    std::cout << "Route animation: map zoom " << zoom << ", " << m_mosaic.image.width() << "x"
-              << m_mosaic.image.height() << " px" << std::endl;
-    return !stopped;
-}
-
-void RouteAnimationMaker::makeVignette() {
-    const int W = m_params.width, H = m_params.height;
-    m_vignette = QImage(W, H, QImage::Format_ARGB32_Premultiplied);
-    m_vignette.fill(Qt::transparent);
-    QPainter p(&m_vignette);
-    QRadialGradient g(QPointF(W / 2.0, H / 2.0), std::hypot(W, H) / 2);
-    g.setColorAt(0.0, QColor(0, 0, 0, 0));
-    g.setColorAt(0.6, QColor(0, 0, 0, 0));
-    g.setColorAt(1.0, QColor(0, 0, 0, 140));
-    p.fillRect(m_vignette.rect(), g);
-}
-
-int RouteAnimationMaker::frameCount() const {
-    return std::max(2, int(std::lround(m_params.durationSec * m_params.fps)));
+    return loadMosaic(source, m_closeScale, progress);
 }
 
 QPointF RouteAnimationMaker::positionAt(double p) const {
@@ -205,51 +115,21 @@ RouteAnimationMaker::Camera RouteAnimationMaker::cameraAt(double u, double &prog
     return m_overview;
 }
 
-QTransform RouteAnimationMaker::transformFor(const Camera &cam) const {
-    QTransform t;
-    t.translate(m_params.width / 2.0, m_params.height / 2.0);
-    t.scale(cam.scale, cam.scale);
-    t.rotate(-m_params.rotationDeg);
-    t.translate(-cam.center.x(), -cam.center.y());
-    return t;
-}
-
 QImage RouteAnimationMaker::frame(int idx) const {
     const int N = frameCount();
     double u = double(std::clamp(idx, 0, N - 1)) / (N - 1);
     double progress = 0;
     Camera cam = cameraAt(u, progress);
-    QTransform t = transformFor(cam);
+    QTransform t = transformFor(cam.center, cam.scale);
 
     QImage img(m_params.width, m_params.height, QImage::Format_ARGB32);
-    img.fill(WATER_COLOR);
     QPainter painter(&img);
     painter.setRenderHint(QPainter::SmoothPixmapTransform);
     painter.setRenderHint(QPainter::Antialiasing);
-    if (!m_styledMap.isNull()) {
-        painter.setTransform(t);
-        painter.drawImage(m_mosaicRect0, m_styledMap);
-        painter.resetTransform();
-    }
-    painter.drawImage(0, 0, m_vignette);
+    drawMap(painter, t);
     drawOverlay(painter, t, progress, u);
     painter.end();
     return img;
-}
-
-static void drawShadowText(QPainter &painter, const QPointF &pos, const QString &text, const QColor &color,
-                           double k, int flags = 0, const QRectF &box = {}) {
-    painter.setPen(QColor(0, 0, 0, 170));
-    QPointF off(2 * k, 2 * k);
-    if (box.isNull()) {
-        painter.drawText(pos + off, text);
-        painter.setPen(color);
-        painter.drawText(pos, text);
-    } else {
-        painter.drawText(box.translated(off), flags, text);
-        painter.setPen(color);
-        painter.drawText(box, flags, text);
-    }
 }
 
 static double magneticDeclination(double lat, double lon) {
@@ -366,57 +246,5 @@ void RouteAnimationMaker::drawOverlay(QPainter &painter, const QTransform &t, do
                        ROUTE_COLOR, k);
     }
 
-    // Imagery credit
-    QFont creditFont(FONT_FAMILY_LABEL);
-    creditFont.setPixelSize(int(18 * k));
-    painter.setFont(creditFont);
-    QRectF box(0, 0, m_params.width - 20 * k, m_params.height - 12 * k);
-    drawShadowText(painter, {}, QString::fromStdString(m_attribution), QColor(255, 255, 255, 200), k / 2,
-                   Qt::AlignRight | Qt::AlignBottom, box);
-}
-
-bool RouteAnimationMaker::render(const std::filesystem::path &movPath, FfmpegProgressListener &progressListener) {
-    std::filesystem::create_directories(movPath.parent_path());
-    // Encode into a temporary file, so a stopped render never leaves a clip that looks complete
-    std::filesystem::path partPath = movPath;
-    partPath += ".part";
-
-    FFMpeg ffmpeg;
-    if (!ffmpeg.initializeEncoder(partPath.string(), m_params.width, m_params.height, m_params.fps, 0)) {
-        std::cerr << "Failed to initialize encoder for " << partPath << std::endl;
-        return false;
-    }
-
-    AVFrame *avFrame = av_frame_alloc();
-    avFrame->format = AV_PIX_FMT_BGRA;
-    avFrame->width = m_params.width;
-    avFrame->height = m_params.height;
-    if (av_frame_get_buffer(avFrame, 32) < 0) {
-        av_frame_free(&avFrame);
-        return false;
-    }
-
-    bool ok = true;
-    const int N = frameCount();
-    for (int i = 0; i < N && ok; i++) {
-        QImage img = frame(i);
-        if (av_frame_make_writable(avFrame) < 0 || !ffmpeg.copyQImageToAVFrame(img, avFrame) ||
-            !ffmpeg.encodeFrame(avFrame)) {
-            std::cerr << "Failed to encode frame " << i << std::endl;
-            ok = false;
-        }
-        if (ok && progressListener.ffmpegProgress(uint64_t((i + 1) * 1000 / m_params.fps))) {
-            ok = false;  // Stopped
-        }
-    }
-    bool finalized = ffmpeg.finalizeEncoding();
-    av_frame_free(&avFrame);
-
-    if (ok && finalized) {
-        std::filesystem::rename(partPath, movPath);
-        std::cout << "Route animation: wrote " << movPath << std::endl;
-        return true;
-    }
-    std::filesystem::remove(partPath);
-    return false;
+    drawCredit(painter);
 }

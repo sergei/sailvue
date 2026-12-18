@@ -1,8 +1,11 @@
+#include <set>
 #include <iostream>
 #include <fstream>
 #include <QQmlApplicationEngine>
 #include <QDir>
 #include "adobe_premiere/PremiereManifest.h"
+#include "movie/MarkCloseUpMaker.h"
+#include "navcomputer/RaceTrackFilter.h"
 #include "RaceTreeModel.h"
 #include "Worker.h"
 #include "navcomputer/NavStats.h"
@@ -171,6 +174,15 @@ RaceTreeModel::RaceTreeModel(QObject *parent)
     connect(this, &RaceTreeModel::previewRouteAnimationSignal, worker, &Worker::previewRouteAnimation);
     connect(this, &RaceTreeModel::makeRouteAnimationSignal, worker, &Worker::makeRouteAnimation);
     connect(worker, &Worker::routePreviewReady, this, &RaceTreeModel::routePreviewReady);
+    connect(this, &RaceTreeModel::findRaceTracksSignal, worker, &Worker::findRaceTracks);
+    connect(this, &RaceTreeModel::previewRaceAnimationSignal, worker, &Worker::previewRaceAnimation);
+    connect(this, &RaceTreeModel::makeRaceAnimationSignal, worker, &Worker::makeRaceAnimation);
+    connect(worker, &Worker::raceTracksFound, this, &RaceTreeModel::raceTracksFound);
+    connect(worker, &Worker::raceAnimationPreviewReady, this, &RaceTreeModel::raceAnimationPreviewReady);
+    connect(this, &RaceTreeModel::previewMarkSignal, worker, &Worker::previewMark);
+    connect(this, &RaceTreeModel::fitMarkSignal, worker, &Worker::fitMark);
+    connect(worker, &Worker::markPreviewReady, this, &RaceTreeModel::markPreviewReady);
+    connect(worker, &Worker::markFitted, this, &RaceTreeModel::markFitted);
 
     workerThread.start();
 }
@@ -920,7 +932,8 @@ void RaceTreeModel::exportToPremiere(const QString &produceFolder, const QString
     }
     emit exportPremiere(produceFolder, prprojFile, polarPath(), cameraUtcOffsetMs(), projectName(),
                         qint64(m_pCurrentRace->getStartIdx()), qint64(m_pCurrentRace->getEndIdx()),
-                        m_project.route().toJson());
+                        m_project.route().toJson(),
+                        m_project.raceTracks().boats.empty() ? QJsonObject() : raceJob());
 }
 
 QVariantMap RaceTreeModel::premiereExportInfo(const QString &prprojUrl) const {
@@ -1004,6 +1017,201 @@ QVariantMap RaceTreeModel::route() const {
             {"points", points},
             {"durationSec", r.animation().durationSec},
             {"rotationDeg", r.animation().rotationDeg}};
+}
+
+QJsonObject RaceTreeModel::raceJob(QString *reason) const {
+    auto fail = [&](const QString &why) {
+        if ( reason ) *reason = why;
+        return QJsonObject();
+    };
+    if ( m_project.route().isEmpty() )
+        return fail("Import the route first: File > Import route from GPX");
+    if ( m_project.logsType() == "EXPEDITION" || m_project.nmeaPath().isEmpty() )
+        return fail("The AIS is read from YDVR files: the project's logs must be a YDVR folder");
+    if ( m_pCurrentRace == nullptr )
+        return fail("Select a race first");
+    qint64 gun = gunUtcMs();
+    if ( gun < 0 )
+        return fail("Add a start chapter with the gun time to the race");
+    auto endIdx = std::min<qint64>(qint64(m_pCurrentRace->getEndIdx()), qint64(m_InstrDataVector.size()) - 1);
+    if ( endIdx < 0 )
+        return fail("Read the data first");
+    QJsonObject job;
+    job["ydvrDir"] = QUrl(m_project.nmeaPath()).toLocalFile();
+    job["route"] = m_project.route().toJson();
+    job["gunUtcMs"] = gun;
+    job["raceStartIdx"] = qint64(m_pCurrentRace->getStartIdx());
+    job["raceEndIdx"] = endIdx;
+    job["raceEndUtcMs"] = qint64(m_InstrDataVector[endIdx].utc.getUnixTimeMs());
+    job["settings"] = m_project.raceTracks().toJson();
+    job["pingedLine"] = pingedStartLine().toJson();
+    if ( reason ) reason->clear();
+    return job;
+}
+
+StartLine RaceTreeModel::pingedStartLine() const {
+    const SailedRoute &route = m_project.route();
+    qint64 gun = gunUtcMs();
+    if ( route.isEmpty() || gun < 0 || m_InstrDataVector.empty() )
+        return {};
+    // The epoch at the gun, and the line the instruments had then: they repeat it in every epoch
+    auto it = std::lower_bound(m_InstrDataVector.begin(), m_InstrDataVector.end(), uint64_t(gun),
+                               [](const InstrumentInput &ii, uint64_t utc) { return ii.utc.getUnixTimeMs() < utc; });
+    size_t idx = std::min<size_t>(it - m_InstrDataVector.begin(), m_InstrDataVector.size() - 1);
+    // Look back a minute at most, for an epoch with both ends
+    for ( size_t i = idx + 1; i-- > 0; ) {
+        const InstrumentInput &ii = m_InstrDataVector[i];
+        uint64_t utc = ii.utc.getUnixTimeMs();
+        if ( utc + 60000 < uint64_t(gun) ) break;
+        if ( ii.startLinePortEnd.isValid(utc) && ii.startLineStbdEnd.isValid(utc) ) {
+            StartLine line{ii.startLinePortEnd.getLat(), ii.startLinePortEnd.getLon(),
+                           ii.startLineStbdEnd.getLat(), ii.startLineStbdEnd.getLon()};
+            for ( const auto &p : route.points() ) {
+                if ( p.name == route.startName() )
+                    return RaceTrackFilter::plausibleStartLine(line, p);
+            }
+            return RaceTrackFilter::plausibleStartLine(line, route.points().front());
+        }
+    }
+    return {};
+}
+
+QString RaceTreeModel::startLineName() const {
+    return MarkCloseUpMaker::START_LINE;
+}
+
+QVariantMap RaceTreeModel::startLineInfo() const {
+    StartLine pinged = pingedStartLine();
+    const StartLine &user = m_project.route().startLine();
+    StartLine line = user.over(pinged);
+    auto movedM = [](bool has, double lat, double lon, bool pHas, double pLat, double pLon) {
+        return has && pHas ? SailedRoute::distanceM({"", lat, lon}, {"", pLat, pLon}) : 0.0;
+    };
+    return {{"pinged", pinged.valid()},
+            {"valid", line.valid()},
+            {"lengthM", line.lengthM()},
+            {"hasPort", line.hasPort()},
+            {"hasStbd", line.hasStbd()},
+            {"portMovedM", movedM(user.hasPort(), user.portLat, user.portLon, pinged.hasPort(), pinged.portLat, pinged.portLon)},
+            {"stbdMovedM", movedM(user.hasStbd(), user.stbdLat, user.stbdLon, pinged.hasStbd(), pinged.stbdLat, pinged.stbdLon)},
+            {"userPlaced", !user.empty()}};
+}
+
+void RaceTreeModel::moveStartLineEndToImagePoint(bool port, const QVariantMap &geometry, double fx, double fy) {
+    RoutePoint p = MarkCloseUpMaker::positionAt(QJsonObject::fromVariantMap(geometry), fx, fy);
+    m_project.route().setStartLineEnd(port, p.lat, p.lon);
+    m_project.routeChanged();
+    emit routeChanged();
+    emit isDirtyChanged();
+}
+
+void RaceTreeModel::resetStartLine() {
+    if ( m_project.route().startLine().empty() ) return;
+    m_project.route().resetStartLine();
+    m_project.routeChanged();
+    emit routeChanged();
+    emit isDirtyChanged();
+}
+
+QVariantMap RaceTreeModel::raceTracksInfo() const {
+    QString reason;
+    QJsonObject job = raceJob(&reason);
+    return {{"canCreate", !job.isEmpty()},
+            {"reason", reason},
+            {"gunUtcMs", job.isEmpty() ? QVariant() : QVariant(job["gunUtcMs"].toInteger())},
+            {"settings", m_project.raceTracks().toJson().toVariantMap()}};
+}
+
+void RaceTreeModel::setRaceTracks(const QVariantMap &settings) {
+    bool wasDirty = m_project.isDirty();
+    m_project.setRaceTracks(RaceTracksSettings::fromJson(QJsonObject::fromVariantMap(settings)));
+    if ( m_project.isDirty() != wasDirty )
+        emit isDirtyChanged();
+}
+
+void RaceTreeModel::findRaceTracks(const QVariantMap &settings, bool ignoreCache) {
+    setRaceTracks(settings);
+    QString reason;
+    QJsonObject job = raceJob(&reason);
+    if ( job.isEmpty() ) {
+        emit raceTracksFound({}, reason);
+        return;
+    }
+    emit findRaceTracksSignal(job, ignoreCache);
+}
+
+void RaceTreeModel::previewRaceAnimation(double atFraction) {
+    QString reason;
+    QJsonObject job = raceJob(&reason);
+    if ( job.isEmpty() ) {
+        emit raceAnimationPreviewReady("", reason);
+        return;
+    }
+    QString png = QDir::temp().filePath(QString("sailvue-race-preview-%1.png").arg(++m_previewCount));
+    emit previewRaceAnimationSignal(job, png, atFraction);
+}
+
+void RaceTreeModel::makeRaceAnimation(const QString &produceFolder) {
+    QString reason;
+    QJsonObject job = raceJob(&reason);
+    if ( job.isEmpty() ) {
+        emit exportFinished(reason);
+        return;
+    }
+    emit makeRaceAnimationSignal(produceFolder, job);
+}
+
+QVariantList RaceTreeModel::marks() const {
+    QVariantList list;
+    std::set<std::string> seen;
+    const SailedRoute &route = m_project.route();
+    for (const auto &p : route.points()) {
+        if ( !seen.insert(p.name).second ) continue;
+        double movedM = p.moved() ? SailedRoute::distanceM({"", p.gpxLat, p.gpxLon}, p) : 0;
+        list.append(QVariantMap{{"name", QString::fromStdString(p.name)}, {"lat", p.lat}, {"lon", p.lon},
+                                {"moved", p.moved()}, {"movedM", movedM}, {"isStart", p.name == route.startName()}});
+    }
+    return list;
+}
+
+void RaceTreeModel::moveMark(const QString &name, double lat, double lon) {
+    if ( !m_project.route().moveMark(name.toStdString(), lat, lon) ) return;
+    m_project.routeChanged();
+    emit routeChanged();
+    emit isDirtyChanged();
+}
+
+void RaceTreeModel::resetMark(const QString &name) {
+    if ( !m_project.route().resetMark(name.toStdString()) ) return;
+    m_project.routeChanged();
+    emit routeChanged();
+    emit isDirtyChanged();
+}
+
+void RaceTreeModel::previewMark(const QString &name, double viewWidthM) {
+    QString reason;
+    QJsonObject job = raceJob(&reason);
+    if ( job.isEmpty() ) {
+        // Without a race the close-up still shows the mark, with no tracks
+        job["route"] = m_project.route().toJson();
+    }
+    QString png = QDir::temp().filePath(QString("sailvue-mark-preview-%1.png").arg(++m_previewCount));
+    emit previewMarkSignal(job, name, png, viewWidthM);
+}
+
+void RaceTreeModel::moveMarkToImagePoint(const QString &name, const QVariantMap &geometry, double fx, double fy) {
+    RoutePoint p = MarkCloseUpMaker::positionAt(QJsonObject::fromVariantMap(geometry), fx, fy);
+    moveMark(name, p.lat, p.lon);
+}
+
+void RaceTreeModel::fitMark(const QString &name) {
+    QString reason;
+    QJsonObject job = raceJob(&reason);
+    if ( job.isEmpty() ) {
+        emit markFitted(name, false, 0, 0, reason);
+        return;
+    }
+    emit fitMarkSignal(job, name);
 }
 
 void RaceTreeModel::handleExportPremiereStarted() {

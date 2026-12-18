@@ -69,6 +69,8 @@ set(N2K_SRC
         n2k/canboat/common/utf.c
         n2k/YdvrReader.cpp
         n2k/YdvrReader.h
+        n2k/AisReader.cpp
+        n2k/AisReader.h
         n2k/InitCanBoat.c
         n2k/InitCanBoat.h
         n2k/geo/Quantity.h
@@ -104,8 +106,14 @@ set(MOVIE_SRC
         movie/StartTimerOverlayMaker.h
         movie/MapSource.cpp
         movie/MapSource.h
+        movie/MapAnimation.cpp
+        movie/MapAnimation.h
         movie/RouteAnimationMaker.cpp
         movie/RouteAnimationMaker.h
+        movie/RaceAnimationMaker.cpp
+        movie/RaceAnimationMaker.h
+        movie/MarkCloseUpMaker.cpp
+        movie/MarkCloseUpMaker.h
 )
 
 set(FFMPEG_SRC
@@ -134,6 +142,12 @@ set (NAV_SRC
         navcomputer/Calibration.cpp
         navcomputer/GpxRoute.cpp
         navcomputer/GpxRoute.h
+        navcomputer/AisTrack.cpp
+        navcomputer/AisTrack.h
+        navcomputer/RaceTrackFilter.cpp
+        navcomputer/RaceTrackFilter.h
+        navcomputer/RaceTracksSettings.cpp
+        navcomputer/RaceTracksSettings.h
         movie/OverlayElement.cpp
         movie/OverlayElement.h
         movie/OverlayMaker.cpp
@@ -204,6 +218,8 @@ set(qml_resource_files
         "gui/RaceTimeLine.qml"
         "gui/RouteImportDialog.qml"
         "gui/RouteAnimationDialog.qml"
+        "gui/RaceTracksDialog.qml"
+        "gui/MarksDialog.qml"
         "gui/SvFileDialog.qml"
         "gui/SvFolderDialog.qml"
         "gui/ExportPremiereDialog.qml"

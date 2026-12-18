@@ -43,6 +43,12 @@ void Project::fromJson(const QJsonObject &json){
         setRoute(SailedRoute::fromJson(v.toObject()));
     }
 
+    // Optional: projects made before the race animation have no race tracks
+    m_raceTracks = RaceTracksSettings();
+    if(  QJsonValue v = json["raceTracks"]; v.isObject()){
+        setRaceTracks(RaceTracksSettings::fromJson(v.toObject()));
+    }
+
     if(  QJsonValue v = json["nmeaPath"]; v.isString()){
         setNmeaPath(v.toString());
     }
@@ -98,6 +104,9 @@ QJsonObject Project::toJson() const {
     json["logsType"] = logsType();
     if ( !m_route.isEmpty() ){
         json["route"] = m_route.toJson();
+    }
+    if ( !(m_raceTracks == RaceTracksSettings()) ){
+        json["raceTracks"] = m_raceTracks.toJson();
     }
 
     QJsonArray racesArray;

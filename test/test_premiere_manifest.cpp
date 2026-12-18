@@ -144,4 +144,18 @@ TEST_F(PremiereManifestTest, WriteJson) {
     EXPECT_EQ(jm["name"].toString(), "Mark");
     EXPECT_EQ(jm["inMs"].toInteger(), 10000);
     EXPECT_EQ(jm["parts"].toInt(), 1);
+    EXPECT_TRUE(root["route"].isNull());
+    EXPECT_TRUE(root["race"].isNull());
+}
+
+TEST_F(PremiereManifestTest, WriteRouteAndRaceClips) {
+    addClip("c1.insv", 0, 100);
+    auto clips = PremiereManifest::build(m_chapters, m_instr, m_clips, m_dir, 0);
+    auto jsonFile = PremiereManifest::manifestPathFor(m_dir / "RACE2.prproj");
+    PremiereManifest::write(clips, jsonFile, "/p/project.json", m_dir, "/p/30-ROUTE/route.mov", "/p/35-RACE/race.mov");
+    QFile f(QString::fromStdString(jsonFile.string()));
+    ASSERT_TRUE(f.open(QIODevice::ReadOnly));
+    auto root = QJsonDocument::fromJson(f.readAll()).object();
+    EXPECT_EQ(root["route"].toString(), "/p/30-ROUTE/route.mov");
+    EXPECT_EQ(root["race"].toString(), "/p/35-RACE/race.mov");
 }

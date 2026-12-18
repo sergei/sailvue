@@ -1,0 +1,1683 @@
+<?xml version="1.0"?>
+<gpx version="1.1" creator="OpenCPN" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://www.topografix.com/GPX/1/1" xmlns:gpxx="http://www.garmin.com/xmlschemas/GpxExtensions/v3" xsi:schemaLocation="http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd http://www.garmin.com/xmlschemas/GpxExtensions/v3 http://www8.garmin.com/xmlschemas/GpxExtensionsv3.xsd" xmlns:opencpn="http://www.opencpn.org">
+  <wpt lat="37.810000000" lon="-122.465000000">
+    <time>2025-05-10T00:24:41Z</time>
+    <name>YRA-16</name>
+    <desc>Lighted yellow column approx. 0.2 nm east of Ft.Point (Tom Blackaller)</desc>
+    <sym>activepoint</sym>
+    <type>WPT</type>
+    <extensions>
+      <opencpn:guid>3e9f9da7-c24e-4fa3-a956-22295c93a578</opencpn:guid>
+      <opencpn:viz_name>1</opencpn:viz_name>
+      <opencpn:shared>1</opencpn:shared>
+      <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+      <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+      <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+    </extensions>
+  </wpt>
+  <wpt lat="37.811667000" lon="-122.430000000">
+    <time>2025-05-10T00:24:41Z</time>
+    <name>YRA-6</name>
+    <desc>Lighted yellow column “M“ approx. 0.1 nm north of Ft Mason docks (Phil Perkins)</desc>
+    <sym>activepoint</sym>
+    <type>WPT</type>
+    <extensions>
+      <opencpn:guid>626e0eac-4f0b-44ff-921c-3fdd781621c2</opencpn:guid>
+      <opencpn:viz_name>1</opencpn:viz_name>
+      <opencpn:shared>1</opencpn:shared>
+      <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+      <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+      <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+    </extensions>
+  </wpt>
+  <wpt lat="37.810767000" lon="-122.446817000">
+    <time>2025-05-10T00:24:41Z</time>
+    <name>YRA-A</name>
+    <desc>Yellow sphere 'A' Outer Buoy St. Francis Yacht Club</desc>
+    <sym>activepoint</sym>
+    <type>WPT</type>
+    <extensions>
+      <opencpn:guid>45f500b3-b002-4af4-bdba-83480d8b2bd6</opencpn:guid>
+      <opencpn:viz_name>1</opencpn:viz_name>
+      <opencpn:shared>1</opencpn:shared>
+      <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+      <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+      <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+    </extensions>
+  </wpt>
+  <wpt lat="37.873943333" lon="-122.430743333">
+    <time>2025-11-14T21:06:41Z</time>
+    <name>ANGEL</name>
+    <sym>1st-Active-Waypoint</sym>
+    <type>WPT</type>
+    <extensions>
+      <opencpn:guid>2dc985e1-12e9-464f-9858-96ff2abebac6</opencpn:guid>
+      <opencpn:viz_name>1</opencpn:viz_name>
+      <opencpn:shared>1</opencpn:shared>
+      <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+      <opencpn:waypoint_range_rings visible="false" number="0" step="1" units="0" colour="#FF0000" />
+      <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+    </extensions>
+  </wpt>
+  <wpt lat="37.860874000" lon="-122.396470000">
+    <time>2025-05-10T00:24:41Z</time>
+    <name>YRA-24</name>
+    <desc>R '6' Fl R 4s San Francisco Bay North Channel Lighted Bell Buoy 6</desc>
+    <sym>activepoint</sym>
+    <type>WPT</type>
+    <extensions>
+      <opencpn:guid>3ca530eb-025d-4209-9542-964a737fb7b0</opencpn:guid>
+      <opencpn:viz_name>1</opencpn:viz_name>
+      <opencpn:shared>1</opencpn:shared>
+      <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+      <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+      <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+    </extensions>
+  </wpt>
+  <wpt lat="37.818376000" lon="-122.403448000">
+    <time>2025-05-10T00:24:41Z</time>
+    <name>YRA-18</name>
+    <desc>GR 'BR' Fl (2+1)G 6s Blossom Rock Lighted Bell Buoy BR (Blossom Rock)</desc>
+    <sym>activepoint</sym>
+    <type>WPT</type>
+    <extensions>
+      <opencpn:guid>7565499a-9987-4c15-8dc0-0c873f25f099</opencpn:guid>
+      <opencpn:viz_name>1</opencpn:viz_name>
+      <opencpn:shared>1</opencpn:shared>
+      <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+      <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+      <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+    </extensions>
+  </wpt>
+  <wpt lat="37.847042000" lon="-122.396470000">
+    <time>2025-05-10T00:24:41Z</time>
+    <name>YRA-8</name>
+    <desc>R '4' Fl R 2.5s San Francisco Bay North Channel Lighted Buoy 4</desc>
+    <sym>activepoint</sym>
+    <type>WPT</type>
+    <extensions>
+      <opencpn:guid>7502c6cb-1293-4d27-829f-c5cf59dbe6fc</opencpn:guid>
+      <opencpn:viz_name>1</opencpn:viz_name>
+      <opencpn:shared>1</opencpn:shared>
+      <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+      <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+      <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+    </extensions>
+  </wpt>
+  <wpt lat="37.838239000" lon="-122.445994000">
+    <time>2025-05-10T00:24:41Z</time>
+    <name>YRA-17</name>
+    <desc>RG 'HR' Fl (2+1)R 6s Harding Rock Lighted Buoy HR</desc>
+    <sym>activepoint</sym>
+    <type>WPT</type>
+    <extensions>
+      <opencpn:guid>6154da69-139f-478e-9e1f-7ebb1814acee</opencpn:guid>
+      <opencpn:viz_name>1</opencpn:viz_name>
+      <opencpn:shared>1</opencpn:shared>
+      <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+      <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+      <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+    </extensions>
+  </wpt>
+  <wpt lat="37.832016000" lon="-122.408648000">
+    <time>2025-05-10T00:24:41Z</time>
+    <name>YRA-21</name>
+    <desc>G '1' Fl G 6s San Francisco Bay North Channel Lighted Buoy 1</desc>
+    <sym>activepoint</sym>
+    <type>WPT</type>
+    <extensions>
+      <opencpn:guid>53d6ed31-86dd-43cb-8d06-23e01f6d6453</opencpn:guid>
+      <opencpn:viz_name>1</opencpn:viz_name>
+      <opencpn:shared>1</opencpn:shared>
+      <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+      <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+      <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+    </extensions>
+  </wpt>
+  <wpt lat="37.864176000" lon="-122.408877000">
+    <time>2025-05-10T00:24:41Z</time>
+    <name>YRA-23</name>
+    <desc>RW 'A' Mo (A) W San Francisco Bay North Channel Lighted Buoy A</desc>
+    <sym>activepoint</sym>
+    <type>WPT</type>
+    <extensions>
+      <opencpn:guid>46d59542-e074-446c-a7f1-53711b0c2e14</opencpn:guid>
+      <opencpn:viz_name>1</opencpn:viz_name>
+      <opencpn:shared>1</opencpn:shared>
+      <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+      <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+      <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+    </extensions>
+  </wpt>
+  <wpt lat="37.826229000" lon="-122.422142000">
+    <time>2025-05-10T00:24:41Z</time>
+    <name>YRA-2</name>
+    <desc>W Fl W 5s Alcatraz Light</desc>
+    <sym>activepoint</sym>
+    <type>WPT</type>
+    <extensions>
+      <opencpn:guid>52e58efe-ba1e-4126-afc5-f1870f3d84f3</opencpn:guid>
+      <opencpn:viz_name>1</opencpn:viz_name>
+      <opencpn:shared>1</opencpn:shared>
+      <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+      <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+      <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+    </extensions>
+  </wpt>
+  <wpt lat="37.840000000" lon="-122.468333000">
+    <time>2025-05-10T00:24:41Z</time>
+    <name>YRA-15</name>
+    <desc>Lighted yellow column approx. 0.5 nm east of Yellow Bluff (Hank Easom)</desc>
+    <sym>activepoint</sym>
+    <type>WPT</type>
+    <extensions>
+      <opencpn:guid>741a1a20-bb53-4ab3-b1db-403540d67129</opencpn:guid>
+      <opencpn:viz_name>1</opencpn:viz_name>
+      <opencpn:shared>1</opencpn:shared>
+      <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+      <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+      <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+    </extensions>
+  </wpt>
+  <wpt lat="37.852833333" lon="-122.443500000">
+    <time>2026-11-14T00:09:18Z</time>
+    <name>YRA-4</name>
+    <sym>1st-Active-Waypoint</sym>
+    <type>WPT</type>
+    <extensions>
+      <opencpn:guid>5a12c396-0bce-401b-94a2-c678067a5197</opencpn:guid>
+      <opencpn:viz_name>1</opencpn:viz_name>
+      <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+      <opencpn:waypoint_range_rings visible="false" number="0" step="1" units="0" colour="#FF0000" />
+      <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+    </extensions>
+  </wpt>
+  <rte>
+    <name>MW-01</name>
+    <extensions>
+      <opencpn:guid>3c19eb51-9350-42a9-81d1-75cd73b1b4b1</opencpn:guid>
+      <opencpn:viz>1</opencpn:viz>
+      <opencpn:sharedWPviz>1</opencpn:sharedWPviz>
+      <opencpn:planned_speed>6.00</opencpn:planned_speed>
+      <opencpn:planned_departure>2025-11-14T20:55:27Z</opencpn:planned_departure>
+      <opencpn:time_display>PC</opencpn:time_display>
+      <gpxx:RouteExtension>
+        <gpxx:IsAutoNamed>false</gpxx:IsAutoNamed>
+      </gpxx:RouteExtension>
+    </extensions>
+    <rtept lat="37.810000000" lon="-122.465000000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-16</name>
+      <desc>Lighted yellow column approx. 0.2 nm east of Ft.Point (Tom Blackaller)</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>3e9f9da7-c24e-4fa3-a956-22295c93a578</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+    <rtept lat="37.811667000" lon="-122.430000000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-6</name>
+      <desc>Lighted yellow column “M“ approx. 0.1 nm north of Ft Mason docks (Phil Perkins)</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>626e0eac-4f0b-44ff-921c-3fdd781621c2</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+    <rtept lat="37.810767000" lon="-122.446817000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-A</name>
+      <desc>Yellow sphere 'A' Outer Buoy St. Francis Yacht Club</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>45f500b3-b002-4af4-bdba-83480d8b2bd6</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+  </rte>
+  <rte>
+    <name>MW-10</name>
+    <extensions>
+      <opencpn:guid>224e77ae-9b26-45e7-a8d0-6bf67cceac6d</opencpn:guid>
+      <opencpn:viz>1</opencpn:viz>
+      <opencpn:sharedWPviz>1</opencpn:sharedWPviz>
+      <opencpn:planned_speed>6.00</opencpn:planned_speed>
+      <opencpn:planned_departure>2025-11-14T21:08:27Z</opencpn:planned_departure>
+      <opencpn:time_display>PC</opencpn:time_display>
+      <gpxx:RouteExtension>
+        <gpxx:IsAutoNamed>false</gpxx:IsAutoNamed>
+      </gpxx:RouteExtension>
+    </extensions>
+    <rtept lat="37.810000000" lon="-122.465000000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-16</name>
+      <desc>Lighted yellow column approx. 0.2 nm east of Ft.Point (Tom Blackaller)</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>3e9f9da7-c24e-4fa3-a956-22295c93a578</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+    <rtept lat="37.873943333" lon="-122.430743333">
+      <time>2025-11-14T21:06:41Z</time>
+      <name>ANGEL</name>
+      <sym>1st-Active-Waypoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>2dc985e1-12e9-464f-9858-96ff2abebac6</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="1" units="0" colour="#FF0000" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+    <rtept lat="37.860874000" lon="-122.396470000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-24</name>
+      <desc>R '6' Fl R 4s San Francisco Bay North Channel Lighted Bell Buoy 6</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>3ca530eb-025d-4209-9542-964a737fb7b0</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+    <rtept lat="37.818376000" lon="-122.403448000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-18</name>
+      <desc>GR 'BR' Fl (2+1)G 6s Blossom Rock Lighted Bell Buoy BR (Blossom Rock)</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>7565499a-9987-4c15-8dc0-0c873f25f099</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+    <rtept lat="37.810767000" lon="-122.446817000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-A</name>
+      <desc>Yellow sphere 'A' Outer Buoy St. Francis Yacht Club</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>45f500b3-b002-4af4-bdba-83480d8b2bd6</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+  </rte>
+  <rte>
+    <name>MW-11</name>
+    <extensions>
+      <opencpn:guid>70d25fa4-070b-44f9-9d29-17c82c5f4a87</opencpn:guid>
+      <opencpn:viz>1</opencpn:viz>
+      <opencpn:sharedWPviz>1</opencpn:sharedWPviz>
+      <opencpn:planned_speed>6.00</opencpn:planned_speed>
+      <opencpn:planned_departure>2025-11-14T21:09:25Z</opencpn:planned_departure>
+      <opencpn:time_display>PC</opencpn:time_display>
+      <gpxx:RouteExtension>
+        <gpxx:IsAutoNamed>false</gpxx:IsAutoNamed>
+      </gpxx:RouteExtension>
+    </extensions>
+    <rtept lat="37.847042000" lon="-122.396470000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-8</name>
+      <desc>R '4' Fl R 2.5s San Francisco Bay North Channel Lighted Buoy 4</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>7502c6cb-1293-4d27-829f-c5cf59dbe6fc</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+    <rtept lat="37.838239000" lon="-122.445994000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-17</name>
+      <desc>RG 'HR' Fl (2+1)R 6s Harding Rock Lighted Buoy HR</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>6154da69-139f-478e-9e1f-7ebb1814acee</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+    <rtept lat="37.810000000" lon="-122.465000000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-16</name>
+      <desc>Lighted yellow column approx. 0.2 nm east of Ft.Point (Tom Blackaller)</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>3e9f9da7-c24e-4fa3-a956-22295c93a578</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+    <rtept lat="37.810767000" lon="-122.446817000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-A</name>
+      <desc>Yellow sphere 'A' Outer Buoy St. Francis Yacht Club</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>45f500b3-b002-4af4-bdba-83480d8b2bd6</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+  </rte>
+  <rte>
+    <name>MW-12</name>
+    <extensions>
+      <opencpn:guid>08feaf38-1143-4ae9-8b01-1e312576c564</opencpn:guid>
+      <opencpn:viz>1</opencpn:viz>
+      <opencpn:sharedWPviz>1</opencpn:sharedWPviz>
+      <opencpn:planned_speed>6.00</opencpn:planned_speed>
+      <opencpn:planned_departure>2025-11-14T21:10:06Z</opencpn:planned_departure>
+      <opencpn:time_display>PC</opencpn:time_display>
+      <gpxx:RouteExtension>
+        <gpxx:IsAutoNamed>false</gpxx:IsAutoNamed>
+      </gpxx:RouteExtension>
+    </extensions>
+    <rtept lat="37.832016000" lon="-122.408648000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-21</name>
+      <desc>G '1' Fl G 6s San Francisco Bay North Channel Lighted Buoy 1</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>53d6ed31-86dd-43cb-8d06-23e01f6d6453</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+    <rtept lat="37.810000000" lon="-122.465000000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-16</name>
+      <desc>Lighted yellow column approx. 0.2 nm east of Ft.Point (Tom Blackaller)</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>3e9f9da7-c24e-4fa3-a956-22295c93a578</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+    <rtept lat="37.810767000" lon="-122.446817000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-A</name>
+      <desc>Yellow sphere 'A' Outer Buoy St. Francis Yacht Club</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>45f500b3-b002-4af4-bdba-83480d8b2bd6</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+  </rte>
+  <rte>
+    <name>MW-13</name>
+    <extensions>
+      <opencpn:guid>29f6128e-b478-4229-9291-2384548f7e3f</opencpn:guid>
+      <opencpn:viz>1</opencpn:viz>
+      <opencpn:sharedWPviz>1</opencpn:sharedWPviz>
+      <opencpn:planned_speed>6.00</opencpn:planned_speed>
+      <opencpn:planned_departure>2025-11-14T21:11:34Z</opencpn:planned_departure>
+      <opencpn:time_display>PC</opencpn:time_display>
+      <gpxx:RouteExtension>
+        <gpxx:IsAutoNamed>false</gpxx:IsAutoNamed>
+      </gpxx:RouteExtension>
+    </extensions>
+    <rtept lat="37.811667000" lon="-122.430000000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-6</name>
+      <desc>Lighted yellow column “M“ approx. 0.1 nm north of Ft Mason docks (Phil Perkins)</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>626e0eac-4f0b-44ff-921c-3fdd781621c2</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+    <rtept lat="37.810000000" lon="-122.465000000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-16</name>
+      <desc>Lighted yellow column approx. 0.2 nm east of Ft.Point (Tom Blackaller)</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>3e9f9da7-c24e-4fa3-a956-22295c93a578</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+    <rtept lat="37.810767000" lon="-122.446817000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-A</name>
+      <desc>Yellow sphere 'A' Outer Buoy St. Francis Yacht Club</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>45f500b3-b002-4af4-bdba-83480d8b2bd6</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+  </rte>
+  <rte>
+    <name>MW-14</name>
+    <extensions>
+      <opencpn:guid>3fffd598-6a40-476f-871f-8b950b55b2db</opencpn:guid>
+      <opencpn:viz>1</opencpn:viz>
+      <opencpn:sharedWPviz>1</opencpn:sharedWPviz>
+      <opencpn:planned_speed>6.00</opencpn:planned_speed>
+      <opencpn:planned_departure>2025-11-14T21:12:27Z</opencpn:planned_departure>
+      <opencpn:time_display>PC</opencpn:time_display>
+      <gpxx:RouteExtension>
+        <gpxx:IsAutoNamed>false</gpxx:IsAutoNamed>
+      </gpxx:RouteExtension>
+    </extensions>
+    <rtept lat="37.811667000" lon="-122.430000000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-6</name>
+      <desc>Lighted yellow column “M“ approx. 0.1 nm north of Ft Mason docks (Phil Perkins)</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>626e0eac-4f0b-44ff-921c-3fdd781621c2</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+    <rtept lat="37.847042000" lon="-122.396470000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-8</name>
+      <desc>R '4' Fl R 2.5s San Francisco Bay North Channel Lighted Buoy 4</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>7502c6cb-1293-4d27-829f-c5cf59dbe6fc</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+    <rtept lat="37.810000000" lon="-122.465000000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-16</name>
+      <desc>Lighted yellow column approx. 0.2 nm east of Ft.Point (Tom Blackaller)</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>3e9f9da7-c24e-4fa3-a956-22295c93a578</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+    <rtept lat="37.810767000" lon="-122.446817000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-A</name>
+      <desc>Yellow sphere 'A' Outer Buoy St. Francis Yacht Club</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>45f500b3-b002-4af4-bdba-83480d8b2bd6</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+  </rte>
+  <rte>
+    <name>MW-15</name>
+    <extensions>
+      <opencpn:guid>61974090-2220-4421-948e-836b7fea3b4b</opencpn:guid>
+      <opencpn:viz>1</opencpn:viz>
+      <opencpn:sharedWPviz>1</opencpn:sharedWPviz>
+      <opencpn:planned_speed>6.00</opencpn:planned_speed>
+      <opencpn:planned_departure>2025-11-14T21:13:25Z</opencpn:planned_departure>
+      <opencpn:time_display>PC</opencpn:time_display>
+      <gpxx:RouteExtension>
+        <gpxx:IsAutoNamed>false</gpxx:IsAutoNamed>
+      </gpxx:RouteExtension>
+    </extensions>
+    <rtept lat="37.811667000" lon="-122.430000000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-6</name>
+      <desc>Lighted yellow column “M“ approx. 0.1 nm north of Ft Mason docks (Phil Perkins)</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>626e0eac-4f0b-44ff-921c-3fdd781621c2</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+    <rtept lat="37.847042000" lon="-122.396470000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-8</name>
+      <desc>R '4' Fl R 2.5s San Francisco Bay North Channel Lighted Buoy 4</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>7502c6cb-1293-4d27-829f-c5cf59dbe6fc</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+    <rtept lat="37.864176000" lon="-122.408877000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-23</name>
+      <desc>RW 'A' Mo (A) W San Francisco Bay North Channel Lighted Buoy A</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>46d59542-e074-446c-a7f1-53711b0c2e14</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+    <rtept lat="37.810000000" lon="-122.465000000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-16</name>
+      <desc>Lighted yellow column approx. 0.2 nm east of Ft.Point (Tom Blackaller)</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>3e9f9da7-c24e-4fa3-a956-22295c93a578</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+    <rtept lat="37.810767000" lon="-122.446817000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-A</name>
+      <desc>Yellow sphere 'A' Outer Buoy St. Francis Yacht Club</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>45f500b3-b002-4af4-bdba-83480d8b2bd6</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+  </rte>
+  <rte>
+    <name>MW-16</name>
+    <extensions>
+      <opencpn:guid>7ce6505a-e94b-4f0c-99e1-c0b725d756f3</opencpn:guid>
+      <opencpn:viz>1</opencpn:viz>
+      <opencpn:sharedWPviz>1</opencpn:sharedWPviz>
+      <opencpn:planned_speed>6.00</opencpn:planned_speed>
+      <opencpn:planned_departure>2025-11-14T21:14:24Z</opencpn:planned_departure>
+      <opencpn:time_display>PC</opencpn:time_display>
+      <gpxx:RouteExtension>
+        <gpxx:IsAutoNamed>false</gpxx:IsAutoNamed>
+      </gpxx:RouteExtension>
+    </extensions>
+    <rtept lat="37.818376000" lon="-122.403448000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-18</name>
+      <desc>GR 'BR' Fl (2+1)G 6s Blossom Rock Lighted Bell Buoy BR (Blossom Rock)</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>7565499a-9987-4c15-8dc0-0c873f25f099</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+    <rtept lat="37.810000000" lon="-122.465000000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-16</name>
+      <desc>Lighted yellow column approx. 0.2 nm east of Ft.Point (Tom Blackaller)</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>3e9f9da7-c24e-4fa3-a956-22295c93a578</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+    <rtept lat="37.810767000" lon="-122.446817000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-A</name>
+      <desc>Yellow sphere 'A' Outer Buoy St. Francis Yacht Club</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>45f500b3-b002-4af4-bdba-83480d8b2bd6</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+  </rte>
+  <rte>
+    <name>MW-17</name>
+    <extensions>
+      <opencpn:guid>12f47762-df93-4335-ad6d-9aad05193689</opencpn:guid>
+      <opencpn:viz>1</opencpn:viz>
+      <opencpn:sharedWPviz>1</opencpn:sharedWPviz>
+      <opencpn:planned_speed>6.00</opencpn:planned_speed>
+      <opencpn:planned_departure>2025-11-14T21:15:20Z</opencpn:planned_departure>
+      <opencpn:time_display>PC</opencpn:time_display>
+      <gpxx:RouteExtension>
+        <gpxx:IsAutoNamed>false</gpxx:IsAutoNamed>
+      </gpxx:RouteExtension>
+    </extensions>
+    <rtept lat="37.818376000" lon="-122.403448000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-18</name>
+      <desc>GR 'BR' Fl (2+1)G 6s Blossom Rock Lighted Bell Buoy BR (Blossom Rock)</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>7565499a-9987-4c15-8dc0-0c873f25f099</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+    <rtept lat="37.832016000" lon="-122.408648000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-21</name>
+      <desc>G '1' Fl G 6s San Francisco Bay North Channel Lighted Buoy 1</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>53d6ed31-86dd-43cb-8d06-23e01f6d6453</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+    <rtept lat="37.810000000" lon="-122.465000000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-16</name>
+      <desc>Lighted yellow column approx. 0.2 nm east of Ft.Point (Tom Blackaller)</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>3e9f9da7-c24e-4fa3-a956-22295c93a578</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+    <rtept lat="37.810767000" lon="-122.446817000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-A</name>
+      <desc>Yellow sphere 'A' Outer Buoy St. Francis Yacht Club</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>45f500b3-b002-4af4-bdba-83480d8b2bd6</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+  </rte>
+  <rte>
+    <name>MW-02</name>
+    <extensions>
+      <opencpn:guid>6be96620-5060-4b48-b80c-5cac27b6b982</opencpn:guid>
+      <opencpn:viz>1</opencpn:viz>
+      <opencpn:sharedWPviz>1</opencpn:sharedWPviz>
+      <opencpn:planned_speed>6.00</opencpn:planned_speed>
+      <opencpn:planned_departure>2025-11-14T20:57:29Z</opencpn:planned_departure>
+      <opencpn:time_display>PC</opencpn:time_display>
+      <gpxx:RouteExtension>
+        <gpxx:IsAutoNamed>false</gpxx:IsAutoNamed>
+      </gpxx:RouteExtension>
+    </extensions>
+    <rtept lat="37.810000000" lon="-122.465000000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-16</name>
+      <desc>Lighted yellow column approx. 0.2 nm east of Ft.Point (Tom Blackaller)</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>3e9f9da7-c24e-4fa3-a956-22295c93a578</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+    <rtept lat="37.838239000" lon="-122.445994000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-17</name>
+      <desc>RG 'HR' Fl (2+1)R 6s Harding Rock Lighted Buoy HR</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>6154da69-139f-478e-9e1f-7ebb1814acee</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+    <rtept lat="37.811667000" lon="-122.430000000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-6</name>
+      <desc>Lighted yellow column “M“ approx. 0.1 nm north of Ft Mason docks (Phil Perkins)</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>626e0eac-4f0b-44ff-921c-3fdd781621c2</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+    <rtept lat="37.810767000" lon="-122.446817000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-A</name>
+      <desc>Yellow sphere 'A' Outer Buoy St. Francis Yacht Club</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>45f500b3-b002-4af4-bdba-83480d8b2bd6</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+  </rte>
+  <rte>
+    <name>MW-03</name>
+    <extensions>
+      <opencpn:guid>7fbf5abb-d7bc-4f51-aece-76270d23ae0b</opencpn:guid>
+      <opencpn:viz>1</opencpn:viz>
+      <opencpn:sharedWPviz>1</opencpn:sharedWPviz>
+      <opencpn:planned_speed>6.00</opencpn:planned_speed>
+      <opencpn:planned_departure>2025-11-14T20:58:41Z</opencpn:planned_departure>
+      <opencpn:time_display>PC</opencpn:time_display>
+      <gpxx:RouteExtension>
+        <gpxx:IsAutoNamed>false</gpxx:IsAutoNamed>
+      </gpxx:RouteExtension>
+    </extensions>
+    <rtept lat="37.810000000" lon="-122.465000000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-16</name>
+      <desc>Lighted yellow column approx. 0.2 nm east of Ft.Point (Tom Blackaller)</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>3e9f9da7-c24e-4fa3-a956-22295c93a578</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+    <rtept lat="37.818376000" lon="-122.403448000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-18</name>
+      <desc>GR 'BR' Fl (2+1)G 6s Blossom Rock Lighted Bell Buoy BR (Blossom Rock)</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>7565499a-9987-4c15-8dc0-0c873f25f099</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+    <rtept lat="37.810767000" lon="-122.446817000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-A</name>
+      <desc>Yellow sphere 'A' Outer Buoy St. Francis Yacht Club</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>45f500b3-b002-4af4-bdba-83480d8b2bd6</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+  </rte>
+  <rte>
+    <name>MW-04</name>
+    <extensions>
+      <opencpn:guid>32683ae6-b1e5-48b9-84fe-27d238035f9d</opencpn:guid>
+      <opencpn:viz>1</opencpn:viz>
+      <opencpn:sharedWPviz>1</opencpn:sharedWPviz>
+      <opencpn:planned_speed>6.00</opencpn:planned_speed>
+      <opencpn:planned_departure>2025-11-14T21:00:17Z</opencpn:planned_departure>
+      <opencpn:time_display>PC</opencpn:time_display>
+      <gpxx:RouteExtension>
+        <gpxx:IsAutoNamed>false</gpxx:IsAutoNamed>
+      </gpxx:RouteExtension>
+    </extensions>
+    <rtept lat="37.810000000" lon="-122.465000000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-16</name>
+      <desc>Lighted yellow column approx. 0.2 nm east of Ft.Point (Tom Blackaller)</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>3e9f9da7-c24e-4fa3-a956-22295c93a578</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+    <rtept lat="37.826229000" lon="-122.422142000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-2</name>
+      <desc>W Fl W 5s Alcatraz Light</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>52e58efe-ba1e-4126-afc5-f1870f3d84f3</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+    <rtept lat="37.818376000" lon="-122.403448000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-18</name>
+      <desc>GR 'BR' Fl (2+1)G 6s Blossom Rock Lighted Bell Buoy BR (Blossom Rock)</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>7565499a-9987-4c15-8dc0-0c873f25f099</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+    <rtept lat="37.810767000" lon="-122.446817000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-A</name>
+      <desc>Yellow sphere 'A' Outer Buoy St. Francis Yacht Club</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>45f500b3-b002-4af4-bdba-83480d8b2bd6</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+  </rte>
+  <rte>
+    <name>MW-05</name>
+    <extensions>
+      <opencpn:guid>33ef3fae-407b-45e2-a28c-d3f9609709d8</opencpn:guid>
+      <opencpn:viz>1</opencpn:viz>
+      <opencpn:sharedWPviz>1</opencpn:sharedWPviz>
+      <opencpn:planned_speed>6.00</opencpn:planned_speed>
+      <opencpn:planned_departure>2025-11-14T21:01:21Z</opencpn:planned_departure>
+      <opencpn:time_display>PC</opencpn:time_display>
+      <gpxx:RouteExtension>
+        <gpxx:IsAutoNamed>false</gpxx:IsAutoNamed>
+      </gpxx:RouteExtension>
+    </extensions>
+    <rtept lat="37.810000000" lon="-122.465000000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-16</name>
+      <desc>Lighted yellow column approx. 0.2 nm east of Ft.Point (Tom Blackaller)</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>3e9f9da7-c24e-4fa3-a956-22295c93a578</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+    <rtept lat="37.826229000" lon="-122.422142000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-2</name>
+      <desc>W Fl W 5s Alcatraz Light</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>52e58efe-ba1e-4126-afc5-f1870f3d84f3</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+    <rtept lat="37.811667000" lon="-122.430000000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-6</name>
+      <desc>Lighted yellow column “M“ approx. 0.1 nm north of Ft Mason docks (Phil Perkins)</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>626e0eac-4f0b-44ff-921c-3fdd781621c2</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+    <rtept lat="37.810767000" lon="-122.446817000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-A</name>
+      <desc>Yellow sphere 'A' Outer Buoy St. Francis Yacht Club</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>45f500b3-b002-4af4-bdba-83480d8b2bd6</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+  </rte>
+  <rte>
+    <name>MW-06</name>
+    <extensions>
+      <opencpn:guid>2e0b5ed7-d8fe-43f3-b3de-bc816ec421f1</opencpn:guid>
+      <opencpn:viz>1</opencpn:viz>
+      <opencpn:sharedWPviz>1</opencpn:sharedWPviz>
+      <opencpn:planned_speed>6.00</opencpn:planned_speed>
+      <opencpn:planned_departure>2025-11-14T21:02:08Z</opencpn:planned_departure>
+      <opencpn:time_display>PC</opencpn:time_display>
+      <gpxx:RouteExtension>
+        <gpxx:IsAutoNamed>false</gpxx:IsAutoNamed>
+      </gpxx:RouteExtension>
+    </extensions>
+    <rtept lat="37.810000000" lon="-122.465000000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-16</name>
+      <desc>Lighted yellow column approx. 0.2 nm east of Ft.Point (Tom Blackaller)</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>3e9f9da7-c24e-4fa3-a956-22295c93a578</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+    <rtept lat="37.838239000" lon="-122.445994000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-17</name>
+      <desc>RG 'HR' Fl (2+1)R 6s Harding Rock Lighted Buoy HR</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>6154da69-139f-478e-9e1f-7ebb1814acee</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+    <rtept lat="37.818376000" lon="-122.403448000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-18</name>
+      <desc>GR 'BR' Fl (2+1)G 6s Blossom Rock Lighted Bell Buoy BR (Blossom Rock)</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>7565499a-9987-4c15-8dc0-0c873f25f099</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+    <rtept lat="37.810767000" lon="-122.446817000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-A</name>
+      <desc>Yellow sphere 'A' Outer Buoy St. Francis Yacht Club</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>45f500b3-b002-4af4-bdba-83480d8b2bd6</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+  </rte>
+  <rte>
+    <name>MW-07</name>
+    <extensions>
+      <opencpn:guid>0ca44ac6-ec51-4592-ad0c-9707336fa45a</opencpn:guid>
+      <opencpn:viz>1</opencpn:viz>
+      <opencpn:sharedWPviz>1</opencpn:sharedWPviz>
+      <opencpn:planned_speed>6.00</opencpn:planned_speed>
+      <opencpn:planned_departure>2025-11-14T21:03:18Z</opencpn:planned_departure>
+      <opencpn:time_display>PC</opencpn:time_display>
+      <gpxx:RouteExtension>
+        <gpxx:IsAutoNamed>false</gpxx:IsAutoNamed>
+      </gpxx:RouteExtension>
+    </extensions>
+    <rtept lat="37.810000000" lon="-122.465000000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-16</name>
+      <desc>Lighted yellow column approx. 0.2 nm east of Ft.Point (Tom Blackaller)</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>3e9f9da7-c24e-4fa3-a956-22295c93a578</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+    <rtept lat="37.847042000" lon="-122.396470000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-8</name>
+      <desc>R '4' Fl R 2.5s San Francisco Bay North Channel Lighted Buoy 4</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>7502c6cb-1293-4d27-829f-c5cf59dbe6fc</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+    <rtept lat="37.818376000" lon="-122.403448000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-18</name>
+      <desc>GR 'BR' Fl (2+1)G 6s Blossom Rock Lighted Bell Buoy BR (Blossom Rock)</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>7565499a-9987-4c15-8dc0-0c873f25f099</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+    <rtept lat="37.810767000" lon="-122.446817000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-A</name>
+      <desc>Yellow sphere 'A' Outer Buoy St. Francis Yacht Club</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>45f500b3-b002-4af4-bdba-83480d8b2bd6</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+  </rte>
+  <rte>
+    <name>MW-08</name>
+    <extensions>
+      <opencpn:guid>1731cdb5-8d70-4db1-ba43-c2ae2b66fa62</opencpn:guid>
+      <opencpn:viz>1</opencpn:viz>
+      <opencpn:sharedWPviz>1</opencpn:sharedWPviz>
+      <opencpn:planned_speed>6.00</opencpn:planned_speed>
+      <opencpn:planned_departure>2025-11-14T21:04:31Z</opencpn:planned_departure>
+      <opencpn:time_display>PC</opencpn:time_display>
+      <gpxx:RouteExtension>
+        <gpxx:IsAutoNamed>false</gpxx:IsAutoNamed>
+      </gpxx:RouteExtension>
+    </extensions>
+    <rtept lat="37.810000000" lon="-122.465000000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-16</name>
+      <desc>Lighted yellow column approx. 0.2 nm east of Ft.Point (Tom Blackaller)</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>3e9f9da7-c24e-4fa3-a956-22295c93a578</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+    <rtept lat="37.840000000" lon="-122.468333000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-15</name>
+      <desc>Lighted yellow column approx. 0.5 nm east of Yellow Bluff (Hank Easom)</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>741a1a20-bb53-4ab3-b1db-403540d67129</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+    <rtept lat="37.847042000" lon="-122.396470000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-8</name>
+      <desc>R '4' Fl R 2.5s San Francisco Bay North Channel Lighted Buoy 4</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>7502c6cb-1293-4d27-829f-c5cf59dbe6fc</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+    <rtept lat="37.818376000" lon="-122.403448000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-18</name>
+      <desc>GR 'BR' Fl (2+1)G 6s Blossom Rock Lighted Bell Buoy BR (Blossom Rock)</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>7565499a-9987-4c15-8dc0-0c873f25f099</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+    <rtept lat="37.810767000" lon="-122.446817000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-A</name>
+      <desc>Yellow sphere 'A' Outer Buoy St. Francis Yacht Club</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>45f500b3-b002-4af4-bdba-83480d8b2bd6</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+  </rte>
+  <rte>
+    <name>MW-09</name>
+    <extensions>
+      <opencpn:guid>620e898a-50d0-43e1-be5e-471a7f3640f5</opencpn:guid>
+      <opencpn:viz>1</opencpn:viz>
+      <opencpn:sharedWPviz>1</opencpn:sharedWPviz>
+      <opencpn:planned_speed>6.00</opencpn:planned_speed>
+      <opencpn:planned_departure>2025-11-14T21:07:35Z</opencpn:planned_departure>
+      <opencpn:time_display>PC</opencpn:time_display>
+      <gpxx:RouteExtension>
+        <gpxx:IsAutoNamed>false</gpxx:IsAutoNamed>
+      </gpxx:RouteExtension>
+    </extensions>
+    <rtept lat="37.810000000" lon="-122.465000000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-16</name>
+      <desc>Lighted yellow column approx. 0.2 nm east of Ft.Point (Tom Blackaller)</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>3e9f9da7-c24e-4fa3-a956-22295c93a578</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+    <rtept lat="37.873943333" lon="-122.430743333">
+      <time>2025-11-14T21:06:41Z</time>
+      <name>ANGEL</name>
+      <sym>1st-Active-Waypoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>2dc985e1-12e9-464f-9858-96ff2abebac6</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="1" units="0" colour="#FF0000" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+    <rtept lat="37.818376000" lon="-122.403448000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-18</name>
+      <desc>GR 'BR' Fl (2+1)G 6s Blossom Rock Lighted Bell Buoy BR (Blossom Rock)</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>7565499a-9987-4c15-8dc0-0c873f25f099</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+    <rtept lat="37.810767000" lon="-122.446817000">
+      <time>2025-05-10T00:24:41Z</time>
+      <name>YRA-A</name>
+      <desc>Yellow sphere 'A' Outer Buoy St. Francis Yacht Club</desc>
+      <sym>activepoint</sym>
+      <type>WPT</type>
+      <extensions>
+        <opencpn:guid>45f500b3-b002-4af4-bdba-83480d8b2bd6</opencpn:guid>
+        <opencpn:viz_name>1</opencpn:viz_name>
+        <opencpn:shared>1</opencpn:shared>
+        <opencpn:arrival_radius>0.050</opencpn:arrival_radius>
+        <opencpn:waypoint_range_rings visible="false" number="0" step="-1" units="-1" colour="#FFFFFF" />
+        <opencpn:scale_min_max UseScale="false" ScaleMin="2147483646" ScaleMax="0" />
+      </extensions>
+    </rtept>
+  </rte>
+  <trk>
+    <name>Alcatraz</name>
+    <desc>avoid=true draw=true closed=true color=#FF0000</desc>
+    <extensions>
+      <opencpn:guid>4aa80cf6-bdd6-46e0-9cc5-935050773948</opencpn:guid>
+      <opencpn:viz>1</opencpn:viz>
+      <opencpn:style width="10" />
+      <gpxx:TrackExtension>
+        <gpxx:DisplayColor>Red</gpxx:DisplayColor>
+      </gpxx:TrackExtension>
+    </extensions>
+    <trkseg>
+      <trkpt lat="37.827720000" lon="-122.428181000" />
+      <trkpt lat="37.828235000" lon="-122.425615000" />
+    </trkseg>
+  </trk>
+  <trk>
+    <name>Anita Rock</name>
+    <desc>avoid=true draw=true closed=true color=#FF0000</desc>
+    <extensions>
+      <opencpn:guid>435210e3-81a6-4f10-b338-92825e94e8ba</opencpn:guid>
+      <opencpn:viz>1</opencpn:viz>
+      <opencpn:style width="10" />
+      <gpxx:TrackExtension>
+        <gpxx:DisplayColor>Red</gpxx:DisplayColor>
+      </gpxx:TrackExtension>
+    </extensions>
+    <trkseg>
+      <trkpt lat="37.808303000" lon="-122.452989000" />
+      <trkpt lat="37.806351000" lon="-122.452778000" />
+    </trkseg>
+  </trk>
+  <trk>
+    <name>Berkley Pier</name>
+    <desc>avoid=true draw=true closed=true color=#FF0000</desc>
+    <extensions>
+      <opencpn:guid>023b7d80-1f59-4b76-aac8-5f3958d62e0d</opencpn:guid>
+      <opencpn:viz>1</opencpn:viz>
+      <opencpn:style width="8" style="100" />
+      <gpxx:TrackExtension>
+        <gpxx:DisplayColor>Red</gpxx:DisplayColor>
+      </gpxx:TrackExtension>
+    </extensions>
+    <trkseg>
+      <trkpt lat="37.847660000" lon="-122.360578000" />
+      <trkpt lat="37.862947000" lon="-122.317346000" />
+    </trkseg>
+  </trk>
+  <trk>
+    <name>Castro Rocks</name>
+    <desc>avoid=true draw=true closed=true color=#FF0000</desc>
+    <extensions>
+      <opencpn:guid>5569c6b1-26e8-4741-84df-f4a600b6857a</opencpn:guid>
+      <opencpn:viz>1</opencpn:viz>
+      <opencpn:style width="10" />
+      <gpxx:TrackExtension>
+        <gpxx:DisplayColor>Red</gpxx:DisplayColor>
+      </gpxx:TrackExtension>
+    </extensions>
+    <trkseg>
+      <trkpt lat="37.936391000" lon="-122.413213000" />
+      <trkpt lat="37.931683000" lon="-122.420794000" />
+      <trkpt lat="37.918164000" lon="-122.417438000" />
+      <trkpt lat="37.915161000" lon="-122.409704000" />
+      <trkpt lat="37.927568000" lon="-122.393213000" />
+      <trkpt lat="37.936391000" lon="-122.413213000" />
+    </trkseg>
+  </trk>
+  <trk>
+    <name>Coast Guard</name>
+    <desc>avoid=true draw=true closed=true color=#FF0000</desc>
+    <extensions>
+      <opencpn:guid>4c508a0d-0ef2-4fd3-904c-b16cb73c87c8</opencpn:guid>
+      <opencpn:viz>1</opencpn:viz>
+      <opencpn:style width="10" />
+      <gpxx:TrackExtension>
+        <gpxx:DisplayColor>Red</gpxx:DisplayColor>
+      </gpxx:TrackExtension>
+    </extensions>
+    <trkseg>
+      <trkpt lat="37.813401204" lon="-122.359728823" />
+      <trkpt lat="37.811780787" lon="-122.359796072" />
+      <trkpt lat="37.807517059" lon="-122.359796072" />
+      <trkpt lat="37.807224832" lon="-122.362233866" />
+    </trkseg>
+  </trk>
+  <trk>
+    <name>Colorado Reef</name>
+    <desc>avoid=true draw=true closed=true color=#FF0000</desc>
+    <extensions>
+      <opencpn:guid>1ba81e53-74bd-4a51-906c-4357152aa0a1</opencpn:guid>
+      <opencpn:viz>1</opencpn:viz>
+      <opencpn:style width="10" />
+      <gpxx:TrackExtension>
+        <gpxx:DisplayColor>Red</gpxx:DisplayColor>
+      </gpxx:TrackExtension>
+    </extensions>
+    <trkseg>
+      <trkpt lat="37.536574000" lon="-122.519370000" />
+      <trkpt lat="37.536115000" lon="-122.552591000" />
+    </trkseg>
+  </trk>
+  <trk>
+    <name>Duxbury Reef</name>
+    <desc>avoid=true draw=true closed=true color=#FF0000</desc>
+    <extensions>
+      <opencpn:guid>2197b4e2-ddc8-4047-9c8d-74fe6b34c0a7</opencpn:guid>
+      <opencpn:viz>1</opencpn:viz>
+      <opencpn:style width="10" />
+      <gpxx:TrackExtension>
+        <gpxx:DisplayColor>Red</gpxx:DisplayColor>
+      </gpxx:TrackExtension>
+    </extensions>
+    <trkseg>
+      <trkpt lat="37.860286000" lon="-122.695204000" />
+      <trkpt lat="37.893858000" lon="-122.701538000" />
+    </trkseg>
+  </trk>
+  <trk>
+    <name>Ferry Pier</name>
+    <desc>avoid=true draw=true closed=true color=#FF0000</desc>
+    <extensions>
+      <opencpn:guid>ba4e1463-f98d-481f-9506-364f443ea9fc</opencpn:guid>
+      <opencpn:viz>1</opencpn:viz>
+      <opencpn:style width="10" />
+      <gpxx:TrackExtension>
+        <gpxx:DisplayColor>Red</gpxx:DisplayColor>
+      </gpxx:TrackExtension>
+    </extensions>
+    <trkseg>
+      <trkpt lat="37.907408145" lon="-122.391849176" />
+      <trkpt lat="37.909464197" lon="-122.390352875" />
+    </trkseg>
+  </trk>
+  <trk>
+    <name>H beam</name>
+    <desc>avoid=true draw=true closed=true color=#FF0000</desc>
+    <extensions>
+      <opencpn:guid>482c54df-acf0-4369-b29d-79052ff69f01</opencpn:guid>
+      <opencpn:viz>1</opencpn:viz>
+      <opencpn:style width="10" />
+      <gpxx:TrackExtension>
+        <gpxx:DisplayColor>Red</gpxx:DisplayColor>
+      </gpxx:TrackExtension>
+    </extensions>
+    <trkseg>
+      <trkpt lat="37.807472000" lon="-122.448746000" />
+      <trkpt lat="37.806648000" lon="-122.448486000" />
+    </trkseg>
+  </trk>
+  <trk>
+    <name>Pillar Point</name>
+    <desc>avoid=true draw=true closed=true color=#FF0000</desc>
+    <extensions>
+      <opencpn:guid>f7805423-a594-4e44-aa4f-70f47e1c5d15</opencpn:guid>
+      <opencpn:viz>1</opencpn:viz>
+      <opencpn:style width="10" />
+      <gpxx:TrackExtension>
+        <gpxx:DisplayColor>Red</gpxx:DisplayColor>
+      </gpxx:TrackExtension>
+    </extensions>
+    <trkseg>
+      <trkpt lat="37.492963429" lon="-122.500385312" />
+      <trkpt lat="37.486164161" lon="-122.505979642" />
+      <trkpt lat="37.481407828" lon="-122.483158327" />
+      <trkpt lat="37.495535012" lon="-122.495057378" />
+    </trkseg>
+  </trk>
+  <trk>
+    <name>Pinole Chanel</name>
+    <desc>avoid=true draw=true closed=true color=#FF0000</desc>
+    <extensions>
+      <opencpn:guid>0920d58b-9547-475f-b30e-d7954ec0de71</opencpn:guid>
+      <opencpn:viz>1</opencpn:viz>
+      <opencpn:style width="10" />
+      <gpxx:TrackExtension>
+        <gpxx:DisplayColor>Red</gpxx:DisplayColor>
+      </gpxx:TrackExtension>
+    </extensions>
+    <trkseg>
+      <trkpt lat="38.119183000" lon="-122.306838000" />
+      <trkpt lat="38.053889000" lon="-122.308098000" />
+      <trkpt lat="38.049765000" lon="-122.329912000" />
+      <trkpt lat="38.039593000" lon="-122.351118000" />
+      <trkpt lat="38.029281000" lon="-122.372324000" />
+      <trkpt lat="38.031206000" lon="-122.374236000" />
+      <trkpt lat="38.147810000" lon="-122.379190000" />
+      <trkpt lat="38.119183000" lon="-122.306838000" />
+    </trkseg>
+  </trk>
+  <trk>
+    <name>Pt. Blunt</name>
+    <desc>avoid=true draw=true closed=true color=#FF0000</desc>
+    <extensions>
+      <opencpn:guid>584c36c1-e73d-4be1-a9c5-080b760d6207</opencpn:guid>
+      <opencpn:viz>1</opencpn:viz>
+      <opencpn:style width="10" />
+      <gpxx:TrackExtension>
+        <gpxx:DisplayColor>Red</gpxx:DisplayColor>
+      </gpxx:TrackExtension>
+    </extensions>
+    <trkseg>
+      <trkpt lat="37.850407000" lon="-122.417330000" />
+      <trkpt lat="37.852637000" lon="-122.418742000" />
+    </trkseg>
+  </trk>
+  <trk>
+    <name>Pt. Molate</name>
+    <desc>avoid=true draw=true closed=true color=#FF0000</desc>
+    <extensions>
+      <opencpn:guid>689f37c3-5a0c-4841-a94c-cbf12760e79c</opencpn:guid>
+      <opencpn:viz>1</opencpn:viz>
+      <opencpn:style width="10" />
+      <gpxx:TrackExtension>
+        <gpxx:DisplayColor>Red</gpxx:DisplayColor>
+      </gpxx:TrackExtension>
+    </extensions>
+    <trkseg>
+      <trkpt lat="37.947985000" lon="-122.422051000" />
+      <trkpt lat="37.947293000" lon="-122.427382000" />
+      <trkpt lat="37.944297000" lon="-122.426981000" />
+      <trkpt lat="37.946502000" lon="-122.422157000" />
+      <trkpt lat="37.947985000" lon="-122.422051000" />
+    </trkseg>
+  </trk>
+  <trk>
+    <name>Pt. Orient</name>
+    <desc>avoid=true draw=true closed=true color=#FF0000</desc>
+    <extensions>
+      <opencpn:guid>4b05c6f5-d092-460c-983d-9e6e2a223436</opencpn:guid>
+      <opencpn:viz>1</opencpn:viz>
+      <opencpn:style width="10" />
+      <gpxx:TrackExtension>
+        <gpxx:DisplayColor>Red</gpxx:DisplayColor>
+      </gpxx:TrackExtension>
+    </extensions>
+    <trkseg>
+      <trkpt lat="37.957522000" lon="-122.424745000" />
+      <trkpt lat="37.957171000" lon="-122.428316000" />
+      <trkpt lat="37.956797000" lon="-122.428581000" />
+      <trkpt lat="37.955320000" lon="-122.428300000" />
+      <trkpt lat="37.955043000" lon="-122.428136000" />
+      <trkpt lat="37.956063000" lon="-122.423792000" />
+      <trkpt lat="37.957522000" lon="-122.424745000" />
+    </trkseg>
+  </trk>
+  <trk>
+    <name>South Tower</name>
+    <desc>avoid=true draw=true closed=true color=#FF0000</desc>
+    <extensions>
+      <opencpn:guid>6c823fe2-b660-4e3e-b567-ec231b3d84e4</opencpn:guid>
+      <opencpn:viz>1</opencpn:viz>
+      <opencpn:style width="10" />
+      <gpxx:TrackExtension>
+        <gpxx:DisplayColor>Red</gpxx:DisplayColor>
+      </gpxx:TrackExtension>
+    </extensions>
+    <trkseg>
+      <trkpt lat="37.814035000" lon="-122.477858000" />
+      <trkpt lat="37.811033000" lon="-122.477489000" />
+    </trkseg>
+  </trk>
+</gpx>

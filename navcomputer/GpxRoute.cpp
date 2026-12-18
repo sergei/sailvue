@@ -100,6 +100,10 @@ static QJsonObject pointToJson(const RoutePoint &p) {
     j["name"] = QString::fromStdString(p.name);
     j["lat"] = p.lat;
     j["lon"] = p.lon;
+    if (p.moved()) {
+        j["gpxLat"] = p.gpxLat;
+        j["gpxLon"] = p.gpxLon;
+    }
     return j;
 }
 
@@ -117,6 +121,7 @@ QJsonObject SailedRoute::toJson() const {
     anim["durationSec"] = m_animation.durationSec;
     anim["rotationDeg"] = m_animation.rotationDeg;
     json["animation"] = anim;
+    if (!m_startLine.empty()) json["startLine"] = m_startLine.toJson();
     return json;
 }
 
@@ -126,12 +131,105 @@ SailedRoute SailedRoute::fromJson(const QJsonObject &json) {
     r.m_startName = json["startName"].toString().toStdString();
     for (const auto &v: json["points"].toArray()) {
         QJsonObject j = v.toObject();
-        r.m_points.push_back({j["name"].toString().toStdString(), j["lat"].toDouble(), j["lon"].toDouble()});
+        RoutePoint p{j["name"].toString().toStdString(), j["lat"].toDouble(), j["lon"].toDouble()};
+        if (j["gpxLat"].isDouble() && j["gpxLon"].isDouble()) {
+            p.gpxLat = j["gpxLat"].toDouble();
+            p.gpxLon = j["gpxLon"].toDouble();
+        }
+        r.m_points.push_back(p);
     }
     QJsonObject anim = json["animation"].toObject();
     r.m_animation.durationSec = anim["durationSec"].toDouble(r.m_animation.durationSec);
     r.m_animation.rotationDeg = anim["rotationDeg"].toDouble(r.m_animation.rotationDeg);
+    r.m_startLine = StartLine::fromJson(json["startLine"].toObject());
     return r;
+}
+
+void SailedRoute::setStartLineEnd(bool port, double lat, double lon) {
+    if (port) {
+        m_startLine.portLat = lat;
+        m_startLine.portLon = lon;
+    } else {
+        m_startLine.stbdLat = lat;
+        m_startLine.stbdLon = lon;
+    }
+}
+
+double StartLine::lengthM() const {
+    return valid() ? SailedRoute::distanceM({"", portLat, portLon}, {"", stbdLat, stbdLon}) : 0;
+}
+
+StartLine StartLine::over(const StartLine &fallback) const {
+    StartLine l = fallback;
+    if (hasPort()) {
+        l.portLat = portLat;
+        l.portLon = portLon;
+    }
+    if (hasStbd()) {
+        l.stbdLat = stbdLat;
+        l.stbdLon = stbdLon;
+    }
+    return l;
+}
+
+QJsonObject StartLine::toJson() const {
+    QJsonObject j;
+    if (hasPort()) {
+        j["portLat"] = portLat;
+        j["portLon"] = portLon;
+    }
+    if (hasStbd()) {
+        j["stbdLat"] = stbdLat;
+        j["stbdLon"] = stbdLon;
+    }
+    return j;
+}
+
+StartLine StartLine::fromJson(const QJsonObject &j) {
+    StartLine l;
+    if (j["portLat"].isDouble() && j["portLon"].isDouble()) {
+        l.portLat = j["portLat"].toDouble();
+        l.portLon = j["portLon"].toDouble();
+    }
+    if (j["stbdLat"].isDouble() && j["stbdLon"].isDouble()) {
+        l.stbdLat = j["stbdLat"].toDouble();
+        l.stbdLon = j["stbdLon"].toDouble();
+    }
+    return l;
+}
+
+bool StartLine::operator==(const StartLine &o) const {
+    auto same = [](double a, double b) { return (std::isnan(a) && std::isnan(b)) || a == b; };
+    return same(portLat, o.portLat) && same(portLon, o.portLon) && same(stbdLat, o.stbdLat) && same(stbdLon, o.stbdLon);
+}
+
+bool SailedRoute::moveMark(const std::string &name, double lat, double lon) {
+    bool found = false;
+    for (auto &p: m_points) {
+        if (p.name != name) continue;
+        if (!p.moved()) {
+            p.gpxLat = p.lat;
+            p.gpxLon = p.lon;
+        }
+        p.lat = lat;
+        p.lon = lon;
+        found = true;
+    }
+    return found;
+}
+
+bool SailedRoute::resetMark(const std::string &name) {
+    bool found = false;
+    for (auto &p: m_points) {
+        if (p.name != name) continue;
+        if (p.moved()) {
+            p.lat = p.gpxLat;
+            p.lon = p.gpxLon;
+            p.gpxLat = p.gpxLon = NAN;
+        }
+        found = true;
+    }
+    return found;
 }
 
 static constexpr double EARTH_RADIUS_M = 6371008.8;

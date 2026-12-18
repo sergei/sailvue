@@ -11,6 +11,7 @@
 #include "navcomputer/RaceData.h"
 #include "navcomputer/Performance.h"
 #include "cameras/CameraBase.h"
+#include "navcomputer/AisTrack.h"
 
 class Worker : public QObject, IProgressListener  {
     Q_OBJECT
@@ -31,7 +32,15 @@ public:
 public slots:
     void readData(const QString &insta360Dir, const QString &logsType, const QString &nmeaDir, const QString &polarFile, bool bIgnoreCache);
     void stopWork() ;
-    void exportPremiere(const QString &produceFolder, const QString &prprojFile, const QString &polarFile, int cameraUtcOffsetMs, const QString &projectName, qint64 raceStartIdx, qint64 raceEndIdx, const QJsonObject &route);
+    // raceJob: the race animation job (see RaceTreeModel::raceJob), empty if the project has none
+    void exportPremiere(const QString &produceFolder, const QString &prprojFile, const QString &polarFile, int cameraUtcOffsetMs, const QString &projectName, qint64 raceStartIdx, qint64 raceEndIdx, const QJsonObject &route, const QJsonObject &raceJob);
+    // Race animation. job: {"ydvrDir", "route", "gunUtcMs", "raceEndUtcMs", "raceStartIdx", "raceEndIdx", "settings"}
+    void findRaceTracks(const QJsonObject &job, bool ignoreCache);
+    void previewRaceAnimation(const QJsonObject &job, const QString &pngPath, double atFraction);
+    void makeRaceAnimation(const QString &produceFolder, const QJsonObject &job);
+    // Mark positions: a close-up of a mark with the picked boats' tracks, and the fit of a mark to them
+    void previewMark(const QJsonObject &job, const QString &markName, const QString &pngPath, double viewWidthM);
+    void fitMark(const QJsonObject &job, const QString &markName);
     // Route animation: route is SailedRoute::toJson()
     void makeRouteAnimation(const QString &produceFolder, const QJsonObject &route);
     void previewRouteAnimation(const QJsonObject &route, const QString &pngPath);
@@ -48,6 +57,13 @@ signals:
     // pngUrl is empty if the preview failed
     void routePreviewReady(const QString &pngUrl, const QString &message);
 
+    // One map per AIS target, see RaceTreeModel::raceTracksFound
+    void raceTracksFound(const QVariantList &boats, const QString &message);
+    void raceAnimationPreviewReady(const QString &pngUrl, const QString &message);
+    // geometry: MarkCloseUpMaker::geometry(), to turn a click into a position
+    void markPreviewReady(const QString &pngUrl, const QString &markName, const QJsonObject &geometry, const QString &message);
+    void markFitted(const QString &markName, bool ok, double lat, double lon, const QString &message);
+
     // GPX and CSV exports, route animation
     void exportStarted();
     void exportFinished(const QString &message);
@@ -57,6 +73,13 @@ private:
     std::list<CameraClipInfo *> raceClips(qint64 raceStartIdx, qint64 raceEndIdx) const;
     // Renders the route animation into the produce folder. Returns false with a message on failure or stop.
     bool renderRouteAnimation(const std::filesystem::path &produceFolder, const QJsonObject &route, QString &message);
+    // AIS tracks for the job, from the cache or the YDVR files. Returns false with a message if none.
+    bool loadAisTracks(const QJsonObject &job, bool ignoreCache, QString &message);
+    // Our GPS track over the race, one point every 2 s
+    [[nodiscard]] std::vector<AisPoint> ownTrack(qint64 raceStartIdx, qint64 raceEndIdx) const;
+    bool renderRaceAnimation(const std::filesystem::path &produceFolder, const QJsonObject &job, QString &message);
+    std::string m_aisKey;              // What m_aisTracks were read for
+    std::vector<AisTrack> m_aisTracks;
     bool b_keepRunning = true;
     std::list<CameraClipInfo *> &m_rCameraClipsList;
     std::vector<InstrumentInput> &m_rInstrDataVector;

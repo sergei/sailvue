@@ -365,6 +365,17 @@ $._PPP_={
 					else { warn('Cannot find ' + manifest.route + ' on V1 after insert'); }
 				} else { warn('Cannot import ' + manifest.route); }
 			}
+			// Race animation, if sailvue made one: on V1 after the route animation
+			if (manifest.race) {
+				var raceBin = $._PPP_.getOrCreateBinByPath('10-FOOTAGE/35-RACE');
+				var raceItem = $._PPP_.getOrImportItem(manifest.race, raceBin);
+				if (raceItem) {
+					v1.overwriteClip(raceItem, t);
+					var raceTrackItem = $._PPP_.findTrackItem(v1, raceItem, t);
+					if (raceTrackItem) { t = raceTrackItem.end.seconds; }
+					else { warn('Cannot find ' + manifest.race + ' on V1 after insert'); }
+				} else { warn('Cannot import ' + manifest.race); }
+			}
 			for (var c = 0; c < manifest.clips.length; c++) {
 				var clip = manifest.clips[c];
 				var insvItem = $._PPP_.getOrImportItem(clip.path, insvBin);
