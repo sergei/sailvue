@@ -79,3 +79,18 @@ YRA-16 140 m west of where the GPX put them. "Adjust marks..." in the race track
 - A mark that appears twice in the course moves everywhere it appears. The GPX position is kept in the route
   (`gpxLat`/`gpxLon`, written only for moved marks), and the moved position is used everywhere: the boat filter,
   the route animation and the race animation. Closing the dialog re-runs the boat filter.
+
+### Start line
+
+- A B&G H5000 sends the start line ends it pinged in PGN 130824, keys 0x114–0x117. `YdvrReader` already put them
+  in `InstrumentInput::startLinePortEnd`/`startLineStbdEnd`. `RaceTreeModel::pingedStartLine` takes the line the
+  instruments had at the gun.
+- The H5000 keeps the last line across power cycles: on 2026-12-13 it reported a line from an earlier session
+  near the city front until the ends were pinged at 19:49 and 19:51 UTC. `RaceTrackFilter::plausibleStartLine`
+  therefore keeps the line only when both ends are within 1.5 km of the start mark.
+- The user can move either end in "Adjust marks..." (the first entry, "Start line"), or place both when there
+  was no ping. The placed ends are saved with the route as `startLine` and drawn over the pinged ones; "Reset
+  to pinged" drops them.
+- The race tracks dialog sets whether the line is shown, its color with transparency, and its width (pixels at
+  1080p), saved in `raceTracks.startLine`. The race animation draws the line with the pin as a round end and the
+  committee boat as a square, under the boats, and frames it with the course.

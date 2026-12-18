@@ -35,7 +35,12 @@ struct RaceAnimationParams {
     int64_t endUtcMs = 0;
     double tailMin = 5;          // Bright tail behind each boat; the rest of its track is faint
     double maxGapMin = 10;       // A boat is hidden in longer gaps between AIS reports
+    StartLine startLine;         // Drawn when valid
+    StartLineStyle startLineStyle;
 };
+
+// The start line between its screen ends, as styled; k scales the width (1 at 1080p)
+void drawStartLine(QPainter &painter, QPointF port, QPointF stbd, const StartLineStyle &style, double k);
 
 // Renders the race on satellite imagery from a fixed overview: the course, and every boat moving
 // along its AIS track with race time compressed into the clip.
@@ -74,8 +79,9 @@ struct RaceAnimationPlan {
 
 // ownTrack is our GPS track: our boat is drawn from it, not from our own AIS reports.
 // The clip runs from shortly before the first start to shortly after the last finish, within the race.
+// pingedLine is the start line from the instruments; the ends the user placed in the route take precedence.
 RaceAnimationPlan planRaceAnimation(const SailedRoute &route, const std::vector<AisTrack> &tracks,
                                     const std::vector<AisPoint> &ownTrack, const RaceTracksSettings &settings,
-                                    int64_t gunUtcMs, int64_t raceEndUtcMs);
+                                    int64_t gunUtcMs, int64_t raceEndUtcMs, const StartLine &pingedLine = {});
 
 #endif //SAILVUE_RACEANIMATIONMAKER_H

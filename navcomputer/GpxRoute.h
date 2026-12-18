@@ -40,6 +40,26 @@ private:
     std::vector<RoutePoint> m_waypoints;
 };
 
+// A start line: its port end (usually the pin) and starboard end (usually the committee boat), in degrees.
+// NaN where an end is unknown.
+struct StartLine {
+    double portLat = NAN, portLon = NAN;
+    double stbdLat = NAN, stbdLon = NAN;
+
+    [[nodiscard]] bool hasPort() const { return !std::isnan(portLat) && !std::isnan(portLon); }
+    [[nodiscard]] bool hasStbd() const { return !std::isnan(stbdLat) && !std::isnan(stbdLon); }
+    [[nodiscard]] bool valid() const { return hasPort() && hasStbd(); }
+    [[nodiscard]] bool empty() const { return !hasPort() && !hasStbd(); }
+    [[nodiscard]] double lengthM() const;
+    // Each end from this line where it is known, else from fallback
+    [[nodiscard]] StartLine over(const StartLine &fallback) const;
+
+    // Only the known ends; {} when none
+    [[nodiscard]] QJsonObject toJson() const;
+    static StartLine fromJson(const QJsonObject &json);
+    bool operator==(const StartLine &o) const;
+};
+
 // Parameters of the route animation clip, stored with the route in the project
 struct RouteAnimationParams {
     int width = 1920;
@@ -73,6 +93,11 @@ public:
     // Back to the GPX position
     bool resetMark(const std::string &name);
 
+    // The start line ends the user placed; the instruments' line (pinged on the boat) is used for an end not placed
+    [[nodiscard]] const StartLine &startLine() const { return m_startLine; }
+    void setStartLineEnd(bool port, double lat, double lon);
+    void resetStartLine() { m_startLine = {}; }
+
     // Great circle distance in meters and initial true bearing in degrees between two points
     static double distanceM(const RoutePoint &a, const RoutePoint &b);
     static double bearingDeg(const RoutePoint &a, const RoutePoint &b);
@@ -82,6 +107,7 @@ private:
     std::string m_startName;
     std::vector<RoutePoint> m_points;
     RouteAnimationParams m_animation;
+    StartLine m_startLine;
 };
 
 #endif //SAILVUE_GPXROUTE_H

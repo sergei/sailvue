@@ -39,6 +39,10 @@ RaceAnimationMaker::RaceAnimationMaker(const SailedRoute &route, std::vector<Rac
         }
         return m_course0.size() == 1 && std::hypot(w.x() - m_course0[0].x(), w.y() - m_course0[0].y()) <= nearW0;
     };
+    if (m_params.startLine.valid()) {
+        area.push_back(WebMercator::toWorld(m_params.startLine.portLat, m_params.startLine.portLon, 0));
+        area.push_back(WebMercator::toWorld(m_params.startLine.stbdLat, m_params.startLine.stbdLon, 0));
+    }
     for (const auto &b: m_boats) {
         for (const auto &p: b.track.points) {
             if (int64_t(p.utcMs) < m_params.startUtcMs) continue;
@@ -81,6 +85,29 @@ QImage RaceAnimationMaker::frame(int idx) const {
     return img;
 }
 
+void drawStartLine(QPainter &painter, QPointF port, QPointF stbd, const StartLineStyle &style, double k) {
+    if (!style.show) return;
+    QColor color(QString::fromStdString(style.color));
+    if (!color.isValid()) color = Qt::white;
+    // The color's alpha applies to the line and its ends as one, so they don't add up where they overlap
+    const double alpha = color.alphaF();
+    color.setAlpha(255);
+    painter.save();
+    painter.setOpacity(painter.opacity() * alpha);
+    const double w = style.widthPx * k;
+    painter.setPen(QPen(QColor(0, 0, 0, 140), w + 3 * k, Qt::SolidLine, Qt::FlatCap));
+    painter.drawLine(port, stbd);
+    painter.setPen(QPen(color, w, Qt::SolidLine, Qt::FlatCap));
+    painter.drawLine(port, stbd);
+    // The ends: the pin a round buoy, the committee boat a square
+    const double r = std::max(w * 0.9, 6 * k);
+    painter.setPen(QPen(QColor(0, 0, 0, 200), 2 * k));
+    painter.setBrush(color);
+    painter.drawEllipse(port, r, r);
+    painter.drawRect(QRectF(stbd - QPointF(r, r), stbd + QPointF(r, r)));
+    painter.restore();
+}
+
 void RaceAnimationMaker::drawCourse(QPainter &painter, const QTransform &t) const {
     const double k = this->k();
     if (m_course0.size() < 2) return;
@@ -88,6 +115,10 @@ void RaceAnimationMaker::drawCourse(QPainter &painter, const QTransform &t) cons
     for (const auto &w: m_course0) s << t.map(w);
     painter.setPen(QPen(QColor(255, 255, 255, 110), 3 * k, Qt::DashLine, Qt::RoundCap, Qt::RoundJoin));
     painter.drawPolyline(s);
+    if (const auto &l = m_params.startLine; l.valid()) {
+        drawStartLine(painter, t.map(WebMercator::toWorld(l.portLat, l.portLon, 0)),
+                      t.map(WebMercator::toWorld(l.stbdLat, l.stbdLon, 0)), m_params.startLineStyle, k);
+    }
 
     QFont labelFont(FONT_FAMILY_LABEL);
     labelFont.setPixelSize(int(24 * k));
@@ -269,7 +300,7 @@ void RaceAnimationMaker::drawLabels(QPainter &painter, int64_t utcMs) const {
 
 RaceAnimationPlan planRaceAnimation(const SailedRoute &route, const std::vector<AisTrack> &tracks,
                                     const std::vector<AisPoint> &ownTrack, const RaceTracksSettings &settings,
-                                    int64_t gunUtcMs, int64_t raceEndUtcMs) {
+                                    int64_t gunUtcMs, int64_t raceEndUtcMs, const StartLine &pingedLine) {
     static const int64_t LEAD_MS = 120000;   // Shown before the first start and after the last finish
 
     RaceAnimationPlan plan;
@@ -321,6 +352,8 @@ RaceAnimationPlan planRaceAnimation(const SailedRoute &route, const std::vector<
     p.tailMin = std::max(0.0, settings.tailMin);
     p.rotationDeg = route.animation().rotationDeg;
     p.gunUtcMs = gunUtcMs;
+    p.startLineStyle = settings.startLine;
+    if (settings.startLine.show) p.startLine = route.startLine().over(pingedLine);
     p.startUtcMs = first != INT64_MAX ? first - LEAD_MS : gunUtcMs;
     p.endUtcMs = last != INT64_MIN ? std::min(last + LEAD_MS, raceEndUtcMs) : raceEndUtcMs;
     if (p.endUtcMs <= p.startUtcMs) p.endUtcMs = p.startUtcMs + 60000;

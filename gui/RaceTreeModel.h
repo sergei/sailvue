@@ -235,6 +235,16 @@ public:
     // Finds where the picked boats rounded the mark, through markFitted; the mark is not moved
     Q_INVOKABLE void fitMark(const QString &name);
 
+    // The start line: pinged on the boat (B&G H5000), with the ends the user placed over it.
+    // {"pinged", "valid", "lengthM", "hasPort", "hasStbd", "portMovedM", "stbdMovedM", "userPlaced"}
+    Q_INVOKABLE [[nodiscard]] QVariantMap startLineInfo() const;
+    // Moves an end to the click at (fx, fy), fractions of the close-up with this geometry
+    Q_INVOKABLE void moveStartLineEndToImagePoint(bool port, const QVariantMap &geometry, double fx, double fy);
+    // Back to the pinged line
+    Q_INVOKABLE void resetStartLine();
+    // The name previewMark takes for the start line
+    Q_INVOKABLE [[nodiscard]] QString startLineName() const;
+
     std::list<CameraClipInfo *> *getCameraClipList()  {return &m_CameraClipsList;};
 
     [[nodiscard]] Chapter *getSelectedChapter() const;
@@ -317,6 +327,8 @@ private:
     void makeRaceList();
     // The race animation job for the worker; empty, with the reason, if it can't be made
     [[nodiscard]] QJsonObject raceJob(QString *reason = nullptr) const;
+    // The start line the instruments had at the gun, if it was pinged near the start mark; else {}
+    [[nodiscard]] StartLine pingedStartLine() const;
 
 private:
     Project m_project;

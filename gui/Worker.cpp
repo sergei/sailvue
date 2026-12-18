@@ -402,7 +402,7 @@ static std::unique_ptr<RaceAnimationMaker> makeRaceMaker(const QJsonObject &job,
   SailedRoute route = SailedRoute::fromJson(job["route"].toObject());
   auto settings = RaceTracksSettings::fromJson(job["settings"].toObject());
   auto plan = planRaceAnimation(route, tracks, own, settings, job["gunUtcMs"].toInteger(),
-                                job["raceEndUtcMs"].toInteger());
+                                job["raceEndUtcMs"].toInteger(), StartLine::fromJson(job["pingedLine"].toObject()));
   if (!plan.message.empty()) {
     message = QString::fromStdString(plan.message);
     return nullptr;
@@ -495,7 +495,9 @@ void Worker::previewMark(const QJsonObject &job, const QString &markName, const 
   if (loadAisTracks(job, false, message)) {
     boats = pickedBoats(job, m_aisTracks, ownTrack(job["raceStartIdx"].toInteger(), job["raceEndIdx"].toInteger()));
   }
-  MarkCloseUpMaker maker(SailedRoute::fromJson(job["route"].toObject()), markName.toStdString(), boats, viewWidthM);
+  MarkCloseUpMaker maker(SailedRoute::fromJson(job["route"].toObject()), markName.toStdString(), boats, viewWidthM,
+                         960, 600, StartLine::fromJson(job["pingedLine"].toObject()),
+                         RaceTracksSettings::fromJson(job["settings"].toObject()).startLine);
   UsgsImagerySource source(tileCacheDir());
   maker.loadMap(source);
   if (!maker.frame().save(pngPath)) {

@@ -296,6 +296,11 @@ TEST(RaceTrackFilterTest, FindsTheRacersInTheRecording) {
 #include "movie/MapSource.h"
 #include "movie/RaceAnimationMaker.h"
 
+// The start line the H5000 had at the gun: starboard end pinged at 19:49:28, port end at 19:51:43 UTC
+static const StartLine RACE_LINE{37.8106943, -122.446969, 37.8084685, -122.4464735};
+// The line it reported at power-on that day: from an earlier session near the city front
+static const StartLine STALE_LINE{37.7797012, -122.3863623, 37.7788988, -122.3865894};
+
 static const char *const RACE_OUT_DIR = "overlays_race";
 // Tiles for the race area, so the test runs without network. Fetch them again with SAILVUE_FETCH_TILES=1.
 static const char *const RACE_TILE_DIR = "data/race-tracks/tiles";
@@ -334,6 +339,8 @@ protected:
         m_params.gunUtcMs = GUN_UTC_MS;
         m_params.startUtcMs = GUN_UTC_MS - 5 * 60000;
         m_params.endUtcMs = end;
+        m_params.startLine = RACE_LINE;
+        m_params.startLineStyle = {true, "#C0FFEB3B", 4};
         fs::create_directories(RACE_OUT_DIR);
     }
 
@@ -525,4 +532,92 @@ TEST(MarkTest, CloseUpPixelsMapToPositions) {
     maker.loadMap(source);
     EXPECT_EQ(maker.mosaic().missingTiles, 0) << "Tile fixture incomplete, run with SAILVUE_FETCH_TILES=1";
     EXPECT_TRUE(maker.frame().save(QString(RACE_OUT_DIR) + "/mark_YRA-6.png"));
+}
+
+// ---- Start line ----
+
+TEST(StartLineTest, OnlyALinePingedNearTheStartIsUsed) {
+    SailedRoute route = mw13();
+    const RoutePoint &start = route.points().front();
+    ASSERT_EQ(start.name, "YRA-A");
+    EXPECT_NEAR(RACE_LINE.lengthM(), 250, 5);
+    EXPECT_TRUE(RaceTrackFilter::plausibleStartLine(RACE_LINE, start).valid());
+    EXPECT_FALSE(RaceTrackFilter::plausibleStartLine(STALE_LINE, start).valid());
+    EXPECT_FALSE(RaceTrackFilter::plausibleStartLine({}, start).valid());
+    StartLine half = RACE_LINE;
+    half.stbdLat = NAN;
+    EXPECT_FALSE(RaceTrackFilter::plausibleStartLine(half, start).valid());
+}
+
+TEST(StartLineTest, UserEndsOverThePingedOnesAndJson) {
+    SailedRoute route = mw13();
+    EXPECT_TRUE(route.startLine().empty());
+    // Not placed: nothing in the JSON, as in older projects
+    EXPECT_FALSE(route.toJson().contains("startLine"));
+
+    route.setStartLineEnd(false, 37.8085, -122.4466);  // The committee boat moved
+    SailedRoute loaded = SailedRoute::fromJson(route.toJson());
+    EXPECT_TRUE(loaded.startLine().hasStbd());
+    EXPECT_FALSE(loaded.startLine().hasPort());
+    StartLine drawn = loaded.startLine().over(RACE_LINE);
+    EXPECT_TRUE(drawn.valid());
+    EXPECT_DOUBLE_EQ(drawn.portLat, RACE_LINE.portLat);
+    EXPECT_DOUBLE_EQ(drawn.stbdLon, -122.4466);
+    // No pinged line: the user places both ends
+    EXPECT_FALSE(loaded.startLine().over({}).valid());
+    loaded.setStartLineEnd(true, 37.8107, -122.4470);
+    EXPECT_TRUE(loaded.startLine().over({}).valid());
+
+    loaded.resetStartLine();
+    EXPECT_TRUE(loaded.startLine().empty());
+    EXPECT_TRUE(loaded.startLine().over(RACE_LINE) == RACE_LINE);
+}
+
+TEST(StartLineTest, StyleInSettingsAndPlan) {
+    RaceTracksSettings s;
+    EXPECT_TRUE(s.startLine.show);
+    s.startLine = {true, "#80FF0000", 7.5};
+    auto loaded = RaceTracksSettings::fromJson(s.toJson());
+    EXPECT_TRUE(loaded == s);
+    EXPECT_EQ(loaded.startLine.color, "#80FF0000");
+    EXPECT_DOUBLE_EQ(loaded.startLine.widthPx, 7.5);
+    // Older projects have no style: the default
+    QJsonObject old = s.toJson();
+    old.remove("startLine");
+    EXPECT_TRUE(RaceTracksSettings::fromJson(old).startLine == StartLineStyle{});
+
+    SailedRoute route = mw13();
+    std::vector<AisPoint> own{{uint64_t(GUN_UTC_MS), 37.81, -122.45, 5, 90}, {uint64_t(GUN_UTC_MS + 60000), 37.81, -122.449, 5, 90}};
+    auto plan = planRaceAnimation(route, {}, own, s, GUN_UTC_MS, GUN_UTC_MS + 3600000, RACE_LINE);
+    EXPECT_TRUE(plan.params.startLine == RACE_LINE);
+    EXPECT_EQ(plan.params.startLineStyle.color, "#80FF0000");
+    route.setStartLineEnd(true, 37.8107, -122.4470);
+    plan = planRaceAnimation(route, {}, own, s, GUN_UTC_MS, GUN_UTC_MS + 3600000, RACE_LINE);
+    EXPECT_DOUBLE_EQ(plan.params.startLine.portLat, 37.8107);
+    EXPECT_DOUBLE_EQ(plan.params.startLine.stbdLat, RACE_LINE.stbdLat);
+    // Hidden
+    s.startLine.show = false;
+    plan = planRaceAnimation(route, {}, own, s, GUN_UTC_MS, GUN_UTC_MS + 3600000, RACE_LINE);
+    EXPECT_FALSE(plan.params.startLine.valid());
+}
+
+TEST(StartLineTest, CloseUpCentersOnTheLine) {
+    SailedRoute route = mw13();
+    route.setStartLineEnd(false, RACE_LINE.stbdLat - 0.0003, RACE_LINE.stbdLon);  // Moved 33 m south
+    std::vector<AisTrack> tracks;
+    ASSERT_TRUE(AisTracks::readCsv(AIS_FIXTURE, tracks));
+    std::vector<RaceBoat> boats;
+    for (const auto &t: tracks) boats.push_back({t, QColor("#4FC3F7"), t.name == "SUN DRAGON"});
+    MarkCloseUpMaker maker(route, MarkCloseUpMaker::START_LINE, boats, 500, 640, 400, RACE_LINE,
+                           {true, "#C0FFEB3B", 4});
+    StartLine drawn = route.startLine().over(RACE_LINE);
+    RoutePoint c = maker.positionAt(QPointF(320, 200));
+    RoutePoint mid{"", (drawn.portLat + drawn.stbdLat) / 2, (drawn.portLon + drawn.stbdLon) / 2};
+    EXPECT_LT(SailedRoute::distanceM(c, mid), 2);
+
+    UsgsImagerySource source(RACE_TILE_DIR);
+    source.setOffline(std::getenv("SAILVUE_FETCH_TILES") == nullptr);
+    maker.loadMap(source);
+    EXPECT_EQ(maker.mosaic().missingTiles, 0) << "Tile fixture incomplete, run with SAILVUE_FETCH_TILES=1";
+    EXPECT_TRUE(maker.frame().save(QString(RACE_OUT_DIR) + "/start_line.png"));
 }

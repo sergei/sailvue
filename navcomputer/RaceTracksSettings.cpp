@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <QJsonArray>
 #include "RaceTracksSettings.h"
 
@@ -22,6 +23,8 @@ QJsonObject RaceTracksSettings::toJson() const {
     }
     json["boats"] = boatsJson;
     json["selectionMade"] = selectionMade;
+    json["startLine"] = QJsonObject{{"show", startLine.show}, {"color", QString::fromStdString(startLine.color)},
+                                    {"widthPx", startLine.widthPx}};
     return json;
 }
 
@@ -47,6 +50,10 @@ RaceTracksSettings RaceTracksSettings::fromJson(const QJsonObject &json) {
         s.boats[uint32_t(b.toObject()["mmsi"].toInteger())] = group;
     }
     s.selectionMade = json["selectionMade"].toBool(false);
+    QJsonObject line = json["startLine"].toObject();
+    s.startLine.show = line["show"].toBool(s.startLine.show);
+    s.startLine.color = line["color"].toString(QString::fromStdString(s.startLine.color)).toStdString();
+    s.startLine.widthPx = std::clamp(line["widthPx"].toDouble(s.startLine.widthPx), 0.5, 40.0);
     return s;
 }
 
@@ -59,5 +66,5 @@ bool RaceTracksSettings::operator==(const RaceTracksSettings &o) const {
     return startBeforeMin == o.startBeforeMin && startAfterMin == o.startAfterMin && durationSec == o.durationSec &&
            tailMin == o.tailMin &&
            ownName == o.ownName && ownColor == o.ownColor && sameGroups && boats == o.boats &&
-           selectionMade == o.selectionMade;
+           selectionMade == o.selectionMade && startLine == o.startLine;
 }

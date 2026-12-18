@@ -121,6 +121,7 @@ QJsonObject SailedRoute::toJson() const {
     anim["durationSec"] = m_animation.durationSec;
     anim["rotationDeg"] = m_animation.rotationDeg;
     json["animation"] = anim;
+    if (!m_startLine.empty()) json["startLine"] = m_startLine.toJson();
     return json;
 }
 
@@ -140,7 +141,66 @@ SailedRoute SailedRoute::fromJson(const QJsonObject &json) {
     QJsonObject anim = json["animation"].toObject();
     r.m_animation.durationSec = anim["durationSec"].toDouble(r.m_animation.durationSec);
     r.m_animation.rotationDeg = anim["rotationDeg"].toDouble(r.m_animation.rotationDeg);
+    r.m_startLine = StartLine::fromJson(json["startLine"].toObject());
     return r;
+}
+
+void SailedRoute::setStartLineEnd(bool port, double lat, double lon) {
+    if (port) {
+        m_startLine.portLat = lat;
+        m_startLine.portLon = lon;
+    } else {
+        m_startLine.stbdLat = lat;
+        m_startLine.stbdLon = lon;
+    }
+}
+
+double StartLine::lengthM() const {
+    return valid() ? SailedRoute::distanceM({"", portLat, portLon}, {"", stbdLat, stbdLon}) : 0;
+}
+
+StartLine StartLine::over(const StartLine &fallback) const {
+    StartLine l = fallback;
+    if (hasPort()) {
+        l.portLat = portLat;
+        l.portLon = portLon;
+    }
+    if (hasStbd()) {
+        l.stbdLat = stbdLat;
+        l.stbdLon = stbdLon;
+    }
+    return l;
+}
+
+QJsonObject StartLine::toJson() const {
+    QJsonObject j;
+    if (hasPort()) {
+        j["portLat"] = portLat;
+        j["portLon"] = portLon;
+    }
+    if (hasStbd()) {
+        j["stbdLat"] = stbdLat;
+        j["stbdLon"] = stbdLon;
+    }
+    return j;
+}
+
+StartLine StartLine::fromJson(const QJsonObject &j) {
+    StartLine l;
+    if (j["portLat"].isDouble() && j["portLon"].isDouble()) {
+        l.portLat = j["portLat"].toDouble();
+        l.portLon = j["portLon"].toDouble();
+    }
+    if (j["stbdLat"].isDouble() && j["stbdLon"].isDouble()) {
+        l.stbdLat = j["stbdLat"].toDouble();
+        l.stbdLon = j["stbdLon"].toDouble();
+    }
+    return l;
+}
+
+bool StartLine::operator==(const StartLine &o) const {
+    auto same = [](double a, double b) { return (std::isnan(a) && std::isnan(b)) || a == b; };
+    return same(portLat, o.portLat) && same(portLon, o.portLon) && same(stbdLat, o.stbdLat) && same(stbdLon, o.stbdLon);
 }
 
 bool SailedRoute::moveMark(const std::string &name, double lat, double lon) {

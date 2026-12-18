@@ -23,6 +23,8 @@ Dialog {
     property var allBoats: []
     property bool busy: false
     property string ownAisName: ""
+    // The start line: pinged on the boat and/or placed by the user (RaceTreeModel::startLineInfo)
+    property var lineInfo: ({})
 
     readonly property var groupPalette: ["#4FC3F7", "#F06292", "#AED581", "#BA68C8", "#FFF176", "#4DB6AC", "#E0E0E0"]
 
@@ -38,6 +40,8 @@ Dialog {
         duration.value = Math.round(settings.durationSec)
         tail.value = Math.round(settings.tailMin !== undefined ? settings.tailMin : 5)
         ownName.text = settings.ownName
+        lineWidth.value = Math.round(settings.startLine.widthPx)
+        lineInfo = raceModel.startLineInfo()
         groupsChanged()
         if ( !info.canCreate ) {
             status.text = info.reason
@@ -184,12 +188,14 @@ Dialog {
 
     ColorDialog {
         id: colorDialog
-        property int groupIndex: -1   // -1: our boat
+        property int groupIndex: -1   // -1: our boat, -2: the start line
         // The alpha makes the boats and their tracks transparent
         options: ColorDialog.ShowAlphaChannel
         onAccepted: {
             let c = colorString(selectedColor)
-            if ( groupIndex < 0 )
+            if ( groupIndex === -2 )
+                settings.startLine.color = c
+            else if ( groupIndex < 0 )
                 settings.ownColor = c
             else
                 settings.groups[groupIndex].color = c
@@ -216,7 +222,10 @@ Dialog {
     MarksDialog {
         id: marksDialog
         raceModel: raceTracksDialog.raceModel
-        onClosed: find(false)
+        onClosed: {
+            lineInfo = raceModel.startLineInfo()
+            find(false)
+        }
     }
 
     RowLayout {
@@ -421,6 +430,56 @@ Dialog {
                                           "showNames": false})
                     groupsChanged()
                     saveSettings()
+                }
+            }
+
+            Label { text: "Start line"; font.bold: true }
+            RowLayout {
+                CheckBox {
+                    text: "Show"
+                    checked: settings.startLine !== undefined && settings.startLine.show
+                    onToggled: {
+                        settings.startLine.show = checked
+                        groupsChanged()
+                        saveSettings()
+                        previewTimer.restart()
+                    }
+                }
+                Button {
+                    implicitWidth: 40
+                    background: Rectangle {
+                        color: settings.startLine !== undefined ? settings.startLine.color : "#FFFFFF"
+                        radius: 4; border.color: "#5b5a5a"
+                    }
+                    ToolTip.visible: hovered
+                    ToolTip.text: "Color and transparency"
+                    onClicked: {
+                        colorDialog.groupIndex = -2
+                        colorDialog.selectedColor = settings.startLine.color
+                        colorDialog.open()
+                    }
+                }
+                Label {
+                    text: opacityText(settings.startLine !== undefined ? settings.startLine.color : "#FFFFFF")
+                    Layout.preferredWidth: 40
+                }
+                Label { text: "Width" }
+                SpinBox {
+                    id: lineWidth
+                    from: 1; to: 20; editable: true
+                    ToolTip.visible: hovered
+                    ToolTip.text: "Line width in pixels at 1080p"
+                    onValueModified: {
+                        settings.startLine.widthPx = value
+                        saveSettings()
+                        previewTimer.restart()
+                    }
+                }
+                Label {
+                    text: !lineInfo.valid ? (lineInfo.userPlaced ? "one end placed: place the other in Adjust marks"
+                                                                  : "not pinged on the boat: place it in Adjust marks")
+                          : Math.round(lineInfo.lengthM) + " m, " + (lineInfo.userPlaced ? "adjusted" : "as pinged")
+                    color: lineInfo.valid ? "#a0a0a0" : "#F2C356"
                 }
             }
 

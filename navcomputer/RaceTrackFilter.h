@@ -60,6 +60,10 @@ namespace RaceTrackFilter {
     MarkFit fitMark(const std::vector<AisTrack> &tracks, const RoutePoint &mark, double searchRadiusM = 300,
                     double maxGapMin = 10, int minBoats = 3);
 
+    // The line pinged on the boat, or {} if it can't be this race's: the instruments keep the last line pinged,
+    // which may be from another day and another place. Both ends must be within maxFromStartM of the start mark.
+    StartLine plausibleStartLine(const StartLine &pinged, const RoutePoint &start, double maxFromStartM = 1500);
+
     // True if the track follows ownTrack: most of its reports are within maxDistanceM of our position then
     bool isOwnTrack(const AisTrack &track, const std::vector<AisPoint> &ownTrack, double maxDistanceM);
 }

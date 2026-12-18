@@ -5,6 +5,7 @@
 #include <QDir>
 #include "adobe_premiere/PremiereManifest.h"
 #include "movie/MarkCloseUpMaker.h"
+#include "navcomputer/RaceTrackFilter.h"
 #include "RaceTreeModel.h"
 #include "Worker.h"
 #include "navcomputer/NavStats.h"
@@ -1043,8 +1044,73 @@ QJsonObject RaceTreeModel::raceJob(QString *reason) const {
     job["raceEndIdx"] = endIdx;
     job["raceEndUtcMs"] = qint64(m_InstrDataVector[endIdx].utc.getUnixTimeMs());
     job["settings"] = m_project.raceTracks().toJson();
+    job["pingedLine"] = pingedStartLine().toJson();
     if ( reason ) reason->clear();
     return job;
+}
+
+StartLine RaceTreeModel::pingedStartLine() const {
+    const SailedRoute &route = m_project.route();
+    qint64 gun = gunUtcMs();
+    if ( route.isEmpty() || gun < 0 || m_InstrDataVector.empty() )
+        return {};
+    // The epoch at the gun, and the line the instruments had then: they repeat it in every epoch
+    auto it = std::lower_bound(m_InstrDataVector.begin(), m_InstrDataVector.end(), uint64_t(gun),
+                               [](const InstrumentInput &ii, uint64_t utc) { return ii.utc.getUnixTimeMs() < utc; });
+    size_t idx = std::min<size_t>(it - m_InstrDataVector.begin(), m_InstrDataVector.size() - 1);
+    // Look back a minute at most, for an epoch with both ends
+    for ( size_t i = idx + 1; i-- > 0; ) {
+        const InstrumentInput &ii = m_InstrDataVector[i];
+        uint64_t utc = ii.utc.getUnixTimeMs();
+        if ( utc + 60000 < uint64_t(gun) ) break;
+        if ( ii.startLinePortEnd.isValid(utc) && ii.startLineStbdEnd.isValid(utc) ) {
+            StartLine line{ii.startLinePortEnd.getLat(), ii.startLinePortEnd.getLon(),
+                           ii.startLineStbdEnd.getLat(), ii.startLineStbdEnd.getLon()};
+            for ( const auto &p : route.points() ) {
+                if ( p.name == route.startName() )
+                    return RaceTrackFilter::plausibleStartLine(line, p);
+            }
+            return RaceTrackFilter::plausibleStartLine(line, route.points().front());
+        }
+    }
+    return {};
+}
+
+QString RaceTreeModel::startLineName() const {
+    return MarkCloseUpMaker::START_LINE;
+}
+
+QVariantMap RaceTreeModel::startLineInfo() const {
+    StartLine pinged = pingedStartLine();
+    const StartLine &user = m_project.route().startLine();
+    StartLine line = user.over(pinged);
+    auto movedM = [](bool has, double lat, double lon, bool pHas, double pLat, double pLon) {
+        return has && pHas ? SailedRoute::distanceM({"", lat, lon}, {"", pLat, pLon}) : 0.0;
+    };
+    return {{"pinged", pinged.valid()},
+            {"valid", line.valid()},
+            {"lengthM", line.lengthM()},
+            {"hasPort", line.hasPort()},
+            {"hasStbd", line.hasStbd()},
+            {"portMovedM", movedM(user.hasPort(), user.portLat, user.portLon, pinged.hasPort(), pinged.portLat, pinged.portLon)},
+            {"stbdMovedM", movedM(user.hasStbd(), user.stbdLat, user.stbdLon, pinged.hasStbd(), pinged.stbdLat, pinged.stbdLon)},
+            {"userPlaced", !user.empty()}};
+}
+
+void RaceTreeModel::moveStartLineEndToImagePoint(bool port, const QVariantMap &geometry, double fx, double fy) {
+    RoutePoint p = MarkCloseUpMaker::positionAt(QJsonObject::fromVariantMap(geometry), fx, fy);
+    m_project.route().setStartLineEnd(port, p.lat, p.lon);
+    m_project.routeChanged();
+    emit routeChanged();
+    emit isDirtyChanged();
+}
+
+void RaceTreeModel::resetStartLine() {
+    if ( m_project.route().startLine().empty() ) return;
+    m_project.route().resetStartLine();
+    m_project.routeChanged();
+    emit routeChanged();
+    emit isDirtyChanged();
 }
 
 QVariantMap RaceTreeModel::raceTracksInfo() const {

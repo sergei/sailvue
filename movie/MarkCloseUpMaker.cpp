@@ -6,14 +6,31 @@
 static const QColor MARK_COLOR = POLAR_ARM_COLOR;
 
 MarkCloseUpMaker::MarkCloseUpMaker(const SailedRoute &route, const std::string &markName, std::vector<RaceBoat> boats,
-                                   double viewWidthM, int width, int height)
-    : MapAnimation(width, height, 1, 1, 0), m_route(route), m_markName(markName), m_boats(std::move(boats)) {
+                                   double viewWidthM, int width, int height, const StartLine &pingedLine,
+                                   const StartLineStyle &lineStyle)
+    : MapAnimation(width, height, 1, 1, 0), m_route(route), m_markName(markName), m_boats(std::move(boats)),
+      m_pingedLine(pingedLine), m_line(route.startLine().over(pingedLine)), m_lineStyle(lineStyle) {
+    m_lineStyle.show = true;
     QPointF center;
+    const std::string &centerMark = markName == START_LINE ? m_route.startName() : markName;
     for (const auto &p: m_route.points()) {
-        if (p.name == markName) {
+        if (p.name == centerMark) {
             center = WebMercator::toWorld(p.lat, p.lon, 0);
             break;
         }
+    }
+    if (markName == START_LINE) {
+        // The line's middle, or the end that is known
+        if (m_line.valid()) {
+            center = (WebMercator::toWorld(m_line.portLat, m_line.portLon, 0) +
+                      WebMercator::toWorld(m_line.stbdLat, m_line.stbdLon, 0)) / 2;
+        } else if (m_line.hasPort()) {
+            center = WebMercator::toWorld(m_line.portLat, m_line.portLon, 0);
+        } else if (m_line.hasStbd()) {
+            center = WebMercator::toWorld(m_line.stbdLat, m_line.stbdLon, 0);
+        }
+        // The whole line fits, with room around it
+        viewWidthM = std::max(viewWidthM, m_line.lengthM() * 1.6 * width / height);
     }
     // The view is viewWidthM across
     double world0PerM = 256.0 / (40075016.686 * std::cos(WebMercator::yToLat(center.y(), 0) * M_PI / 180));
@@ -82,7 +99,46 @@ QImage MarkCloseUpMaker::frame(int) const {
     font.setPixelSize(int(20 * k));
     font.setBold(true);
     painter.setFont(font);
+
+    // The start line, as the race animation draws it
+    const bool lineView = m_markName == START_LINE;
+    if (m_line.valid()) {
+        drawStartLine(painter, toScreen(m_line.portLat, m_line.portLon), toScreen(m_line.stbdLat, m_line.stbdLon),
+                      m_lineStyle, k);
+    }
+    if (lineView) {
+        const StartLine &user = m_route.startLine();
+        auto end = [&](bool known, double lat, double lon, bool moved, double pLat, double pLon, const char *name) {
+            if (!known) return;
+            QPointF e = toScreen(lat, lon);
+            if (moved) {
+                QPointF g = toScreen(pLat, pLon);
+                painter.setPen(QPen(Qt::white, 2 * k, Qt::DashLine));
+                painter.drawLine(g, e);
+                painter.setPen(QPen(Qt::white, 2.5 * k));
+                painter.drawEllipse(g, 8 * k, 8 * k);
+                drawShadowText(painter, g + QPointF(12 * k, 20 * k), "pinged", Qt::white, k);
+            }
+            drawShadowText(painter, e + QPointF(14 * k, -12 * k), name, MARK_COLOR, k);
+        };
+        // An end is shown as moved when the user placed it away from where it was pinged
+        auto movedPort = user.hasPort() && m_pingedLine.hasPort() &&
+                         (user.portLat != m_pingedLine.portLat || user.portLon != m_pingedLine.portLon);
+        auto movedStbd = user.hasStbd() && m_pingedLine.hasStbd() &&
+                         (user.stbdLat != m_pingedLine.stbdLat || user.stbdLon != m_pingedLine.stbdLon);
+        end(m_line.hasPort(), m_line.portLat, m_line.portLon, movedPort, m_pingedLine.portLat, m_pingedLine.portLon, "Port");
+        end(m_line.hasStbd(), m_line.stbdLat, m_line.stbdLon, movedStbd, m_pingedLine.stbdLat, m_pingedLine.stbdLon, "Stbd");
+        if (m_line.hasPort() != m_line.hasStbd()) {
+            // One end only: show it so the user can place the other
+            QPointF e = m_line.hasPort() ? toScreen(m_line.portLat, m_line.portLon) : toScreen(m_line.stbdLat, m_line.stbdLon);
+            painter.setPen(QPen(Qt::black, 2 * k));
+            painter.setBrush(MARK_COLOR);
+            painter.drawEllipse(e, 7 * k, 7 * k);
+            painter.setBrush(Qt::NoBrush);
+        }
+    }
     for (const auto &p: pts) {
+        if (lineView) break;
         if (p.name != m_markName) continue;
         // Where the GPX had it
         if (p.moved()) {

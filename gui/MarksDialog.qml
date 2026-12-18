@@ -5,6 +5,8 @@ import QtQuick.Controls.Fusion
 
 // Adjust marks: the GPX positions of the marks may be off. Each mark is shown close up with the picked boats'
 // tracks; the user clicks where the boats rounded it, or fits it to the tracks, or puts it back where the GPX had it.
+// The start line is the first entry: its ends were pinged on the boat, if the instruments did, and the user can
+// move either end, or place both when there was no ping.
 Dialog {
     id: marksDialog
     title: "Adjust marks"
@@ -30,7 +32,10 @@ Dialog {
     }
 
     function reload() {
-        marks = raceModel.marks()
+        let line = raceModel.startLineInfo()
+        line.name = raceModel.startLineName()
+        line.isLine = true
+        marks = [line].concat(raceModel.marks())
     }
 
     function requestPreview() {
@@ -42,6 +47,13 @@ Dialog {
     }
 
     function markStatus(m) {
+        if ( m.isLine ) {
+            if ( !m.valid )
+                return m.hasPort || m.hasStbd ? "place the other end" : "not pinged: click to place"
+            let moved = Math.max(m.portMovedM, m.stbdMovedM)
+            if ( !m.pinged ) return Math.round(m.lengthM) + " m, placed by hand"
+            return Math.round(m.lengthM) + " m, " + (moved > 0.5 ? "end moved " + Math.round(moved) + " m" : "as pinged")
+        }
         if ( !m.moved ) return "GPX position"
         return "moved " + Math.round(m.movedM) + " m"
     }
@@ -88,7 +100,11 @@ Dialog {
                     highlighted: index === current
                     contentItem: ColumnLayout {
                         Label { text: modelData.name + (modelData.isStart ? "  (start / finish)" : ""); font.bold: true }
-                        Label { text: markStatus(modelData); color: modelData.moved ? "#F2C356" : "#a0a0a0" }
+                        Label {
+                            text: markStatus(modelData)
+                            color: (modelData.isLine ? modelData.userPlaced || !modelData.valid : modelData.moved)
+                                   ? "#F2C356" : "#a0a0a0"
+                        }
                     }
                     onClicked: {
                         current = index
@@ -102,7 +118,14 @@ Dialog {
             Layout.alignment: Qt.AlignTop
 
             Label {
+                visible: currentMark === null || !currentMark.isLine
                 text: "Click where the mark is: the boats turn around it. The dots are the AIS reports."
+            }
+            RowLayout {
+                visible: currentMark !== null && currentMark.isLine === true
+                Label { text: "Click to place the" }
+                RadioButton { id: portEnd; text: "port end (pin)"; checked: true }
+                RadioButton { id: stbdEnd; text: "starboard end (committee boat)" }
             }
             Image {
                 id: closeUp
@@ -124,8 +147,17 @@ Dialog {
                     enabled: geometry !== null && !waiting
                     cursorShape: Qt.CrossCursor
                     onClicked: function (mouse) {
-                        raceModel.moveMarkToImagePoint(currentMark.name, geometry, mouse.x / width, mouse.y / height)
-                        reload()
+                        if ( currentMark.isLine ) {
+                            raceModel.moveStartLineEndToImagePoint(portEnd.checked, geometry, mouse.x / width, mouse.y / height)
+                            reload()
+                            // Placing a line by hand: the other end next
+                            let line = marks[0]
+                            if ( portEnd.checked && !line.hasStbd ) stbdEnd.checked = true
+                            else if ( stbdEnd.checked && !line.hasPort ) portEnd.checked = true
+                        } else {
+                            raceModel.moveMarkToImagePoint(currentMark.name, geometry, mouse.x / width, mouse.y / height)
+                            reload()
+                        }
                         requestPreview()
                     }
                 }
@@ -146,9 +178,9 @@ Dialog {
                 Item { Layout.fillWidth: true }
                 Button {
                     text: "Fit to tracks"
-                    enabled: currentMark !== null && !currentMark.isStart && !waiting
+                    enabled: currentMark !== null && !currentMark.isStart && !currentMark.isLine && !waiting
                     ToolTip.visible: hovered
-                    ToolTip.text: currentMark !== null && currentMark.isStart
+                    ToolTip.text: currentMark !== null && (currentMark.isStart || currentMark.isLine)
                                   ? "The start and finish are lines: place it by hand"
                                   : "Move the mark to where the picked boats rounded it"
                     onClicked: {
@@ -158,10 +190,14 @@ Dialog {
                     }
                 }
                 Button {
-                    text: "Reset to GPX"
-                    enabled: currentMark !== null && currentMark.moved && !waiting
+                    text: currentMark !== null && currentMark.isLine ? (currentMark.pinged ? "Reset to pinged" : "Clear")
+                                                                     : "Reset to GPX"
+                    enabled: currentMark !== null && (currentMark.isLine ? currentMark.userPlaced : currentMark.moved) && !waiting
                     onClicked: {
-                        raceModel.resetMark(currentMark.name)
+                        if ( currentMark.isLine )
+                            raceModel.resetStartLine()
+                        else
+                            raceModel.resetMark(currentMark.name)
                         reload()
                         requestPreview()
                     }

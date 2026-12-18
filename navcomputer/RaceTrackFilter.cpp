@@ -171,6 +171,17 @@ MarkFit fitMark(const std::vector<AisTrack> &tracks, const RoutePoint &mark, dou
     return fit;
 }
 
+StartLine plausibleStartLine(const StartLine &pinged, const RoutePoint &start, double maxFromStartM) {
+    if (!pinged.valid()) return {};
+    double len = pinged.lengthM();
+    if (len < 10 || len > 5000) return {};
+    if (SailedRoute::distanceM({"", pinged.portLat, pinged.portLon}, start) > maxFromStartM ||
+        SailedRoute::distanceM({"", pinged.stbdLat, pinged.stbdLon}, start) > maxFromStartM) {
+        return {};
+    }
+    return pinged;
+}
+
 bool isOwnTrack(const AisTrack &track, const std::vector<AisPoint> &ownTrack, double maxDistanceM) {
     if (ownTrack.size() < 2 || track.points.empty()) return false;
     AisTrack own{0, "", -1, ownTrack};
