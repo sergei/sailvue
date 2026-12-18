@@ -23,9 +23,16 @@ public:
     bool loadMap(MapSource &source, const std::function<bool(int, int)> &progress = {});
 
     [[nodiscard]] QImage frame(int idx) const override;
+    // From the gun to the boat's arrival at the finish at the VMC; none without a gun
+    [[nodiscard]] std::pair<int64_t, int64_t> currentsWindow() const override;
+    // Time of the currents in frame idx: the gun until the boat leaves, then the boat's time at the VMC
+    [[nodiscard]] int64_t currentsUtcAt(int idx) const override;
 
     // Where the clip goes in the produce folder
     static std::filesystem::path clipPath(const std::filesystem::path &produceFolder);
+
+protected:
+    [[nodiscard]] QTransform transformAt(int idx) const override;
 
 private:
     struct Camera {
@@ -37,6 +44,7 @@ private:
     [[nodiscard]] QPointF smoothedPositionAt(double p) const;
     [[nodiscard]] QPointF clampCenter(QPointF center, double scale) const;
     [[nodiscard]] Camera cameraAt(double u, double &progress) const;
+    [[nodiscard]] double clipFraction(int idx) const;
     void drawOverlay(QPainter &painter, const QTransform &t, double progress, double u) const;
 
     SailedRoute m_route;

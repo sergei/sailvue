@@ -5,6 +5,7 @@
 #include <QDir>
 #include "adobe_premiere/PremiereManifest.h"
 #include "movie/MarkCloseUpMaker.h"
+#include "movie/CurrentSource.h"
 #include "navcomputer/RaceTrackFilter.h"
 #include "RaceTreeModel.h"
 #include "Worker.h"
@@ -174,6 +175,8 @@ RaceTreeModel::RaceTreeModel(QObject *parent)
     connect(this, &RaceTreeModel::previewRouteAnimationSignal, worker, &Worker::previewRouteAnimation);
     connect(this, &RaceTreeModel::makeRouteAnimationSignal, worker, &Worker::makeRouteAnimation);
     connect(worker, &Worker::routePreviewReady, this, &RaceTreeModel::routePreviewReady);
+    connect(this, &RaceTreeModel::downloadCurrentsSignal, worker, &Worker::downloadCurrents);
+    connect(worker, &Worker::currentsDownloaded, this, &RaceTreeModel::currentsDownloaded);
     connect(this, &RaceTreeModel::findRaceTracksSignal, worker, &Worker::findRaceTracks);
     connect(this, &RaceTreeModel::previewRaceAnimationSignal, worker, &Worker::previewRaceAnimation);
     connect(this, &RaceTreeModel::makeRaceAnimationSignal, worker, &Worker::makeRaceAnimation);
@@ -932,7 +935,7 @@ void RaceTreeModel::exportToPremiere(const QString &produceFolder, const QString
     }
     emit exportPremiere(produceFolder, prprojFile, polarPath(), cameraUtcOffsetMs(), projectName(),
                         qint64(m_pCurrentRace->getStartIdx()), qint64(m_pCurrentRace->getEndIdx()),
-                        m_project.route().toJson(),
+                        routeJob(),
                         m_project.raceTracks().boats.empty() ? QJsonObject() : raceJob());
 }
 
@@ -995,14 +998,50 @@ void RaceTreeModel::setRouteAnimation(double durationSec, double rotationDeg) {
         emit isDirtyChanged();
 }
 
+void RaceTreeModel::setRouteCurrents(const QVariantMap &style) {
+    CurrentStyle s = CurrentStyle::fromJson(QJsonObject::fromVariantMap(style));
+    if ( s == m_project.route().animation().currents ) return;
+    m_project.route().animation().currents = s;
+    m_project.routeChanged();
+    emit routeChanged();
+    emit isDirtyChanged();
+}
+
+QJsonObject RaceTreeModel::routeJob() const {
+    QJsonObject job = m_project.route().toJson();
+    job["gunUtcMs"] = gunUtcMs();
+    return job;
+}
+
 void RaceTreeModel::previewRouteAnimation() {
     // A new file name each time, so QML's Image doesn't show a cached preview
     QString png = QDir::temp().filePath(QString("sailvue-route-preview-%1.png").arg(++m_previewCount));
-    emit previewRouteAnimationSignal(m_project.route().toJson(), png);
+    emit previewRouteAnimationSignal(routeJob(), png);
 }
 
 void RaceTreeModel::makeRouteAnimation(const QString &produceFolder) {
-    emit makeRouteAnimationSignal(produceFolder, m_project.route().toJson());
+    emit makeRouteAnimationSignal(produceFolder, routeJob());
+}
+
+QString RaceTreeModel::tidetechApiKey() const {
+    return QString::fromStdString(CurrentSource::apiKey());
+}
+
+void RaceTreeModel::setTidetechApiKey(const QString &key) {
+    CurrentSource::setApiKey(key.toStdString());
+}
+
+QString RaceTreeModel::currentsArchive() const {
+    auto dir = CurrentSource::archiveDir();
+    return dir.empty() ? QString() : QUrl::fromLocalFile(QString::fromStdString(dir.string())).toString();
+}
+
+void RaceTreeModel::setCurrentsArchive(const QString &folderUrl) {
+    CurrentSource::setArchiveDir(QUrl(folderUrl).toLocalFile().toStdString());
+}
+
+void RaceTreeModel::downloadCurrents() {
+    emit downloadCurrentsSignal(m_project.route().toJson());
 }
 
 QVariantMap RaceTreeModel::route() const {
@@ -1016,7 +1055,9 @@ QVariantMap RaceTreeModel::route() const {
             {"startName", QString::fromStdString(r.startName())},
             {"points", points},
             {"durationSec", r.animation().durationSec},
-            {"rotationDeg", r.animation().rotationDeg}};
+            {"rotationDeg", r.animation().rotationDeg},
+            {"currents", r.animation().currents.toJson().toVariantMap()},
+            {"hasGun", gunUtcMs() >= 0}};
 }
 
 QJsonObject RaceTreeModel::raceJob(QString *reason) const {

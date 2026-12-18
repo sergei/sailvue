@@ -102,6 +102,27 @@ bool MapAnimation::loadMosaic(MapSource &source, double maxScale, const std::fun
     return !stopped;
 }
 
+GeoBounds MapAnimation::area() const {
+    QPolygonF corners;
+    corners << fromRotated(m_overviewRot.topLeft()) << fromRotated(m_overviewRot.topRight())
+            << fromRotated(m_overviewRot.bottomRight()) << fromRotated(m_overviewRot.bottomLeft());
+    QRectF r = corners.boundingRect();
+    return {WebMercator::yToLat(r.bottom(), 0), WebMercator::yToLat(r.top(), 0),
+            WebMercator::xToLon(r.left(), 0), WebMercator::xToLon(r.right(), 0)};
+}
+
+void MapAnimation::setCurrents(std::shared_ptr<const CurrentField> field, const CurrentStyle &style) {
+    m_currents.reset();
+    if (!style.show || !field || field->empty()) return;
+    m_currents = std::make_unique<CurrentParticles>(
+        std::move(field), style, m_width, m_height, m_fps,
+        [this](int idx) { return CurrentParticles::View{transformAt(idx), currentsUtcAt(idx)}; });
+}
+
+void MapAnimation::drawCurrents(QPainter &painter, int idx) const {
+    if (m_currents) m_currents->draw(painter, idx);
+}
+
 void MapAnimation::makeVignette() {
     const int W = m_width, H = m_height;
     m_vignette = QImage(W, H, QImage::Format_ARGB32_Premultiplied);
@@ -149,7 +170,9 @@ void MapAnimation::drawCredit(QPainter &painter) const {
     creditFont.setPixelSize(int(18 * k));
     painter.setFont(creditFont);
     QRectF box(0, 0, m_width - 20 * k, m_height - 12 * k);
-    drawShadowText(painter, {}, QString::fromStdString(m_attribution), QColor(255, 255, 255, 200), k / 2,
+    std::string credit = m_attribution;
+    if (m_currents) credit += std::string(credit.empty() ? "" : " · ") + CurrentSource::ATTRIBUTION;
+    drawShadowText(painter, {}, QString::fromStdString(credit), QColor(255, 255, 255, 200), k / 2,
                    Qt::AlignRight | Qt::AlignBottom, box);
 }
 

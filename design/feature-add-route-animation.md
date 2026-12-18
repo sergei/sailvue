@@ -43,6 +43,13 @@ When the user selects this menu entry, the application will create the clip that
 - GPX parsing, start handling, JSON round trip, distance and bearing; tile maths; missing tiles; frames, a full render and a stopped render.
 - The renders use the tiles in `test/data/route/tiles`, so they run without network. Fetch them again with `SAILVUE_FETCH_TILES=1`. Frames are written to `test/overlays_route` for a visual check.
 
+**Tidal currents** (see "Currents animation" in `design/feature-race-animation.md` for the data and the particles)
+- The same "Tidal currents" section as the race tracks dialog, saved with the route as `animation.currents`.
+- The route clip has no race time, so it takes the currents a boat would meet leaving at the gun (the start
+  chapter of the current race) and making 5 kn VMC along the course: the gun while the camera shows the course
+  and zooms in, the boat's time at 5 kn while it flies along the legs, its finish time in the zoom out.
+  Without a start chapter there are no currents, and the dialog says so.
+- The particles stay on the water as the camera pans and zooms; new ones appear wherever it looks.
+
 ## Later (separate features)
-- Draw the boat's actual track over the route.
 - A worldwide imagery source.

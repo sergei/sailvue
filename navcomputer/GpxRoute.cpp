@@ -120,6 +120,7 @@ QJsonObject SailedRoute::toJson() const {
     QJsonObject anim;
     anim["durationSec"] = m_animation.durationSec;
     anim["rotationDeg"] = m_animation.rotationDeg;
+    anim["currents"] = m_animation.currents.toJson();
     json["animation"] = anim;
     if (!m_startLine.empty()) json["startLine"] = m_startLine.toJson();
     return json;
@@ -141,6 +142,8 @@ SailedRoute SailedRoute::fromJson(const QJsonObject &json) {
     QJsonObject anim = json["animation"].toObject();
     r.m_animation.durationSec = anim["durationSec"].toDouble(r.m_animation.durationSec);
     r.m_animation.rotationDeg = anim["rotationDeg"].toDouble(r.m_animation.rotationDeg);
+    // Optional: routes saved before the currents have none
+    r.m_animation.currents = CurrentStyle::fromJson(anim["currents"].toObject());
     r.m_startLine = StartLine::fromJson(json["startLine"].toObject());
     return r;
 }

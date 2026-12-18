@@ -37,6 +37,7 @@ struct RaceAnimationParams {
     double maxGapMin = 10;       // A boat is hidden in longer gaps between AIS reports
     StartLine startLine;         // Drawn when valid
     StartLineStyle startLineStyle;
+    CurrentStyle currents;
 };
 
 // The start line between its screen ends, as styled; k scales the width (1 at 1080p)
@@ -54,8 +55,14 @@ public:
     [[nodiscard]] QImage frame(int idx) const override;
     // Race time shown in frame idx
     [[nodiscard]] int64_t utcAt(int idx) const;
+    [[nodiscard]] std::pair<int64_t, int64_t> currentsWindow() const override {
+        return {m_params.startUtcMs, m_params.endUtcMs};
+    }
 
     static std::filesystem::path clipPath(const std::filesystem::path &produceFolder);
+
+protected:
+    [[nodiscard]] int64_t currentsUtcAt(int idx) const override { return utcAt(idx); }
 
 private:
     void drawCourse(QPainter &painter, const QTransform &t) const;

@@ -3,6 +3,7 @@
 
 #include <filesystem>
 #include <functional>
+#include <memory>
 #include <string>
 #include <vector>
 #include <QImage>
@@ -11,6 +12,8 @@
 #include <QRectF>
 #include <QTransform>
 #include "MapSource.h"
+#include "CurrentParticles.h"
+#include "CurrentSource.h"
 #include "ffmpeg/FFMpeg.h"
 
 // What the clips drawn on satellite imagery share: the overview framing of an area turned so that
@@ -30,6 +33,14 @@ public:
 
     [[nodiscard]] const MapMosaic &mosaic() const { return m_mosaic; }
 
+    // Area the clip can show, in degrees: what the currents are needed for
+    [[nodiscard]] GeoBounds area() const;
+    // Time span of the clip's currents; from > to when the clip has none
+    [[nodiscard]] virtual std::pair<int64_t, int64_t> currentsWindow() const { return {1, 0}; }
+    // Draws particles drifting with the current, as styled. A null or empty field: none.
+    void setCurrents(std::shared_ptr<const CurrentField> field, const CurrentStyle &style);
+    [[nodiscard]] bool hasCurrents() const { return m_currents != nullptr; }
+
     static const QColor WATER_COLOR;
 
 protected:
@@ -46,6 +57,11 @@ protected:
 
     // Water, imagery and vignette
     void drawMap(QPainter &painter, const QTransform &t) const;
+    // The current particles of frame idx, if any
+    void drawCurrents(QPainter &painter, int idx) const;
+    // What frame idx shows: world0 -> output pixels, and the time of its currents
+    [[nodiscard]] virtual QTransform transformAt(int idx) const { return transformFor(m_overviewCenter, m_overviewScale); }
+    [[nodiscard]] virtual int64_t currentsUtcAt(int idx) const { return 0; }
     void drawCredit(QPainter &painter) const;
     static void drawShadowText(QPainter &painter, const QPointF &pos, const QString &text, const QColor &color,
                                double k, int flags = 0, const QRectF &box = {});
@@ -71,6 +87,7 @@ private:
     QRectF m_mosaicRect0;   // Mosaic area in world0
     QImage m_vignette;
     std::string m_attribution;
+    std::unique_ptr<CurrentParticles> m_currents;
 };
 
 #endif //SAILVUE_MAPANIMATION_H

@@ -115,9 +115,32 @@ RouteAnimationMaker::Camera RouteAnimationMaker::cameraAt(double u, double &prog
     return m_overview;
 }
 
-QImage RouteAnimationMaker::frame(int idx) const {
+double RouteAnimationMaker::clipFraction(int idx) const {
     const int N = frameCount();
-    double u = double(std::clamp(idx, 0, N - 1)) / (N - 1);
+    return double(std::clamp(idx, 0, N - 1)) / (N - 1);
+}
+
+QTransform RouteAnimationMaker::transformAt(int idx) const {
+    double progress = 0;
+    Camera cam = cameraAt(clipFraction(idx), progress);
+    return transformFor(cam.center, cam.scale);
+}
+
+std::pair<int64_t, int64_t> RouteAnimationMaker::currentsWindow() const {
+    if (m_params.gunUtcMs < 0 || m_params.vmcKn <= 0) return {1, 0};
+    return {m_params.gunUtcMs, m_params.gunUtcMs + int64_t(std::llround(m_totalDistM / (m_params.vmcKn * 1852 / 3600) * 1000))};
+}
+
+int64_t RouteAnimationMaker::currentsUtcAt(int idx) const {
+    auto [from, to] = currentsWindow();
+    if (from > to) return 0;
+    double progress = 0;
+    cameraAt(clipFraction(idx), progress);
+    return from + int64_t(std::llround(progress * double(to - from)));
+}
+
+QImage RouteAnimationMaker::frame(int idx) const {
+    double u = clipFraction(idx);
     double progress = 0;
     Camera cam = cameraAt(u, progress);
     QTransform t = transformFor(cam.center, cam.scale);
@@ -127,6 +150,7 @@ QImage RouteAnimationMaker::frame(int idx) const {
     painter.setRenderHint(QPainter::SmoothPixmapTransform);
     painter.setRenderHint(QPainter::Antialiasing);
     drawMap(painter, t);
+    drawCurrents(painter, idx);
     drawOverlay(painter, t, progress, u);
     painter.end();
     return img;

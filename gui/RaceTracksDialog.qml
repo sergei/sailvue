@@ -15,7 +15,19 @@ Dialog {
 
     required property var raceModel
 
-    standardButtons: Dialog.Close
+    // Render in the footer, so it shows however tall the content is
+    footer: DialogButtonBox {
+        Button {
+            text: "Render..."
+            enabled: !busy && allBoats.length > 0
+            DialogButtonBox.buttonRole: DialogButtonBox.ActionRole
+            onClicked: produceFolderDialog.open()
+        }
+        Button {
+            text: "Close"
+            DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
+        }
+    }
 
     // RaceTracksSettings as JSON, saved in the project on every change
     property var settings: ({})
@@ -42,6 +54,7 @@ Dialog {
         ownName.text = settings.ownName
         lineWidth.value = Math.round(settings.startLine.widthPx)
         lineInfo = raceModel.startLineInfo()
+        currents.load(settings.currents)
         groupsChanged()
         if ( !info.canCreate ) {
             status.text = info.reason
@@ -228,7 +241,17 @@ Dialog {
         }
     }
 
+    // Scrolls when the window is too short for it
+    ScrollView {
+        id: scroll
+        clip: true
+        contentWidth: content.implicitWidth
+        contentHeight: content.implicitHeight
+        implicitWidth: content.implicitWidth + 16   // Room for the scroll bar
+        implicitHeight: Math.min(content.implicitHeight, Overlay.overlay ? Overlay.overlay.height - 160 : 800)
+
     RowLayout {
+        id: content
         spacing: 16
 
         // ---- Boats ----
@@ -483,6 +506,17 @@ Dialog {
                 }
             }
 
+            CurrentsSettings {
+                id: currents
+                raceModel: raceTracksDialog.raceModel
+                onEdited: function (style) {
+                    settings.currents = style
+                    saveSettings()
+                    previewTimer.restart()
+                }
+                onDownloaded: previewTimer.restart()
+            }
+
             Image {
                 id: preview
                 Layout.topMargin: 8
@@ -529,13 +563,8 @@ Dialog {
                         previewTimer.restart()
                     }
                 }
-                Item { Layout.fillWidth: true }
-                Button {
-                    text: "Render..."
-                    enabled: !busy && allBoats.length > 0
-                    onClicked: produceFolderDialog.open()
-                }
             }
         }
+    }
     }
 }

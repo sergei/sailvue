@@ -112,6 +112,57 @@ TEST_F(RouteAnimationTest, RenderWritesMov) {
     EXPECT_FALSE(fs::exists(produce / "30-ROUTE" / "route.mov.part"));
 }
 
+TEST_F(RouteAnimationTest, CurrentsTimedByVmc) {
+    RouteAnimationMaker noGun(m_route, m_params);
+    auto [nf, nt] = noGun.currentsWindow();
+    EXPECT_GT(nf, nt);   // No gun: no currents
+
+    m_params.gunUtcMs = 1797192300000;
+    m_params.vmcKn = 5;
+    RouteAnimationMaker maker(m_route, m_params);
+    double distM = 0;
+    for (size_t i = 1; i < m_route.points().size(); i++)
+        distM += SailedRoute::distanceM(m_route.points()[i - 1], m_route.points()[i]);
+    auto [from, to] = maker.currentsWindow();
+    EXPECT_EQ(from, m_params.gunUtcMs);
+    EXPECT_NEAR(double(to - from), distM / (5 * 1852.0 / 3600) * 1000, 1);
+    // The gun while the camera shows the course and zooms in, the finish at the end
+    EXPECT_EQ(maker.currentsUtcAt(0), from);
+    EXPECT_EQ(maker.currentsUtcAt(maker.frameCount() - 1), to);
+    for (int i = 1; i < maker.frameCount(); i++) EXPECT_GE(maker.currentsUtcAt(i), maker.currentsUtcAt(i - 1));
+    EXPECT_GT(maker.currentsUtcAt(maker.frameCount() / 2), from);
+    EXPECT_LT(maker.currentsUtcAt(maker.frameCount() / 2), to);
+}
+
+TEST_F(RouteAnimationTest, DrawsCurrents) {
+    UsgsImagerySource source(TILE_FIXTURE_DIR);
+    source.setOffline(true);
+    m_params.gunUtcMs = 1797192300000;
+    m_params.currents.show = true;
+    RouteAnimationMaker maker(m_route, m_params);
+    auto [from, to] = maker.currentsWindow();
+
+    std::vector<Grib1Message> messages;
+    std::string error;
+    ASSERT_TRUE(Grib1::read("data/currents/san-francisco-currents.grb", messages, error)) << error;
+    auto field = std::make_shared<CurrentField>();
+    GeoBounds a = maker.area();
+    field->add(messages, a.latS, a.latN, a.lonW, a.lonE, messages.front().validUtcMs, messages.back().validUtcMs);
+    field->shiftTime(from - field->firstUtcMs());   // The fixture's day laid over the race
+    maker.setCurrents(field, m_params.currents);
+    ASSERT_TRUE(maker.hasCurrents());
+    maker.loadMap(source);
+
+    RouteAnimationMaker plain(m_route, m_params);
+    plain.loadMap(source);
+    for (int idx: {0, 12, 18, 29}) {
+        QImage img = maker.frame(idx);
+        EXPECT_NE(img, plain.frame(idx));
+        fs::path png = fs::path(ROUTE_OUT_DIR) / ("currents_frame_" + std::to_string(idx) + ".png");
+        EXPECT_TRUE(img.save(QString::fromStdString(png.string())));
+    }
+}
+
 class StopAtOnce : public FfmpegProgressListener {
 public:
     bool ffmpegProgress(uint64_t) override { return true; }

@@ -14,6 +14,15 @@ This feature creates the clip showing the sailboat race.
 - User should also be able to assign the colors to the different groups of the boats. 
 - The color for the main track should be selected separatly and be orange by default. 
 
+### Currents animation
+The chart should have an overlay showing tidal currents. The currents should be shown as moving particles.
+The source of these currents should be the GRIB files downloaded from https://tidetechmarinedata.com/
+The grib file can be downloaded using the request like that:
+```
+https://api.tidetech.org/v1/dataset/san-francisco-currents/data/?api_key=${API_KEY}" 
+```
+The API key is located in keys/tidetech-key.txt (gitigonred)
+
 ## Decisions made
 - One gun for all boats, but fleets start at different times: a boat counts as started if it leaves the start
   between gun − 15 min and gun + 30 min (both editable in the dialog, saved in the project).
@@ -94,3 +103,52 @@ YRA-16 140 m west of where the GPX put them. "Adjust marks..." in the race track
 - The race tracks dialog sets whether the line is shown, its color with transparency, and its width (pixels at
   1080p), saved in `raceTracks.startLine`. The race animation draws the line with the pin as a round end and the
   committee boat as a square, under the boats, and frames it with the course.
+
+### Currents animation (race and route clips)
+
+**The data** (`movie/CurrentSource`, `navcomputer/CurrentField`)
+- The key in `keys/tidetech-key.txt` works only with Tidetech's v1 API. v2 takes a date range and an area but needs
+  a key and a secret, and the site doesn't give out a secret. v1 returns only the latest forecast of a model: one
+  GRIB1 file of about 100 MB, from 00:00 UTC today for 5 days in 30 min steps (u and v current in m/s, 0.001°
+  grid, land masked by the bitmap). It needs `file_format=grb` and has no date or area choice. A past race can't be
+  fetched, so every download is kept: its messages are split by UTC day into
+  `.../Caches/.../currents/<dataset>/<YYYY-MM-DD>.grb`, and a newer download replaces the days it covers.
+  **Download the currents on race day** (or up to four days before).
+- Past races: the forecast archive folder (default `~/currents`, "Forecast archive" in the dialog, QSettings
+  `currentsArchiveDir`) holds whole daily forecasts downloaded earlier, named `<dataset>-YYYY-MM-DD-HH.grb` by the
+  day they were issued. They are read in place, not copied: a clip takes the newest forecast issued on or before
+  its day that covers it, and only that window's steps are decoded. The YRA mid-winter race 2 (2026-12-13) takes
+  `san-francisco-currents-2026-12-12-11.grb`. A file cut off by an interrupted download gives the messages before
+  the cut. Without a key or a dataset list (offline) the model is the one named in the archive files.
+- Order: the day cache, then the archive, then a download when the clip falls in today's forecast.
+- The model is the finest of the "Currents" datasets in `/v1/metadata/` (list cached for a week) whose extent
+  contains the course (`san-francisco-currents` for the bay).
+- A small GRIB1 decoder of our own (regular lat/lon grid, simple packing, bitmap), so there is no library to
+  bundle. `CurrentField` keeps only the clip's area and steps, and interpolates bilinearly in space and linearly in
+  time. A cell with a land corner gives no current, and so does a time more than an hour outside the steps.
+- When the cache doesn't cover the clip, rendering or previewing downloads the forecast first. That happens only if
+  the clip falls in today's forecast, the key is set, and the last download is over 3 hours old. Otherwise the
+  dialog says why there are no currents.
+- The API key is an app setting (QSettings `tidetechApiKey`, else `SAILVUE_TIDETECH_KEY`), set in the dialog.
+
+**The particles** (`movie/CurrentParticles`, shared through `movie/MapAnimation`)
+- 1400 particles at 1080p (times the density) live on the map, drift with the current, and fade in and out over
+  1.5–4 s with a 10-frame trail. Each one is as opaque as the current is strong (full from 0.7 m/s), so slack
+  water is faint. They are drawn over the imagery, under the course and the boats.
+- Their speed on screen is the current's speed times 70 px/s per m/s at 1080p (times the speed setting). It doesn't
+  follow the clip's time compression or the zoom: true drift would be a blur in a compressed race and still in a
+  wide view.
+- Frames are simulated in order from a fixed seed, so a preview of any frame and the render match.
+- "Currents: Tidetech" is added to the credit.
+- "Tidal currents" in the race tracks dialog: show (off by default), color with transparency, density, speed,
+  API key, "Download forecast". Saved as `raceTracks.currents`, and old projects open without it. The race clip
+  uses the race time of each frame.
+
+**Tests** (`test_currents.cpp`, plus `DrawsCurrents` in the race and route tests)
+- `test/data/currents/san-francisco-currents.grb`: the first 2 hours (4 steps) of a real forecast, full grid.
+  `SAILVUE_FETCH_CURRENTS=1` fetches it again through the whole download path (needs `keys/tidetech-key.txt`).
+- Decoding, interpolation, land, cutting to an area, the day cache, the archive (newest forecast before the
+  clip, truncated files), style JSON, particle determinism. `CurrentsFromTheArchive` renders the real race with
+  its own currents from `~/currents` when it is on the machine (`archive_currents_frame_*.png`), skipped otherwise. The race
+  and route frames lay the fixture's day over the race and go to `test/overlays_race` and `test/overlays_route`
+  (`currents_frame_*.png`).
