@@ -134,7 +134,8 @@ TEST_F(PremiereManifestTest, WriteJson) {
     QFile f(QString::fromStdString(jsonFile.string()));
     ASSERT_TRUE(f.open(QIODevice::ReadOnly));
     auto root = QJsonDocument::fromJson(f.readAll()).object();
-    EXPECT_EQ(root["version"].toInt(), 1);
+    EXPECT_EQ(root["version"].toInt(), 2);
+    EXPECT_FALSE(root.contains("cut"));
     EXPECT_EQ(root["sailvueProject"].toString(), "/p/project.json");
     auto jc = root["clips"].toArray()[0].toObject();
     EXPECT_TRUE(jc["overlay"].isNull());

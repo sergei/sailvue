@@ -296,6 +296,83 @@ $._PPP_={
 			(warnings.length ? '\n\nWarnings:\n' + warnings.join('\n') : ''));
 	},
 
+	// Places the span [inSec, outSec) of a project item on the track at t, through the item's in and out
+	// points, which are cleared again so the bin item stays whole. Returns the track item, or null.
+	placePiece : function (track, item, inSec, outSec, t) {
+		item.setInPoint(inSec, 4);    // 4: video and audio
+		item.setOutPoint(outSec, 4);
+		track.overwriteClip(item, t);
+		item.clearInPoint();
+		item.clearOutPoint();
+		return $._PPP_.findTrackItem(track, item, t);
+	},
+
+	// The first cut of manifest version 2: the pieces of "cut" one after another from t. Race pieces are spans
+	// of race.mov; camera pieces are spans of a camera clip, with the same span of its overlay and pilot clip.
+	// Returns where the cut ends.
+	buildRaceCut : function (manifest, v1, overlayTrack, pilotTrack, insvBin, pilotBin, overlayBin, t, warn) {
+		var raceBin = $._PPP_.getOrCreateBinByPath('10-FOOTAGE/35-RACE');
+		var raceItem = $._PPP_.getOrImportItem(manifest.race, raceBin);
+		if (!raceItem) { warn('Cannot import ' + manifest.race); }
+		if (raceItem) {
+			// A clip marker on each leg of race.mov, "> " and where the leg begins: it shows on its piece
+			var legMarkers = [];
+			for (var r = 0; r < manifest.cut.length; r++) {
+				var leg = manifest.cut[r].race;
+				if (leg && leg.marker) {
+					legMarkers.push({name: leg.marker, inMs: leg.inSec * 1000, outMs: leg.outSec * 1000,
+						type: 0, uuid: '', chapterClipFileName: ''});
+				}
+			}
+			$._PPP_.setChapterMarkers(raceItem, legMarkers);
+		}
+		var items = [];   // Per clip index: {insv, overlay, pilot}, imported on first use
+		function clipItems(c) {
+			if (items[c]) { return items[c]; }
+			var clip = manifest.clips[c];
+			var it = {insv: $._PPP_.getOrImportItem(clip.path, insvBin), overlay: null, pilot: null};
+			if (!it.insv) { warn('Cannot import ' + clip.path); }
+			if (clip.overlay) {
+				it.overlay = $._PPP_.getOrImportItem(clip.overlay, overlayBin);
+				if (it.overlay) { $._PPP_.setChapterMarkers(it.overlay, clip.markers); }
+				else { warn('Cannot import ' + clip.overlay); }
+			} else { warn('No overlay for ' + clip.path); }
+			if (clip.pilot) {
+				it.pilot = $._PPP_.getOrImportItem(clip.pilot, pilotBin);
+				if (it.pilot) { $._PPP_.setChapterMarkers(it.pilot, clip.markers); }
+				else { warn('Cannot import ' + clip.pilot); }
+			} else { warn('No pilot clip for ' + clip.path); }
+			items[c] = it;
+			return it;
+		}
+
+		for (var i = 0; i < manifest.cut.length; i++) {
+			var piece = manifest.cut[i];
+			if (piece.race) {
+				if (!raceItem) { continue; }
+				var raceTi = $._PPP_.placePiece(v1, raceItem, piece.race.inSec, piece.race.outSec, t);
+				if (raceTi) { t = raceTi.end.seconds; }
+				else { warn('Cannot find ' + manifest.race + ' on V1 after insert'); }
+				continue;
+			}
+			var cam = piece.camera;
+			var clip = manifest.clips[cam.clip];
+			var it = clipItems(cam.clip);
+			if (!it.insv) { continue; }
+			var inSec = cam.inMs / 1000, outSec = cam.outMs / 1000;
+			var v1Item = $._PPP_.placePiece(v1, it.insv, inSec, outSec, t);
+			if (!v1Item) { warn('Cannot find ' + clip.path + ' on V1 after insert'); continue; }
+			$._PPP_.applyReframe(0, v1Item);
+			// Re-read the track item after the QE change, then take its real end
+			v1Item = $._PPP_.findTrackItem(v1, it.insv, t);
+			var next = v1Item ? v1Item.end.seconds : t + (outSec - inSec);
+			if (it.overlay) { $._PPP_.placePiece(overlayTrack, it.overlay, inSec, outSec, t); }
+			if (it.pilot) { $._PPP_.placePiece(pilotTrack, it.pilot, inSec, outSec, t); }
+			t = next;
+		}
+		return t;
+	},
+
 	buildFirstCut : function (manifestPath) {
 		var warnings = [];
 		function warn(s) { warnings.push(s); $._PPP_.updateEventPanel('First cut: ' + s); }
@@ -305,7 +382,8 @@ $._PPP_={
 			if (!mf.open('r')) { throw new Error('Cannot read ' + manifestPath); }
 			var manifest = eval('(' + mf.read() + ')');   // JSON written by sailvue
 			mf.close();
-			if (manifest.version !== 1) { throw new Error('Unsupported manifest version ' + manifest.version); }
+			// 1: whole clips; 2 adds the cut with the race animation in pieces between the mark roundings
+			if (manifest.version !== 1 && manifest.version !== 2) { throw new Error('Unsupported manifest version ' + manifest.version); }
 
 			// Template contract
 			var seq = null;
@@ -364,6 +442,10 @@ $._PPP_={
 					if (routeTrackItem) { t = routeTrackItem.end.seconds; }
 					else { warn('Cannot find ' + manifest.route + ' on V1 after insert'); }
 				} else { warn('Cannot import ' + manifest.route); }
+			}
+			if (manifest.cut && manifest.cut.length && manifest.race) {
+				t = $._PPP_.buildRaceCut(manifest, v1, overlayTrack, pilotTrack, insvBin, pilotBin, overlayBin, t, warn);
+				return 'OK\n' + warnings.join('\n');
 			}
 			// Race animation, if sailvue made one: on V1 after the route animation
 			if (manifest.race) {

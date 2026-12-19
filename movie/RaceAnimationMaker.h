@@ -55,6 +55,12 @@ public:
     [[nodiscard]] QImage frame(int idx) const override;
     // Race time shown in frame idx
     [[nodiscard]] int64_t utcAt(int idx) const;
+    // Where race time utcMs is shown in the clip, in seconds from its start: the inverse of utcAt. Times
+    // before the start or after the end are where the clip holds on them, its first and last race frames.
+    [[nodiscard]] double clipSecAt(int64_t utcMs) const;
+    [[nodiscard]] double clipDurationSec() const { return frameCount() / m_fps; }
+    [[nodiscard]] int64_t startUtcMs() const { return m_params.startUtcMs; }
+    [[nodiscard]] int64_t endUtcMs() const { return m_params.endUtcMs; }
     [[nodiscard]] std::pair<int64_t, int64_t> currentsWindow() const override {
         return {m_params.startUtcMs, m_params.endUtcMs};
     }

@@ -162,7 +162,7 @@ set (NAV_SRC
         magnetic/wmm.c
         magnetic/GeomagnetismLibrary.c
         magnetic/mem_file.c
-        adobe_premiere/PremiereManifest.cpp adobe_premiere/PremiereManifest.h Insta360/Insta360.cpp Insta360/Insta360.h cameras/CameraBase.cpp cameras/CameraBase.h
+        adobe_premiere/PremiereManifest.cpp adobe_premiere/PremiereManifest.h adobe_premiere/PremiereCut.cpp adobe_premiere/PremiereCut.h Insta360/Insta360.cpp Insta360/Insta360.h cameras/CameraBase.cpp cameras/CameraBase.h
         movie/ColorPalette.h)
 
 qt_add_executable(sailvue WIN32 MACOSX_BUNDLE

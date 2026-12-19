@@ -23,6 +23,14 @@ https://api.tidetech.org/v1/dataset/san-francisco-currents/data/?api_key=${API_K
 ```
 The API key is located in keys/tidetech-key.txt (gitigonred)
 
+### Integration with Adobe Premiere Pro
+The sailvue panel must not insert the race clip in its entirety.
+Instead, it should insert the race clips segments into the timeline.
+The edit points are the mark roundings. The panel should create the edit points in the Insa360 clips and overlay around mark roundings 
+(2 minutes before and two minutes after). 
+Then inset the time intervals from race.mov corresponding to sailing between these marks  
+
+
 ## Decisions made
 - One gun for all boats, but fleets start at different times: a boat counts as started if it leaves the start
   between gun − 15 min and gun + 30 min (both editable in the dialog, saved in the project).
@@ -161,3 +169,17 @@ A 5-minute race clip at 1080p (9000 frames) with currents took about 8 minutes (
 - The particles are simulated in order (`CurrentParticles::prepare`, a batch ahead) and drawn in any order. They are blended straight into the frame's pixels as anti-aliased round-ended lines: QPainter takes a global lock for every line it fills, and a frame has about 12,000 of them. Other images (another format, a transform or a clip on the painter) still get QPainter lines.
 - Frames are `Format_ARGB32_Premultiplied` (Qt's fast path; opaque, so the same bytes as the straight ARGB32 the encoder reads), the styled map is `RGB32`, and the overview map with its vignette is drawn once and copied into each race frame.
 - The route clip worked out each leg's magnetic bearing every frame, and the WMM model reads its coefficient file on every call: now once per leg in the constructor.
+
+### Integration with Adobe Premiere Pro
+
+- Decided after trying the ±2 min cut in Premiere: the race animation goes in **leg by leg**, and each leg is seen twice, animated and then live. No race after the gun is left out.
+- The export writes the cut as `cut` in the manifest, version 2 (`adobe_premiere/PremiereCut`); the panel's `buildRaceCut` places the pieces. See `feature-export-to-adobe-premiere-project.md` for the format.
+- **Cuts in the camera footage:** at the end of the START chapter (at the gun without one), and at the end of each mark rounding. No camera footage is dropped: every camera clip, its overlay and its pilot clip go in whole and in time order, in pieces between the cuts.
+- **Roundings** end at the end of the user's MARK_ROUNDING chapter, else 2 min after our GPS pass by the mark (`BoatRaceResult::markUtcMs`: our closest pass by each course point between the start and the finish, the marks as the user moved them). A rounding chapter replaces a pass only when the pass is during it, give or take 2 min; every other rounding chapter and every other pass is a rounding of its own.
+- **Events:** a chapter of the type EVENT ("Event" in the race tree), added for this: something that happened on board, like a sail change, that is neither a maneuver nor a mark. It ends a leg at its end and never stands for a mark. In the MW-13 race the code 0 was deployed on the way to YRA-6 and dropped after YRA-16, two events: start → Deploy code 0 → YRA-6 → YRA-16 → Drop code 0 → finish, five legs. EVENT is the last value of `ChapterTypes`, so the types saved in projects keep their numbers.
+- **Race legs:** from the gun to the first rounding, from there to the next, …, and from the last rounding to the end of `race.mov`. Each goes in at the cut where its camera footage begins: the first one at the end of the start. A cut in a gap between clips puts its leg before the next clip. The part of `race.mov` before the gun is left out.
+- **GPS roundings marked like chapters:** a rounding only the GPS saw (no rounding chapter during it) gets a chapter marker on the overlay and pilot clips, as a MARK_ROUNDING chapter would: named by the mark (`YRA-6`), from 2 min before the pass to 2 min after it (where its leg ends), split `(n/N)` across clips (`PremiereCut::gpsRoundings`, `PremiereManifest::addMarker`).
+- **Markers:** each leg of `race.mov` gets a clip marker over its span, `> ` and where the leg begins: `> Start` (the start chapter's name), then the chapter's name or the mark's (`> Deploy code 0`, `> YRA-6`, …). Leg ends a moment apart are one, named `A + B`.
+- Race time maps to `race.mov` seconds with `RaceAnimationMaker::clipSecAt`, the inverse of `utcAt`, from the current race tracks settings: delete `race.mov` after changing them, so it is rendered again and matches.
+- Without race tracks (no `race.mov`) the manifest has no `cut` and the first cut is as before: the whole camera clips. Without roundings there is one leg, from the gun to the end.
+- Tests: `test_premiere_cut.cpp` (rounding ends from chapters and passes, legs animated then live with the race whole from the gun, a cut in a gap, the camera offset, roundings outside the race, the manifest JSON); `RaceAnimationTest.ClipSecondsOfRaceTime`; `RaceTrackFilterTest.MarkPassesOfOurBoat`. The panel built the first ±2 min cut of take12 in Premiere 26.5.4; after a "Refresh panel", as the script context was stale.

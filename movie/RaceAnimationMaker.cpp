@@ -68,6 +68,14 @@ int64_t RaceAnimationMaker::utcAt(int idx) const {
     return m_params.startUtcMs + int64_t(std::llround(f * double(m_params.endUtcMs - m_params.startUtcMs)));
 }
 
+double RaceAnimationMaker::clipSecAt(int64_t utcMs) const {
+    const int N = frameCount();
+    const double span = double(m_params.endUtcMs - m_params.startUtcMs);
+    double f = span > 0 ? std::clamp(double(utcMs - m_params.startUtcMs) / span, 0.0, 1.0) : 0.0;
+    double u = HOLD_START + f * (1 - HOLD_START - HOLD_END);
+    return u * (N - 1) / m_fps;
+}
+
 QImage RaceAnimationMaker::frame(int idx) const {
     QTransform t = overviewTransform();
     int64_t utc = utcAt(idx);

@@ -358,6 +358,40 @@ TEST_F(RaceAnimationTest, TimeRunsFromStartToEnd) {
     for (int i = 1; i < 30; i++) EXPECT_GE(maker.utcAt(i), maker.utcAt(i - 1));
 }
 
+TEST_F(RaceAnimationTest, ClipSecondsOfRaceTime) {
+    RaceAnimationMaker maker(m_route, m_boats, m_legend, m_params);
+    const int N = maker.frameCount();
+    int moving = 0;
+    for (int i = 0; i < N; i++) {
+        int64_t utc = maker.utcAt(i);
+        if (utc <= m_params.startUtcMs || utc >= m_params.endUtcMs) continue;   // Holds: many frames, one time
+        EXPECT_NEAR(maker.clipSecAt(utc) * m_params.fps, i, 0.01) << "frame " << i;
+        moving++;
+    }
+    EXPECT_GT(moving, 20);
+    EXPECT_GT(maker.clipSecAt(m_params.startUtcMs), 0);   // After the hold on the first race time
+    EXPECT_NEAR(maker.clipSecAt(m_params.endUtcMs), (N - 1) * 0.9 / m_params.fps, 1e-9);
+    EXPECT_EQ(maker.clipSecAt(m_params.startUtcMs - 3600000), maker.clipSecAt(m_params.startUtcMs));
+    EXPECT_DOUBLE_EQ(maker.clipDurationSec(), 3.0);
+}
+
+TEST(RaceTrackFilterTest, MarkPassesOfOurBoat) {
+    std::vector<AisTrack> tracks;
+    ASSERT_TRUE(AisTracks::readCsv(AIS_FIXTURE, tracks));
+    auto it = std::find_if(tracks.begin(), tracks.end(), [](const AisTrack &t) { return t.name == "SUN DRAGON"; });
+    ASSERT_NE(it, tracks.end());
+    auto r = RaceTrackFilter::evaluate(*it, mw13(), params());
+    ASSERT_TRUE(r.finished);
+    ASSERT_EQ(int(r.markUtcMs.size()), r.marksRounded);
+    EXPECT_EQ(r.markUtcMs.back(), r.finishUtcMs);
+    int64_t prev = r.startUtcMs;
+    for (auto t: r.markUtcMs) {
+        EXPECT_GT(t, prev);
+        prev = t;
+        std::cout << "  pass " << (t - GUN_UTC_MS) / 1000 << " s after the gun" << std::endl;
+    }
+}
+
 TEST_F(RaceAnimationTest, RendersFramesAndClip) {
     ASSERT_GE(m_boats.size(), 12);
     UsgsImagerySource source(RACE_TILE_DIR);

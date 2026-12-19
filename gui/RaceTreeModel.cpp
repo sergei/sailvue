@@ -296,14 +296,14 @@ bool RaceTreeModel::setData(const QModelIndex &dataIndex, const QVariant &value,
 
         }else{
             Chapter * chapter = item->getChapter();
-            emit chapterUpdated(chapter->getUuid(), QString::fromStdString(chapter->getName()), chapter->getChapterType(),
-                                chapter->getStartIdx(), chapter->getEndIdx(), chapter->getGunIdx());
-
-            if (dataIndex.column() == 1) {
-                // Select the first column in row
+            // Select the edited chapter first: chapterUpdated moves the timeline to its times, and the timeline
+            // writes them to the selected chapter. With another chapter still selected, that one would get them.
+            if (getSelectedChapter() != chapter) {
                 QModelIndex newIdx = index(dataIndex.row(), 0, dataIndex.parent());
                 m_selectionModel->setCurrentIndex(newIdx, QItemSelectionModel::SelectCurrent);
             }
+            emit chapterUpdated(chapter->getUuid(), QString::fromStdString(chapter->getName()), chapter->getChapterType(),
+                                chapter->getStartIdx(), chapter->getEndIdx(), chapter->getGunIdx());
 
         }
         emit dataChanged(dataIndex, dataIndex);

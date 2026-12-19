@@ -13,7 +13,8 @@ public:
         SPEED_PERFORMANCE,
         START,
         MARK_ROUNDING,
-        SURF
+        SURF,
+        EVENT    // Something that happened on board, like a sail change: not a maneuver, not a mark
     };
     Q_ENUM(ChapterType)
 };

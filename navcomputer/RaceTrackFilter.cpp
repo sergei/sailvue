@@ -71,24 +71,27 @@ BoatRaceResult evaluate(const AisTrack &track, const SailedRoute &route, const R
             // A mark next to the start is not rounded while the boat is still starting
             if (next == 1 && int64_t(t) < r.startUtcMs) break;
             r.marksRounded++;
+            // The boat enters the circle well before it is at the mark: the rounding (or the finish) is its
+            // closest pass in this visit
+            const double radius = last ? params.startRadiusM : params.markRadiusM;
+            double best = d;
+            int64_t bestUtc = int64_t(t);
+            for (size_t j = i + 1; j + 1 < pts.size(); j++) {
+                const AisPoint &c = pts[j], &e = pts[j + 1];
+                if (e.utcMs - c.utcMs > maxGapMs) break;
+                double dj;
+                uint64_t tj;
+                closestApproach(flat, c, e, marks[next], dj, tj);
+                if (dj > radius) break;
+                if (dj < best) {
+                    best = dj;
+                    bestUtc = int64_t(tj);
+                }
+            }
+            r.markUtcMs.push_back(bestUtc);
             if (last) {
                 r.finished = true;
-                r.finishUtcMs = int64_t(t);
-                // The boat enters the finish circle well before it crosses the line: the finish is its closest
-                // pass in this visit
-                double best = d;
-                for (size_t j = i + 1; j + 1 < pts.size(); j++) {
-                    const AisPoint &c = pts[j], &e = pts[j + 1];
-                    if (e.utcMs - c.utcMs > maxGapMs) break;
-                    double dj;
-                    uint64_t tj;
-                    closestApproach(flat, c, e, marks[next], dj, tj);
-                    if (dj > params.startRadiusM) break;
-                    if (dj < best) {
-                        best = dj;
-                        r.finishUtcMs = int64_t(tj);
-                    }
-                }
+                r.finishUtcMs = bestUtc;
             }
             next++;
         }
