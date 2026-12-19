@@ -13,6 +13,7 @@
 #include "navcomputer/Performance.h"
 #include "cameras/CameraBase.h"
 #include "navcomputer/AisTrack.h"
+#include "navcomputer/RaceTrackFilter.h"
 #include "navcomputer/CurrentStyle.h"
 
 class MapAnimation;
@@ -84,10 +85,21 @@ private:
     bool loadAisTracks(const QJsonObject &job, bool ignoreCache, QString &message);
     // Our GPS track over the race, one point every 2 s
     [[nodiscard]] std::vector<AisPoint> ownTrack(qint64 raceStartIdx, qint64 raceEndIdx) const;
+    // What raceCut found, for the race facts
+    struct RaceCutInfo {
+        std::vector<NamedTime> legEnds;      // Our mark roundings and events, as the cut uses them
+        int64_t ownFinishUtcMs = -1;
+        std::vector<BoatRaceResult> fleet;   // The picked boats and ours
+    };
     // The first cut with the race animation leg by leg between the start and our mark roundings
     std::vector<CutEntry> raceCut(const QJsonObject &raceJob, const std::list<Chapter *> &chapters,
                                   std::vector<ManifestClip> &clips, int64_t timeAdjustmentMs,
-                                  std::vector<std::string> &warnings);
+                                  std::vector<std::string> &warnings, RaceCutInfo *info = nullptr);
+    // Writes <project>.sailvue-race-facts.json for the narrative generator
+    void writeRaceFacts(const std::filesystem::path &prprojFile, const std::string &projectName,
+                        qint64 raceStartIdx, qint64 raceEndIdx, const std::list<Chapter *> &chapters,
+                        const QJsonObject &route, int64_t cameraUtcOffsetMs, const RaceCutInfo &info,
+                        std::vector<std::string> &warnings);
     bool renderRaceAnimation(const std::filesystem::path &produceFolder, const QJsonObject &job, QString &message);
     // Gives the clip its tidal currents when the style shows them. note: why there are none, or other news.
     // Returns false only when stopped.

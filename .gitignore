@@ -11,3 +11,5 @@
 /test/overlays_route/
 /test/overlays_race/
 /keys/
+/voiceover/narrative/.venv/
+/voiceover/narrative/__pycache__/

@@ -12,6 +12,7 @@
 #include "navcomputer/Calibration.h"
 #include "n2k/ExpeditionReader.h"
 #include "adobe_premiere/PremiereManifest.h"
+#include "adobe_premiere/RaceFacts.h"
 #include "Insta360/Insta360.h"
 #include "movie/MapSource.h"
 #include "movie/CurrentSource.h"
@@ -215,7 +216,10 @@ void Worker::exportPremiere(const QString &moviePathUrl, const QString &prprojUr
 
   // The race animation in pieces between our mark roundings, the camera clips split around them
   std::vector<CutEntry> cut;
-  if (raceClip) cut = raceCut(raceJob, chapters, manifestClips, cameraUtcOffsetMs, warnings);
+  RaceCutInfo cutInfo;
+  if (raceClip) cut = raceCut(raceJob, chapters, manifestClips, cameraUtcOffsetMs, warnings, &cutInfo);
+  writeRaceFacts(prprojFile, projectName.toStdString(), raceStartIdx, raceEndIdx, chapters, route, cameraUtcOffsetMs,
+                 cutInfo, warnings);
   for (const auto &w: warnings) {
     std::cerr << "exportPremiere: " << w << std::endl;
   }
@@ -498,7 +502,7 @@ static std::unique_ptr<RaceAnimationMaker> makeRaceMaker(const QJsonObject &job,
 
 std::vector<CutEntry> Worker::raceCut(const QJsonObject &raceJob, const std::list<Chapter *> &chapters,
                                       std::vector<ManifestClip> &clips, int64_t timeAdjustmentMs,
-                                      std::vector<std::string> &warnings) {
+                                      std::vector<std::string> &warnings, RaceCutInfo *info) {
   QString message;
   if (!loadAisTracks(raceJob, false, message)) {
     warnings.push_back("Race animation not cut at the mark roundings: " + message.toStdString());
@@ -548,6 +552,24 @@ std::vector<CutEntry> Worker::raceCut(const QJsonObject &raceJob, const std::lis
                                 g.fromUtcMs - timeAdjustmentMs, g.toUtcMs - timeAdjustmentMs, &warnings);
   }
 
+  if (info) {
+    info->legEnds = PremiereCut::roundings(passes, roundingChapters, eventChapters);
+    if (result.finished) info->ownFinishUtcMs = result.finishUtcMs;
+    // The picked boats, and ours from our GPS
+    std::string ownAisName;
+    for (const auto &t: m_aisTracks) {
+      if (RaceTrackFilter::isOwnTrack(t, own, fp.ownMaxDistanceM)) {
+        ownAisName = t.name;
+        continue;
+      }
+      if (!settings.boats.count(t.mmsi)) continue;
+      info->fleet.push_back(RaceTrackFilter::evaluate(t, route, fp));
+    }
+    result.own = true;
+    result.name = !settings.ownName.empty() ? settings.ownName : !ownAisName.empty() ? ownAisName : "Our boat";
+    info->fleet.push_back(result);
+  }
+
   RaceClipTiming timing{maker->startUtcMs(), maker->endUtcMs(), maker->clipDurationSec(),
                         [&maker](int64_t utc) { return maker->clipSecAt(utc); }};
   auto cut = PremiereCut::build(startEndUtcMs, fp.gunUtcMs, startName, PremiereCut::roundings(passes, roundingChapters, eventChapters), clips,
@@ -555,6 +577,42 @@ std::vector<CutEntry> Worker::raceCut(const QJsonObject &raceJob, const std::lis
   std::cout << "exportPremiere: " << passes.size() << " GPS mark passes, " << roundingChapters.size()
             << " mark rounding chapters, " << eventChapters.size() << " event chapters, " << cut.size() << " pieces in the cut" << std::endl;
   return cut;
+}
+
+void Worker::writeRaceFacts(const std::filesystem::path &prprojFile, const std::string &projectName,
+                            qint64 raceStartIdx, qint64 raceEndIdx, const std::list<Chapter *> &chapters,
+                            const QJsonObject &route, int64_t cameraUtcOffsetMs, const RaceCutInfo &info,
+                            std::vector<std::string> &warnings) {
+  RaceFactsInput in;
+  in.cameraUtcOffsetMs = cameraUtcOffsetMs;
+  in.projectName = projectName;
+  in.instruments = &m_rInstrDataVector;
+  in.raceStartIdx = size_t(raceStartIdx);
+  in.raceEndIdx = size_t(raceEndIdx);
+  in.route = SailedRoute::fromJson(route);
+  std::vector<NamedSpan> roundingChapters, eventChapters;
+  for (const auto *c: chapters) {
+    in.chapters.push_back({c->getName(), int(c->getChapterType()), size_t(c->getStartIdx()), size_t(c->getGunIdx()),
+                           size_t(c->getEndIdx())});
+    if (c->getStartIdx() >= m_rInstrDataVector.size() || c->getEndIdx() >= m_rInstrDataVector.size()) continue;
+    auto from = int64_t(m_rInstrDataVector[c->getStartIdx()].utc.getUnixTimeMs());
+    auto to = int64_t(m_rInstrDataVector[c->getEndIdx()].utc.getUnixTimeMs());
+    if (c->getChapterType() == ChapterTypes::START && c->getGunIdx() < m_rInstrDataVector.size())
+      in.gunUtcMs = int64_t(m_rInstrDataVector[c->getGunIdx()].utc.getUnixTimeMs());
+    if (c->getChapterType() == ChapterTypes::MARK_ROUNDING) roundingChapters.push_back({from, to, c->getName()});
+    if (c->getChapterType() == ChapterTypes::EVENT) eventChapters.push_back({from, to, c->getName()});
+  }
+  // Without the race animation the legs end at the user's rounding and event chapters only
+  in.legEnds = !info.legEnds.empty() ? info.legEnds : PremiereCut::roundings({}, roundingChapters, eventChapters);
+  in.finishUtcMs = info.ownFinishUtcMs;
+  in.fleet = info.fleet;
+  auto file = RaceFacts::pathFor(prprojFile);
+  try {
+    RaceFacts::write(RaceFacts::build(in), file);
+    std::cout << "exportPremiere: race facts in " << file << std::endl;
+  } catch (const std::exception &e) {
+    warnings.push_back(std::string("Race facts not written: ") + e.what());
+  }
 }
 
 bool Worker::renderRaceAnimation(const std::filesystem::path &produceFolder, const QJsonObject &job, QString &message) {
