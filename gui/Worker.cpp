@@ -212,13 +212,18 @@ void Worker::exportPremiere(const QString &moviePathUrl, const QString &prprojUr
   std::vector<std::string> warnings;
   auto manifestClips = PremiereManifest::build(chapters, m_rInstrDataVector, clips, moviePath,
                                                cameraUtcOffsetMs, &warnings);
+
+  // The race animation in pieces between our mark roundings, the camera clips split around them
+  std::vector<CutEntry> cut;
+  if (raceClip) cut = raceCut(raceJob, chapters, manifestClips, cameraUtcOffsetMs, warnings);
   for (const auto &w: warnings) {
     std::cerr << "exportPremiere: " << w << std::endl;
   }
 
   QString message;
   try {
-    PremiereManifest::write(manifestClips, manifestFile, projectName.toStdString(), moviePath, routeClip, raceClip);
+    PremiereManifest::write(manifestClips, manifestFile, projectName.toStdString(), moviePath, routeClip, raceClip,
+                            cut);
     std::filesystem::create_directories(prprojFile.parent_path());
     std::filesystem::copy_file(templateFile, prprojFile);
     message = QString("Created %1 with %2 clips.\nOpen it in Premiere Pro and click 'Build First Cut from sailvue' in SailvuePanel.")
@@ -489,6 +494,67 @@ static std::unique_ptr<RaceAnimationMaker> makeRaceMaker(const QJsonObject &job,
     return nullptr;
   }
   return std::make_unique<RaceAnimationMaker>(route, plan.boats, plan.legend, plan.params);
+}
+
+std::vector<CutEntry> Worker::raceCut(const QJsonObject &raceJob, const std::list<Chapter *> &chapters,
+                                      std::vector<ManifestClip> &clips, int64_t timeAdjustmentMs,
+                                      std::vector<std::string> &warnings) {
+  QString message;
+  if (!loadAisTracks(raceJob, false, message)) {
+    warnings.push_back("Race animation not cut at the mark roundings: " + message.toStdString());
+    return {};
+  }
+  auto own = ownTrack(raceJob["raceStartIdx"].toInteger(), raceJob["raceEndIdx"].toInteger());
+  auto maker = makeRaceMaker(raceJob, m_aisTracks, own, message);
+  if (!maker) {
+    warnings.push_back("Race animation not cut at the mark roundings: " + message.toStdString());
+    return {};
+  }
+
+  // Our GPS passes by the marks between the start and the finish
+  SailedRoute route = SailedRoute::fromJson(raceJob["route"].toObject());
+  auto settings = RaceTracksSettings::fromJson(raceJob["settings"].toObject());
+  RaceTrackFilterParams fp;
+  fp.gunUtcMs = raceJob["gunUtcMs"].toInteger();
+  fp.startBeforeMin = settings.startBeforeMin;
+  fp.startAfterMin = settings.startAfterMin;
+  auto result = RaceTrackFilter::evaluate(AisTrack{0, "", -1, own}, route, fp);
+  std::vector<NamedTime> passes;
+  const size_t roundable = route.points().size() >= 2 ? route.points().size() - 2 : 0;   // Not the finish
+  for (size_t i = 0; i < result.markUtcMs.size() && i < roundable; i++) {
+    passes.push_back({result.markUtcMs[i], route.points()[i + 1].name});
+  }
+
+  // The user's own mark rounding chapters win over the GPS; events end legs too. The first leg's camera
+  // footage begins at the end of the start chapter, at the gun without one.
+  std::vector<NamedSpan> roundingChapters, eventChapters;
+  int64_t startEndUtcMs = fp.gunUtcMs;
+  std::string startName = "Start";
+  for (const auto *c: chapters) {
+    if (c->getStartIdx() >= m_rInstrDataVector.size() || c->getEndIdx() >= m_rInstrDataVector.size()) continue;
+    auto from = int64_t(m_rInstrDataVector[c->getStartIdx()].utc.getUnixTimeMs());
+    auto to = int64_t(m_rInstrDataVector[c->getEndIdx()].utc.getUnixTimeMs());
+    if (c->getChapterType() == ChapterTypes::MARK_ROUNDING) roundingChapters.push_back({from, to, c->getName()});
+    if (c->getChapterType() == ChapterTypes::EVENT) eventChapters.push_back({from, to, c->getName()});
+    if (c->getChapterType() == ChapterTypes::START) {
+      startEndUtcMs = to;
+      startName = c->getName();
+    }
+  }
+
+  // The roundings only the GPS saw get markers on the clips, as the chapters do
+  for (const auto &g: PremiereCut::gpsRoundings(passes, roundingChapters)) {
+    PremiereManifest::addMarker(clips, g.name, int(ChapterTypes::MARK_ROUNDING), "gps-rounding:" + g.name, "",
+                                g.fromUtcMs - timeAdjustmentMs, g.toUtcMs - timeAdjustmentMs, &warnings);
+  }
+
+  RaceClipTiming timing{maker->startUtcMs(), maker->endUtcMs(), maker->clipDurationSec(),
+                        [&maker](int64_t utc) { return maker->clipSecAt(utc); }};
+  auto cut = PremiereCut::build(startEndUtcMs, fp.gunUtcMs, startName, PremiereCut::roundings(passes, roundingChapters, eventChapters), clips,
+                                timeAdjustmentMs, timing, &warnings);
+  std::cout << "exportPremiere: " << passes.size() << " GPS mark passes, " << roundingChapters.size()
+            << " mark rounding chapters, " << eventChapters.size() << " event chapters, " << cut.size() << " pieces in the cut" << std::endl;
+  return cut;
 }
 
 bool Worker::renderRaceAnimation(const std::filesystem::path &produceFolder, const QJsonObject &job, QString &message) {

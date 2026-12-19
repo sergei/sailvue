@@ -63,6 +63,7 @@ Why the work is split this way:
 ## What gets built in `01-FIRST-CUT`
 
 - **V1, route animation:** if the manifest has a `route`, it goes on V1 where the template's content ends, and the camera clips follow it. It's imported into `10-FOOTAGE/30-ROUTE`.
+- **V1, race animation, version 2:** with a race animation, the manifest has a `cut` and the panel follows it instead of placing whole clips; see below and `feature-race-animation.md`. Without a `cut`, `race.mov` goes on V1 whole after the route animation.
 - **V1 / A1, Insta360 clips:** every camera clip in the sailvue project, sorted by start time and placed **back to back** with no gaps, starting where the template's existing content ends (the end of the last clip on any video track, e.g. the intro; 00:00:00:00 if the sequence is empty). Template clips are never overwritten. Each clip is imported into the bin `10-FOOTAGE/10-INSTA-360`.
 - **`sailvue` track, instrument overlays:** each `<clip>.overlay.mov` starts at the same time as its Insta360 clip on V1. It's imported into `10-FOOTAGE/50-INSTR-OVERLAYS`. The overlay has the same duration as its source clip.
 - **`pilots` track, pilot clips:** each `<clip>.pilot.mov` starts at the same time as its Insta360 clip. It's imported into `10-FOOTAGE/40-PILOTS`.
@@ -99,10 +100,11 @@ Why the work is split this way:
 
 ```json
 {
-  "version": 1,
+  "version": 2,
   "sailvueProject": "<sailvue project name>",
   "produceFolder": "/path/to/produce",
   "route": "/path/to/produce/30-ROUTE/route.mov",
+  "race": "/path/to/produce/35-RACE/race.mov",
   "clips": [
     {
       "path": "/abs/path/VID_20261213_115002_00_001.insv",
@@ -115,9 +117,22 @@ Why the work is split this way:
           "uuid": "2653a535-...", "chapterClipFileName": "...", "part": 1, "parts": 1 }
       ]
     }
+  ],
+  "cut": [
+    { "camera": { "clip": 0, "inMs": 0, "outMs": 954208 } },
+    { "race": { "inSec": 14.2, "outSec": 61.5, "marker": "> Start" } },
+    { "camera": { "clip": 0, "inMs": 954208, "outMs": 1421808 } },
+    { "race": { "inSec": 61.5, "outSec": 150.8, "marker": "> Deploy code 0" } },
+    { "camera": { "clip": 0, "inMs": 1421808, "outMs": 1798000 } }
   ]
 }
 ```
+
+- `cut` (version 2, only with a race animation): the pieces of V1 in timeline order, placed back to back after the route animation. The race animation goes in leg by leg, each leg before its camera footage; see `feature-race-animation.md`.
+  - `race`: a span of `race.mov`, in seconds. `marker` names the leg by where it begins; the panel puts it on `race.mov` as a clip marker over that span, so it shows on the piece.
+  - `camera`: a span of `clips[clip]`, in milliseconds from its start; the overlay and pilot clip get the same span on their tracks. The camera pieces of a clip follow each other and cover it whole.
+  - The panel places a piece through the project item's in and out points, cleared again afterwards. Markers stay on the overlay and pilot project items as before.
+- The panel reads versions 1 and 2. Version 1 has no `race` and no `cut`.
 
 - `route` is `null` if the project has no route, or the route animation couldn't be made. Panels older than this field ignore it.
 - Clips are listed in time order. `overlay` and `pilot` are `null` if the file couldn't be produced, for example when the clip has no valid instrument epochs.

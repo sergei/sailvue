@@ -10,6 +10,7 @@
 #include "navcomputer/Chapter.h"
 #include "navcomputer/InstrumentInput.h"
 #include "cameras/CameraBase.h"
+#include "PremiereCut.h"
 
 // Describes the first cut that SailvuePanel builds in Adobe Premiere Pro.
 // See feature-export-to-adobe-premiere-project.md for the format.
@@ -36,7 +37,7 @@ struct ManifestClip {
 
 class PremiereManifest {
 public:
-    static constexpr int MANIFEST_VERSION = 1;
+    static constexpr int MANIFEST_VERSION = 2;   // 2: the cut with the race animation
     // The manifest sits next to the Premiere project: RACE.prproj -> RACE.sailvue-premiere.json
     static std::filesystem::path manifestPathFor(const std::filesystem::path &prprojFile);
     // SAILVUE-V3, in Premiere's user Project Templates folder
@@ -56,13 +57,22 @@ public:
                                            std::vector<std::string> *warnings = nullptr);
 
     // routeClip: the route animation, placed before the camera clips; null if there is none
-    // raceClip: the race animation, placed after the route animation; null if there is none
+    // raceClip: the race animation; null if there is none
+    // cut: the first cut with the race animation in pieces between the mark roundings (PremiereCut::build);
+    // empty: the race animation whole after the route animation, then the camera clips whole
     static void write(const std::vector<ManifestClip> &clips,
                       const std::filesystem::path &jsonFile,
                       const std::string &sailvueProject,
                       const std::filesystem::path &produceFolder,
                       const std::optional<std::string> &routeClip = std::nullopt,
-                      const std::optional<std::string> &raceClip = std::nullopt);
+                      const std::optional<std::string> &raceClip = std::nullopt,
+                      const std::vector<CutEntry> &cut = {});
+
+    // Adds a chapter marker to the clips it overlaps, as build does for each chapter: one part per clip,
+    // named "name (n/N)" when there are several. Times in camera UTC.
+    static void addMarker(std::vector<ManifestClip> &clips, const std::string &name, int type, const std::string &uuid,
+                          const std::string &chapterClipFileName, int64_t fromUtcMs, int64_t toUtcMs,
+                          std::vector<std::string> *warnings = nullptr);
 
     static std::filesystem::path overlayPath(const std::filesystem::path &produceFolder, const std::string &clipFileName);
     static std::filesystem::path pilotPath(const std::filesystem::path &produceFolder, const std::string &clipFileName);

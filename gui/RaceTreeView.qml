@@ -128,10 +128,21 @@ Rectangle {
                 delegate: ComboBox {
                     id: chapter_type
                     visible: racesTreeView.model.data(racesTreeView.index(row, column), Qt.DisplayRole) !== -1
-                    currentIndex: racesTreeView.model.data(racesTreeView.index(row, column), Qt.DisplayRole)
-                    model: ["Tack/Gybe", "Performance", "Start", "Mark rounding"]
+                    // The value is the ChapterTypes value, saved in the project: the order here is free
+                    textRole: "text"
+                    valueRole: "value"
+                    model: [
+                        {text: "Tack/Gybe", value: ChapterTypes.TACK_GYBE},
+                        {text: "Performance", value: ChapterTypes.SPEED_PERFORMANCE},
+                        {text: "Start", value: ChapterTypes.START},
+                        {text: "Mark rounding", value: ChapterTypes.MARK_ROUNDING},
+                        {text: "Event", value: ChapterTypes.EVENT},
+                        {text: "Surf", value: ChapterTypes.SURF}
+                    ]
+                    // A binding, as the table reuses its delegates
+                    currentIndex: chapter_type.model.findIndex(t => t.value === racesTreeView.model.data(racesTreeView.index(row, column), Qt.DisplayRole))
                     onActivated: function (ord) {
-                        racesTreeView.model.setData(racesTreeView.index(row, column), ord)
+                        racesTreeView.model.setData(racesTreeView.index(row, column), chapter_type.model[ord].value)
                     }
                 }
             }

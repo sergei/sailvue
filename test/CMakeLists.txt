@@ -60,6 +60,7 @@ add_executable (TestPolars
         ../movie/RaceAnimationMaker.cpp
         ../movie/MarkCloseUpMaker.cpp
         ../adobe_premiere/PremiereManifest.cpp
+        ../adobe_premiere/PremiereCut.cpp
         ../Insta360/Insta360.cpp
         ../cameras/CameraBase.cpp
         ../ffmpeg/FFMpeg.cpp
@@ -71,6 +72,7 @@ add_executable (TestPolars
         test_median.cpp
         test_overlays.cpp
         test_premiere_manifest.cpp
+        test_premiere_cut.cpp
         test_n2k.cpp
         test_surf_detector.cpp
         test_insta360.cpp

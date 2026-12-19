@@ -27,6 +27,8 @@ MapItemGroup {
                 return  "blue"
             case ChapterTypes.SURF:
                 return  "deepskyblue"
+            case ChapterTypes.EVENT:
+                return  "#e91e63"
         }
     }
 

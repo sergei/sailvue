@@ -1,6 +1,7 @@
 #ifndef SAILVUE_WORKER_H
 #define SAILVUE_WORKER_H
 
+#include "adobe_premiere/PremiereManifest.h"
 #include <map>
 #include <QObject>
 #include <iostream>
@@ -83,6 +84,10 @@ private:
     bool loadAisTracks(const QJsonObject &job, bool ignoreCache, QString &message);
     // Our GPS track over the race, one point every 2 s
     [[nodiscard]] std::vector<AisPoint> ownTrack(qint64 raceStartIdx, qint64 raceEndIdx) const;
+    // The first cut with the race animation leg by leg between the start and our mark roundings
+    std::vector<CutEntry> raceCut(const QJsonObject &raceJob, const std::list<Chapter *> &chapters,
+                                  std::vector<ManifestClip> &clips, int64_t timeAdjustmentMs,
+                                  std::vector<std::string> &warnings);
     bool renderRaceAnimation(const std::filesystem::path &produceFolder, const QJsonObject &job, QString &message);
     // Gives the clip its tidal currents when the style shows them. note: why there are none, or other news.
     // Returns false only when stopped.

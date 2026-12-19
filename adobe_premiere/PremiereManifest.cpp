@@ -89,53 +89,61 @@ std::vector<ManifestClip> PremiereManifest::build(const std::list<Chapter *> &ch
         }
         auto chStart = int64_t(instrDataVector[chapter->getStartIdx()].utc.getUnixTimeMs()) - timeAdjustmentMs;
         auto chEnd = int64_t(instrDataVector[chapter->getEndIdx()].utc.getUnixTimeMs()) - timeAdjustmentMs;
-
-        // Find the parts: intersections with each clip
-        struct Part { size_t clipIdx; int64_t s; int64_t e; };
-        std::vector<Part> parts;
-        int64_t covered = 0;
-        for (size_t i = 0; i < clips.size(); i++) {
-            auto cs = int64_t(clips[i]->getClipStartUtcMs());
-            auto ce = int64_t(clips[i]->getClipEndUtcMs());
-            auto s = std::max(cs, chStart);
-            auto e = std::min(ce, chEnd);
-            if (s < e) {
-                parts.push_back({i, s, e});
-                covered += e - s;
-            }
-        }
-        if (parts.empty()) {
-            warn("Chapter " + chapter->getName() + " is not covered by any clip, skipping");
-            continue;
-        }
-        if (covered < chEnd - chStart) {
-            warn("Chapter " + chapter->getName() + " is partly outside of clips; uncovered part dropped");
-        }
-
-        int n = 1;
-        int total = int(parts.size());
-        for (const auto &part: parts) {
-            ManifestMarker m;
-            m.name = total > 1 ? chapter->getName() + " (" + std::to_string(n) + "/" + std::to_string(total) + ")"
-                               : chapter->getName();
-            auto cs = int64_t(clips[part.clipIdx]->getClipStartUtcMs());
-            m.inMs = uint64_t(part.s - cs);
-            m.outMs = uint64_t(part.e - cs);
-            m.type = int(chapter->getChapterType());
-            m.uuid = chapter->getUuid().toStdString();
-            m.chapterClipFileName = chapter->getChapterClipFileName();
-            m.part = n;
-            m.parts = total;
-            result[part.clipIdx].markers.push_back(m);
-            n++;
-        }
+        addMarker(result, chapter->getName(), int(chapter->getChapterType()), chapter->getUuid().toStdString(),
+                  chapter->getChapterClipFileName(), chStart, chEnd, warnings);
     }
 
-    for (auto &mc: result) {
-        std::stable_sort(mc.markers.begin(), mc.markers.end(),
-                         [](const ManifestMarker &a, const ManifestMarker &b) { return a.inMs < b.inMs; });
-    }
     return result;
+}
+
+void PremiereManifest::addMarker(std::vector<ManifestClip> &clips, const std::string &name, int type,
+                                 const std::string &uuid, const std::string &chapterClipFileName,
+                                 int64_t fromUtcMs, int64_t toUtcMs, std::vector<std::string> *warnings) {
+    auto warn = [warnings](const std::string &msg) {
+        if (warnings) warnings->push_back(msg);
+    };
+    // Find the parts: intersections with each clip
+    struct Part { size_t clipIdx; int64_t s; int64_t e; };
+    std::vector<Part> parts;
+    int64_t covered = 0;
+    for (size_t i = 0; i < clips.size(); i++) {
+        auto cs = int64_t(clips[i].startUtcMs);
+        auto ce = cs + int64_t(clips[i].durationMs);
+        auto s = std::max(cs, fromUtcMs);
+        auto e = std::min(ce, toUtcMs);
+        if (s < e) {
+            parts.push_back({i, s, e});
+            covered += e - s;
+        }
+    }
+    if (parts.empty()) {
+        warn("Chapter " + name + " is not covered by any clip, skipping");
+        return;
+    }
+    if (covered < toUtcMs - fromUtcMs) {
+        warn("Chapter " + name + " is partly outside of clips; uncovered part dropped");
+    }
+
+    int n = 1;
+    int total = int(parts.size());
+    for (const auto &part: parts) {
+        ManifestMarker m;
+        m.name = total > 1 ? name + " (" + std::to_string(n) + "/" + std::to_string(total) + ")" : name;
+        auto cs = int64_t(clips[part.clipIdx].startUtcMs);
+        m.inMs = uint64_t(part.s - cs);
+        m.outMs = uint64_t(part.e - cs);
+        m.type = type;
+        m.uuid = uuid;
+        m.chapterClipFileName = chapterClipFileName;
+        m.part = n;
+        m.parts = total;
+        auto &markers = clips[part.clipIdx].markers;
+        // In time order
+        markers.insert(std::upper_bound(markers.begin(), markers.end(), m,
+                                        [](const ManifestMarker &a, const ManifestMarker &b) { return a.inMs < b.inMs; }),
+                       m);
+        n++;
+    }
 }
 
 static QJsonValue optString(const std::optional<std::string> &s) {
@@ -147,7 +155,8 @@ void PremiereManifest::write(const std::vector<ManifestClip> &clips,
                              const std::string &sailvueProject,
                              const fs::path &produceFolder,
                              const std::optional<std::string> &routeClip,
-                             const std::optional<std::string> &raceClip) {
+                             const std::optional<std::string> &raceClip,
+                             const std::vector<CutEntry> &cut) {
     QJsonArray jClips;
     for (const auto &c: clips) {
         QJsonArray jMarkers;
@@ -180,6 +189,24 @@ void PremiereManifest::write(const std::vector<ManifestClip> &clips,
     root["route"] = optString(routeClip);
     root["race"] = optString(raceClip);
     root["clips"] = jClips;
+    if (!cut.empty()) {
+        QJsonArray jCut;
+        for (const auto &e: cut) {
+            QJsonObject piece;
+            if (e.kind == CutEntry::RACE) {
+                piece["inSec"] = e.inSec;
+                piece["outSec"] = e.outSec;
+                piece["marker"] = QString::fromStdString(e.marker);
+                jCut.append(QJsonObject{{"race", piece}});
+            } else {
+                piece["clip"] = qint64(e.clip);
+                piece["inMs"] = qint64(e.inMs);
+                piece["outMs"] = qint64(e.outMs);
+                jCut.append(QJsonObject{{"camera", piece}});
+            }
+        }
+        root["cut"] = jCut;
+    }
 
     fs::create_directories(jsonFile.parent_path());
     QFile f(QString::fromStdString(jsonFile.string()));

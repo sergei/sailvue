@@ -31,6 +31,8 @@ struct BoatRaceResult {
     bool finished = false;
     int64_t finishUtcMs = -1;   // Closest pass by the finish waypoint
     int64_t lastUtcMs = -1;     // Last AIS report: a track that ends before the finish may just be out of data
+    // Closest pass by each course point reached after the start: markUtcMs[i] for point i + 1, the finish last
+    std::vector<int64_t> markUtcMs;
 
     [[nodiscard]] bool sailedCourse() const { return started && finished && !own; }
     [[nodiscard]] bool partial() const { return started && !finished && !own; }
