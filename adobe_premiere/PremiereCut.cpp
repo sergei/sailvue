@@ -41,57 +41,144 @@ std::vector<NamedTime> roundings(const std::vector<NamedTime> &passes, const std
     return merged;
 }
 
-std::vector<CutEntry> build(int64_t startEndUtcMs, int64_t gunUtcMs, const std::string &startName,
-                            const std::vector<NamedTime> &roundings,
-                            const std::vector<ManifestClip> &clips, int64_t timeAdjustmentMs,
+std::vector<NamedSpan> roundingSpans(const std::vector<NamedTime> &passes,
+                                     const std::vector<NamedSpan> &roundingChapters) {
+    std::vector<NamedSpan> spans;
+    for (const auto &c: roundingChapters)
+        spans.push_back({std::min(c.fromUtcMs, c.toUtcMs), std::max(c.fromUtcMs, c.toUtcMs), c.name});
+    for (const auto &g: gpsRoundings(passes, roundingChapters)) spans.push_back(g);
+    std::stable_sort(spans.begin(), spans.end(),
+                     [](const NamedSpan &a, const NamedSpan &b) { return a.fromUtcMs < b.fromUtcMs; });
+    return spans;
+}
+
+namespace {
+// Where the cut is made, instrument UTC
+struct Moment {
+    enum Type { PRESTART_END, EVENT, ROUNDING_START, ROUNDING_END, FINISH };
+    int64_t utcMs;
+    Type type;
+    std::string name;
+    bool map() const { return type == EVENT || type == ROUNDING_START || type == FINISH; }
+};
+
+// A map waiting for its place in the cut
+struct PendingMap {
+    int64_t atMs;          // Camera UTC: it goes before the first camera piece starting there or later
+    CutEntry entry;
+};
+}
+
+std::vector<CutEntry> build(const CutMoments &m, const std::vector<ManifestClip> &clips, int64_t timeAdjustmentMs,
                             const RaceClipTiming &race, std::vector<std::string> *warnings) {
     auto warn = [warnings](const std::string &msg) {
         if (warnings) warnings->push_back(msg);
     };
+    const int64_t gun = m.gunUtcMs;
+    auto inRace = [&](int64_t utc) { return utc > gun + MIN_LEG_MS && utc < race.endUtcMs; };
 
-    // The legs: from the gun to the first rounding, then from rounding to rounding, the last one to the end of
-    // the race animation. Each starts in the camera footage at its cut: the end of the start, then the rounding.
-    std::vector<int64_t> cuts{startEndUtcMs};          // Instrument UTC, where each leg's camera footage begins
-    std::vector<int64_t> bounds{gunUtcMs};             // and where its race animation begins
-    std::vector<std::string> names{startName};         // and what it begins with
-    for (const auto &r: roundings) {
-        if (r.utcMs <= std::max(startEndUtcMs, gunUtcMs) + MIN_LEG_MS || r.utcMs >= race.endUtcMs) {
-            warn("Leg end " + r.name + " is outside the race after the start, skipping it");
+    std::vector<Moment> moments;
+    if (m.start) moments.push_back({std::min(m.start->fromUtcMs, m.start->toUtcMs), Moment::PRESTART_END, m.start->name});
+    for (const auto &e: m.events) {
+        auto from = std::min(e.fromUtcMs, e.toUtcMs);
+        if (!inRace(from)) {
+            warn("Event " + e.name + " is outside the race after the start, skipping it");
             continue;
         }
-        cuts.push_back(r.utcMs);
-        bounds.push_back(r.utcMs);
-        names.push_back(r.name);
+        moments.push_back({from, Moment::EVENT, e.name});
     }
+    for (const auto &r: m.roundings) {
+        auto from = std::min(r.fromUtcMs, r.toUtcMs), to = std::max(r.fromUtcMs, r.toUtcMs);
+        if (!inRace(from)) {
+            warn("Mark rounding " + r.name + " is outside the race after the start, skipping it");
+            continue;
+        }
+        moments.push_back({from, Moment::ROUNDING_START, r.name});
+        moments.push_back({to, Moment::ROUNDING_END, r.name});
+    }
+    if (m.finish) {
+        auto to = std::max(m.finish->fromUtcMs, m.finish->toUtcMs);
+        if (to > gun) moments.push_back({to, Moment::FINISH, m.finish->name});
+        else warn("The Finish chapter ends before the gun, the final map goes after the last clip");
+    }
+    std::stable_sort(moments.begin(), moments.end(),
+                     [](const Moment &a, const Moment &b) { return a.utcMs < b.utcMs; });
 
-    struct RaceLeg {
-        int64_t cutMs;   // Camera UTC
-        double inSec, outSec;
-        std::string marker;
+    // The maps, each from where the previous one ends to its moment
+    std::vector<PendingMap> maps;
+    int64_t mapFrom = gun;
+    std::string mapFromName = m.start ? m.start->name : "Start";
+    bool finished = false;
+    auto addMap = [&](int64_t atUtc, int64_t toUtc, const std::string &toName, const char *role) {
+        CutEntry e;
+        e.kind = CutEntry::RACE;
+        e.role = role;
+        e.inSec = race.secAt(mapFrom);
+        e.outSec = toUtc < 0 ? race.durationSec : race.secAt(toUtc);
+        e.from = mapFromName;
+        e.to = toName;
+        e.fromUtcMs = mapFrom;
+        e.toUtcMs = toUtc;
+        e.marker = "> " + mapFromName;
+        if (e.outSec - e.inSec >= MIN_RACE_SEC) maps.push_back({atUtc == INT64_MAX ? atUtc : atUtc - timeAdjustmentMs, e});
     };
-    std::deque<RaceLeg> pending;
-    for (size_t i = 0; i < bounds.size(); i++) {
-        double in = race.secAt(bounds[i]);
-        double out = i + 1 < bounds.size() ? race.secAt(bounds[i + 1]) : race.durationSec;
-        if (out - in >= MIN_RACE_SEC) pending.push_back({cuts[i] - timeAdjustmentMs, in, out, "> " + names[i]});
+    for (const auto &mo: moments) {
+        if (finished) {
+            if (mo.map()) warn(mo.name + " is after the Finish chapter, no map for it");
+            continue;
+        }
+        switch (mo.type) {
+            case Moment::EVENT:
+            case Moment::ROUNDING_START:
+                if (mo.utcMs > mapFrom) {
+                    addMap(mo.utcMs, mo.utcMs, mo.name, "leg");
+                    mapFrom = mo.utcMs;
+                    mapFromName = mo.name;
+                }
+                break;
+            case Moment::ROUNDING_END:
+                if (mo.utcMs > mapFrom) {   // The rounding is seen live only
+                    mapFrom = mo.utcMs;
+                    mapFromName = mo.name;
+                }
+                break;
+            case Moment::FINISH:
+                addMap(mo.utcMs, -1, mo.name, "final");
+                finished = true;
+                break;
+            case Moment::PRESTART_END:
+                break;
+        }
     }
+    if (!finished) addMap(INT64_MAX, -1, "Finish", "final");
 
-    std::vector<int64_t> edits;   // Camera UTC
-    for (auto c: cuts) edits.push_back(c - timeAdjustmentMs);
+    // Camera UTC of every cut, ascending
+    std::vector<int64_t> edits;
+    for (const auto &mo: moments) edits.push_back(mo.utcMs - timeAdjustmentMs);
+
+    // What a camera piece starting at camera UTC t is: from the moments around it
+    auto describe = [&](CutEntry &e, int64_t t) {
+        const int64_t utc = t + timeAdjustmentMs;
+        const Moment *prev = nullptr, *next = nullptr;
+        for (const auto &mo: moments) {
+            if (mo.utcMs <= utc) prev = &mo;
+            else if (!next) next = &mo;
+        }
+        if (prev && prev->type == Moment::ROUNDING_START) e.role = "rounding";
+        else if (prev && prev->type == Moment::FINISH) e.role = "after";
+        else if (next && next->type == Moment::FINISH) e.role = "finish";
+        else if (next && next->type == Moment::PRESTART_END) e.role = "prestart";
+        else e.role = "live";
+        e.from = prev ? prev->name : "";
+        e.to = next ? next->name : "";
+    };
 
     std::vector<CutEntry> cut;
-    // Race legs whose cut is at or before upToMs go in now: one whose cut falls in a gap between clips goes
+    size_t nextMap = 0;
+    // Maps whose place is at or before upToMs go in now: one whose place falls in a gap between clips goes
     // before the next clip
-    auto flushRace = [&](int64_t upToMs) {
-        while (!pending.empty() && pending.front().cutMs <= upToMs) {
-            CutEntry e;
-            e.kind = CutEntry::RACE;
-            e.inSec = pending.front().inSec;
-            e.outSec = pending.front().outSec;
-            e.marker = pending.front().marker;
-            cut.push_back(e);
-            pending.pop_front();
-        }
+    auto flushMaps = [&](int64_t upToMs) {
+        while (nextMap < maps.size() && maps[nextMap].atMs <= upToMs) cut.push_back(maps[nextMap++].entry);
     };
     // Every clip whole, in pieces between the cuts inside it
     for (size_t c = 0; c < clips.size(); c++) {
@@ -103,16 +190,17 @@ std::vector<CutEntry> build(int64_t startEndUtcMs, int64_t gunUtcMs, const std::
         }
         pieceBounds.push_back(ce);
         for (size_t b = 0; b + 1 < pieceBounds.size(); b++) {
-            flushRace(pieceBounds[b]);
+            flushMaps(pieceBounds[b]);
             CutEntry e;
             e.kind = CutEntry::CAMERA;
             e.clip = c;
             e.inMs = uint64_t(pieceBounds[b] - cs);
             e.outMs = uint64_t(pieceBounds[b + 1] - cs);
+            describe(e, pieceBounds[b]);
             cut.push_back(e);
         }
     }
-    flushRace(INT64_MAX);
+    flushMaps(INT64_MAX);
     return cut;
 }
 

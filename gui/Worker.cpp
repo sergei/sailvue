@@ -487,6 +487,12 @@ void Worker::findRaceTracks(const QJsonObject &job, bool ignoreCache) {
   emit raceTracksFound(boats, message);
 }
 
+// The Finish chapter: any type, named "Finish" (the final tack is often the one that finishes)
+static bool isFinishChapter(const Chapter &c) {
+  QString name = QString::fromStdString(c.getName()).trimmed();
+  return name.compare("Finish", Qt::CaseInsensitive) == 0;
+}
+
 static std::unique_ptr<RaceAnimationMaker> makeRaceMaker(const QJsonObject &job, const std::vector<AisTrack> &tracks,
                                                           const std::vector<AisPoint> &own, QString &message) {
   SailedRoute route = SailedRoute::fromJson(job["route"].toObject());
@@ -529,22 +535,29 @@ std::vector<CutEntry> Worker::raceCut(const QJsonObject &raceJob, const std::lis
     passes.push_back({result.markUtcMs[i], route.points()[i + 1].name});
   }
 
-  // The user's own mark rounding chapters win over the GPS; events end legs too. The first leg's camera
-  // footage begins at the end of the start chapter, at the gun without one.
+  // The user's own mark rounding chapters win over the GPS; events and the Start and Finish chapters are cut at
+  // too. The finish is the last chapter named "Finish", of any type.
   std::vector<NamedSpan> roundingChapters, eventChapters;
-  int64_t startEndUtcMs = fp.gunUtcMs;
-  std::string startName = "Start";
+  CutMoments moments;
+  moments.gunUtcMs = fp.gunUtcMs;
+  const Chapter *finishChapter = nullptr;
+  for (const auto *c: chapters) {
+    if (isFinishChapter(*c)) finishChapter = c;
+  }
   for (const auto *c: chapters) {
     if (c->getStartIdx() >= m_rInstrDataVector.size() || c->getEndIdx() >= m_rInstrDataVector.size()) continue;
     auto from = int64_t(m_rInstrDataVector[c->getStartIdx()].utc.getUnixTimeMs());
     auto to = int64_t(m_rInstrDataVector[c->getEndIdx()].utc.getUnixTimeMs());
+    if (c == finishChapter) {
+      moments.finish = NamedSpan{from, to, c->getName()};
+      continue;
+    }
     if (c->getChapterType() == ChapterTypes::MARK_ROUNDING) roundingChapters.push_back({from, to, c->getName()});
     if (c->getChapterType() == ChapterTypes::EVENT) eventChapters.push_back({from, to, c->getName()});
-    if (c->getChapterType() == ChapterTypes::START) {
-      startEndUtcMs = to;
-      startName = c->getName();
-    }
+    if (c->getChapterType() == ChapterTypes::START) moments.start = NamedSpan{from, to, c->getName()};
   }
+  moments.events = eventChapters;
+  moments.roundings = PremiereCut::roundingSpans(passes, roundingChapters);
 
   // The roundings only the GPS saw get markers on the clips, as the chapters do
   for (const auto &g: PremiereCut::gpsRoundings(passes, roundingChapters)) {
@@ -572,8 +585,7 @@ std::vector<CutEntry> Worker::raceCut(const QJsonObject &raceJob, const std::lis
 
   RaceClipTiming timing{maker->startUtcMs(), maker->endUtcMs(), maker->clipDurationSec(),
                         [&maker](int64_t utc) { return maker->clipSecAt(utc); }};
-  auto cut = PremiereCut::build(startEndUtcMs, fp.gunUtcMs, startName, PremiereCut::roundings(passes, roundingChapters, eventChapters), clips,
-                                timeAdjustmentMs, timing, &warnings);
+  auto cut = PremiereCut::build(moments, clips, timeAdjustmentMs, timing, &warnings);
   std::cout << "exportPremiere: " << passes.size() << " GPS mark passes, " << roundingChapters.size()
             << " mark rounding chapters, " << eventChapters.size() << " event chapters, " << cut.size() << " pieces in the cut" << std::endl;
   return cut;

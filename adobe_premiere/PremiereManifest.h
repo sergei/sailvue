@@ -58,7 +58,8 @@ public:
 
     // routeClip: the route animation, placed before the camera clips; null if there is none
     // raceClip: the race animation; null if there is none
-    // cut: the first cut with the race animation in pieces between the mark roundings (PremiereCut::build);
+    // cut: the first cut, live coverage with the maps of the race animation as recaps (PremiereCut::build); each
+    // piece has its role and the moments it runs between;
     // empty: the race animation whole after the route animation, then the camera clips whole
     static void write(const std::vector<ManifestClip> &clips,
                       const std::filesystem::path &jsonFile,

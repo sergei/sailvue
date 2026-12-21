@@ -85,7 +85,8 @@ def timeline(manifest, facts, intro_sec):
     if manifest.get('route'):
         d = duration_sec(manifest['route']) or 15
         pieces.append({'start': t, 'end': t + d, 'kind': 'route',
-                       'label': 'Route animation: the course on the satellite map'})
+                       'label': 'Route animation: the course on the satellite map',
+                       'narration': 'Course review: introduce the race, the course and the forecast'})
         t += d
 
     def camera(c, in_ms, out_ms):
@@ -98,7 +99,12 @@ def timeline(manifest, facts, intro_sec):
     if manifest.get('cut') and manifest.get('race'):
         leg = 0
         for piece in manifest['cut']:
-            if 'race' in piece:
+            if 'race' in piece and piece['race'].get('role'):
+                # The cut with roles: maps as recaps after the live coverage they show (feature-map-track.md)
+                r = piece['race']
+                p = map_piece(r, facts)
+                d = r['outSec'] - r['inSec']
+            elif 'race' in piece:
                 r = piece['race']
                 p = {'kind': 'race-animation', 'label': f"Race animation, leg {r.get('marker', '').strip('> ').strip()}"}
                 if leg < len(legs):
@@ -109,6 +115,10 @@ def timeline(manifest, facts, intro_sec):
             else:
                 cam = piece['camera']
                 p = camera(cam['clip'], cam['inMs'], cam['outMs'])
+                if cam.get('role'):
+                    p['role'] = cam['role']
+                    p['narration'] = LIVE_NARRATION.get(cam['role'], LIVE_NARRATION['live']).format(
+                        frm=cam.get('from') or 'the start of the footage', to=cam.get('to') or 'the end')
                 d = (cam['outMs'] - cam['inMs']) / 1000
             p['start'], p['end'] = t, t + d
             pieces.append(p)
@@ -127,6 +137,39 @@ def timeline(manifest, facts, intro_sec):
     for p in pieces:
         p['start'], p['end'] = round(p['start'], 1), round(p['end'], 1)
     return pieces
+
+
+# What the narration does on each live piece of the cut with roles, by its role
+LIVE_NARRATION = {
+    'prestart': 'Live: the prestart, up to the narrators',
+    'live': 'Live, from {frm} to {to}: narrate what happens, up to the narrators',
+    'rounding': 'Live: the rounding of {frm}. Narrate it, and give the standings at the mark (standingsAtMarks)',
+    'finish': 'Live: the approach and the finish',
+    'after': 'Live: after the finish',
+}
+
+
+def map_piece(r, facts):
+    """A map of the cut with roles: a recap of the live piece before it, or the final map."""
+    to_utc = r.get('toUtcMs')
+    if to_utc is None:   # The final map runs to the end of the race animation: the finish, or the end of the race
+        ours = facts.get('ours', {})
+        legs = facts.get('legs', [])
+        end = ours.get('finishUtc') or (legs[-1]['toUtc'] if legs else None)
+    else:
+        end = iso(dt.datetime.fromtimestamp(to_utc / 1000, dt.timezone.utc))
+    p = {'kind': 'race-animation', 'role': r['role'],
+         'utcFrom': iso(dt.datetime.fromtimestamp(r['fromUtcMs'] / 1000, dt.timezone.utc))}
+    if end:
+        p['utcTo'] = end
+    if r['role'] == 'final':
+        p['label'] = f"Final map of the fleet, {r.get('from')} to the finish"
+        p['narration'] = 'The final map: up to the narrators (the results, how the race went)'
+    else:
+        p['label'] = f"Map of the fleet, {r.get('from')} to {r.get('to')}"
+        p['narration'] = (f"Recap of {r.get('from')} to {r.get('to')}, just seen live: how the fleet sailed it; "
+                          f"then set up {r.get('to')}, which comes next")
+    return p
 
 
 def seq_time(pieces, when, kinds=('camera',)):
@@ -257,7 +300,9 @@ Timing rules:
   or after {last_sec} s.
 - Speak about what is on screen at that moment (see the timeline): the route animation is the moment to introduce
   the race, the course and the forecast; the race animation legs to tell how the fleet sailed that leg; the onboard
-  footage to talk about what we were doing, the maneuvers at the times listed, and the conditions.
+  footage to talk about what we were doing, the maneuvers at the times listed, and the conditions. When a piece
+  of the timeline has a "narration", do what it says there: a map comes after the live coverage of the same
+  stretch of the race, as its recap, and sets up the moment that comes next.
 - So write for the cut that will be made: talk at the moments worth keeping (the route animation, the minutes
   before the start and the gun, each race animation leg, maneuvers, mark roundings, sail changes, the finish,
   changes in the wind) and leave the long stretches between them quiet. Don't spread lines evenly over the hours.

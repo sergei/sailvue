@@ -3,6 +3,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -17,6 +18,12 @@ struct CutEntry {
     size_t clip = 0;                  // CAMERA: index into the manifest's clips
     uint64_t inMs = 0, outMs = 0;     // CAMERA: the span of that clip, its overlay and its pilot clip
     std::string marker;               // RACE: the clip marker on that span, "> " and where the leg begins
+    // What the piece is in the story (see feature-map-track.md):
+    // CAMERA: "prestart", "live", "rounding", "finish" (the approach and the finish) or "after" (after the finish);
+    // RACE: "leg" (a recap of the live piece before it, setting up the moment after it) or "final"
+    std::string role;
+    std::string from, to;             // The moments it runs between: "Start", an event, a mark, "Finish"; "" for none
+    int64_t fromUtcMs = -1, toUtcMs = -1;   // RACE: the race time it shows, instrument UTC; -1 to the end
 };
 
 // A moment of the race with a name: a GPS mark pass, where a leg ends
@@ -40,11 +47,23 @@ struct RaceClipTiming {
     std::function<double(int64_t)> secAt;  // Race time -> seconds into the clip
 };
 
-// The first cut with the race animation, leg by leg: every camera clip whole and in time order, cut at the
-// end of the start, after each mark rounding and after each event (a sail change, say). At each cut goes the race animation of the leg that the
-// camera footage after it shows, from the gun to the first rounding, from there to the next, and so on to the
-// end of the clip: each leg is seen twice, animated and then live, and no race after the gun is left out.
-// See feature-race-animation.md, "Integration with Adobe Premiere Pro".
+// The moments the cut is made at, instrument UTC
+struct CutMoments {
+    int64_t gunUtcMs = 0;
+    std::optional<NamedSpan> start;       // The Start chapter: the prestart ends where it begins
+    std::vector<NamedSpan> events;        // Event chapters: a map before each, where it begins
+    std::vector<NamedSpan> roundings;     // Mark roundings, chapters or GPS (gpsRoundings): a map before each, and
+                                          // the rounding live on its own
+    std::optional<NamedSpan> finish;      // The Finish chapter: the final map where it ends
+};
+
+// The first cut with the race animation: every camera clip whole and in time order, and the maps of the race
+// animation as recaps, each after the live coverage it shows (see feature-map-track.md):
+// - live to live, no map: where the Start chapter begins (prestart, then the start), and where a rounding ends;
+// - a map: where each event and each rounding begins, showing the race from the previous map's end (the gun for
+//   the first, the rounding's end after a rounding) to there; the final map where the Finish chapter ends (after
+//   the last clip without one), from the previous map's end to the end of race.mov.
+// No race after the gun is left out of the maps but the roundings, which are seen live only.
 namespace PremiereCut {
     constexpr int64_t AFTER_PASS_MS = 2 * 60000;      // A rounding seen only by the GPS: this long either side of the pass
     constexpr int64_t CHAPTER_MATCH_MS = 2 * 60000;   // A GPS pass this close to a chapter's span is its rounding
@@ -65,15 +84,15 @@ namespace PremiereCut {
                                      const std::vector<NamedSpan> &roundingChapters,
                                      const std::vector<NamedSpan> &eventChapters = {});
 
-    // The cut. startEndUtcMs is where the camera footage of the first leg begins (the end of the start
-    // chapter), gunUtcMs where its race animation begins, startName what its marker calls it; roundings from
-    // roundings(). Instrument UTC;
-    // timeAdjustmentMs is subtracted from it to get camera UTC, as in PremiereManifest::build. Roundings
-    // outside the race after the start are skipped with a warning.
-    std::vector<CutEntry> build(int64_t startEndUtcMs, int64_t gunUtcMs, const std::string &startName,
-                                const std::vector<NamedTime> &roundings,
-                                const std::vector<ManifestClip> &clips, int64_t timeAdjustmentMs,
-                                const RaceClipTiming &race, std::vector<std::string> *warnings = nullptr);
+    // The roundings for CutMoments: the user's rounding chapters and the ones only the GPS saw, in time order
+    std::vector<NamedSpan> roundingSpans(const std::vector<NamedTime> &passes,
+                                         const std::vector<NamedSpan> &roundingChapters);
+
+    // The cut. Moments in instrument UTC; timeAdjustmentMs is subtracted from them to get camera UTC, as in
+    // PremiereManifest::build. Events and roundings outside the race after the gun are skipped with a warning.
+    std::vector<CutEntry> build(const CutMoments &moments, const std::vector<ManifestClip> &clips,
+                                int64_t timeAdjustmentMs, const RaceClipTiming &race,
+                                std::vector<std::string> *warnings = nullptr);
 }
 
 #endif //SAILVUE_PREMIERECUT_H

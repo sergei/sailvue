@@ -193,10 +193,15 @@ void PremiereManifest::write(const std::vector<ManifestClip> &clips,
         QJsonArray jCut;
         for (const auto &e: cut) {
             QJsonObject piece;
+            if (!e.role.empty()) piece["role"] = QString::fromStdString(e.role);
+            piece["from"] = QString::fromStdString(e.from);
+            piece["to"] = QString::fromStdString(e.to);
             if (e.kind == CutEntry::RACE) {
                 piece["inSec"] = e.inSec;
                 piece["outSec"] = e.outSec;
                 piece["marker"] = QString::fromStdString(e.marker);
+                if (e.fromUtcMs >= 0) piece["fromUtcMs"] = qint64(e.fromUtcMs);
+                if (e.toUtcMs >= 0) piece["toUtcMs"] = qint64(e.toUtcMs);
                 jCut.append(QJsonObject{{"race", piece}});
             } else {
                 piece["clip"] = qint64(e.clip);

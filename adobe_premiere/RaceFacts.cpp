@@ -309,6 +309,35 @@ QJsonObject RaceFacts::build(const RaceFactsInput &in) {
     }
     facts["fleet"] = fleet;
 
+    // The standings at each mark: the boats in the order the AIS saw them pass it, and how far behind the first.
+    // The narration gives them at the live rounding.
+    QJsonArray standings;
+    size_t markCount = 0;
+    for (const auto &b: in.fleet) markCount = std::max(markCount, b.markUtcMs.size());
+    for (size_t i = 0; i < markCount; i++) {
+        std::vector<std::pair<int64_t, const BoatRaceResult *>> passed;
+        for (const auto &b: in.fleet) {
+            if (i < b.markUtcMs.size() && b.markUtcMs[i] >= 0) passed.emplace_back(b.markUtcMs[i], &b);
+        }
+        if (passed.empty()) continue;
+        std::stable_sort(passed.begin(), passed.end(), [](auto &x, auto &y) { return x.first < y.first; });
+        QJsonObject mark;
+        if (!in.route.isEmpty() && i + 1 < in.route.points().size())
+            mark["mark"] = QString::fromStdString(in.route.points()[i + 1].name);
+        QJsonArray order;
+        for (const auto &[utc, b]: passed) {
+            QJsonObject o;
+            o["name"] = QString::fromStdString(b->name);
+            if (b->own) o["own"] = true;
+            o["utc"] = iso(utc);
+            o["behindFirstSec"] = double(utc - passed.front().first) / 1000;
+            order.append(o);
+        }
+        mark["order"] = order;
+        standings.append(mark);
+    }
+    facts["standingsAtMarks"] = standings;
+
     // Our wind and position every step, from before the gun to the finish: the generator compares it with the
     // forecast and looks up the currents
     QJsonArray wind;

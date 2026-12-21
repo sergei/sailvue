@@ -308,9 +308,9 @@ $._PPP_={
 	},
 
 	// The first cut of manifest version 2: the pieces of "cut" one after another from t. Race pieces are spans
-	// of race.mov; camera pieces are spans of a camera clip, with the same span of its overlay and pilot clip.
-	// Returns where the cut ends.
-	buildRaceCut : function (manifest, v1, overlayTrack, pilotTrack, insvBin, pilotBin, overlayBin, t, warn) {
+	// of race.mov, on the maps track; camera pieces are spans of a camera clip on V1, with the same span of its
+	// overlay and pilot clip. Returns where the cut ends.
+	buildRaceCut : function (manifest, v1, mapsTrack, overlayTrack, pilotTrack, insvBin, pilotBin, overlayBin, t, warn) {
 		var raceBin = $._PPP_.getOrCreateBinByPath('10-FOOTAGE/35-RACE');
 		var raceItem = $._PPP_.getOrImportItem(manifest.race, raceBin);
 		if (!raceItem) { warn('Cannot import ' + manifest.race); }
@@ -350,9 +350,9 @@ $._PPP_={
 			var piece = manifest.cut[i];
 			if (piece.race) {
 				if (!raceItem) { continue; }
-				var raceTi = $._PPP_.placePiece(v1, raceItem, piece.race.inSec, piece.race.outSec, t);
+				var raceTi = $._PPP_.placePiece(mapsTrack, raceItem, piece.race.inSec, piece.race.outSec, t);
 				if (raceTi) { t = raceTi.end.seconds; }
-				else { warn('Cannot find ' + manifest.race + ' on V1 after insert'); }
+				else { warn('Cannot find ' + manifest.race + ' on ' + mapsTrack.name + ' after insert'); }
 				continue;
 			}
 			var cam = piece.camera;
@@ -408,6 +408,13 @@ $._PPP_={
 			var pilotTrack = $._PPP_.findVideoTrackByName(seq, 'pilots');
 			if (!overlayTrack) { throw new Error('Video track "sailvue" not found in 01-FIRST-CUT'); }
 			if (!pilotTrack) { throw new Error('Video track "pilots" not found in 01-FIRST-CUT'); }
+			// The maps (route and race animation) go on their own track, so they can be moved without touching
+			// the live coverage on V1. Templates made before it have none: the maps go on V1.
+			var mapsTrack = $._PPP_.findVideoTrackByName(seq, 'maps');
+			if (!mapsTrack) {
+				warn('No video track "maps" in 01-FIRST-CUT: the maps go on V1. Add a video track "maps" above the others to the template.');
+				mapsTrack = v1;
+			}
 			if (!$._PPP_.findRootBin('10-FOOTAGE')) { throw new Error('Bin 10-FOOTAGE not found in template'); }
 
 			app.enableQE();
@@ -437,14 +444,14 @@ $._PPP_={
 				var routeBin = $._PPP_.getOrCreateBinByPath('10-FOOTAGE/30-ROUTE');
 				var routeItem = $._PPP_.getOrImportItem(manifest.route, routeBin);
 				if (routeItem) {
-					v1.overwriteClip(routeItem, t);
-					var routeTrackItem = $._PPP_.findTrackItem(v1, routeItem, t);
+					mapsTrack.overwriteClip(routeItem, t);
+					var routeTrackItem = $._PPP_.findTrackItem(mapsTrack, routeItem, t);
 					if (routeTrackItem) { t = routeTrackItem.end.seconds; }
-					else { warn('Cannot find ' + manifest.route + ' on V1 after insert'); }
+					else { warn('Cannot find ' + manifest.route + ' on ' + mapsTrack.name + ' after insert'); }
 				} else { warn('Cannot import ' + manifest.route); }
 			}
 			if (manifest.cut && manifest.cut.length && manifest.race) {
-				t = $._PPP_.buildRaceCut(manifest, v1, overlayTrack, pilotTrack, insvBin, pilotBin, overlayBin, t, warn);
+				t = $._PPP_.buildRaceCut(manifest, v1, mapsTrack, overlayTrack, pilotTrack, insvBin, pilotBin, overlayBin, t, warn);
 				return 'OK\n' + warnings.join('\n');
 			}
 			// Race animation, if sailvue made one: on V1 after the route animation
@@ -452,10 +459,10 @@ $._PPP_={
 				var raceBin = $._PPP_.getOrCreateBinByPath('10-FOOTAGE/35-RACE');
 				var raceItem = $._PPP_.getOrImportItem(manifest.race, raceBin);
 				if (raceItem) {
-					v1.overwriteClip(raceItem, t);
-					var raceTrackItem = $._PPP_.findTrackItem(v1, raceItem, t);
+					mapsTrack.overwriteClip(raceItem, t);
+					var raceTrackItem = $._PPP_.findTrackItem(mapsTrack, raceItem, t);
 					if (raceTrackItem) { t = raceTrackItem.end.seconds; }
-					else { warn('Cannot find ' + manifest.race + ' on V1 after insert'); }
+					else { warn('Cannot find ' + manifest.race + ' on ' + mapsTrack.name + ' after insert'); }
 				} else { warn('Cannot import ' + manifest.race); }
 			}
 			for (var c = 0; c < manifest.clips.length; c++) {
@@ -526,6 +533,68 @@ $._PPP_={
 		}
 		fileToOpen.close();
 		$._PPP_.updateEventPanel('Exported sequence markers to ' + fileToOpen.fsName);
+	},
+
+	// A map clip: the route or race animation, by its bin or its file
+	isMapItem : function (trackItem) {
+		var pi = trackItem.projectItem;
+		if (!pi) { return false; }
+		var path = (typeof pi.getMediaPath === 'function' ? pi.getMediaPath() : '') || '';
+		var tree = pi.treePath || '';
+		return /(^|[\/\\])(route|race)\.mov$/i.test(path) || tree.indexOf('30-ROUTE') >= 0 || tree.indexOf('35-RACE') >= 0;
+	},
+
+	// "Select map with voiceover": with map clips selected, also selects the voiceover lines that start on them
+	// and sets In/Out to their span. Scripts cannot select captions: the editor adds the cues between In and Out.
+	selectMapWithVoiceover : function () {
+		var seq = app.project.activeSequence;
+		if (!seq) { $._PPP_.updateEventPanel('Select map: no active sequence'); return; }
+		var maps = [];
+		for (var vt = 0; vt < seq.videoTracks.numTracks; vt++) {
+			var trk = seq.videoTracks[vt];
+			var onMaps = trk.name === 'maps';
+			for (var i = 0; i < trk.clips.numItems; i++) {
+				var ti = trk.clips[i];
+				if (ti.isSelected() && (onMaps || $._PPP_.isMapItem(ti))) { maps.push(ti); }
+			}
+		}
+		if (maps.length === 0) {
+			alert('Select a map clip (route or race animation) first.');
+			return;
+		}
+		maps.sort(function (a, b) { return a.start.seconds - b.start.seconds; });
+
+		var voiceOverTrack = null;
+		for (var at = 0; at < seq.audioTracks.numTracks; at++) {
+			if (seq.audioTracks[at].name === 'voiceover') { voiceOverTrack = seq.audioTracks[at]; }
+		}
+		var TOLERANCE_SEC = 0.05;   // A line placed at the map's start may sit a fraction of a frame before it
+		var lines = 0;
+		if (voiceOverTrack) {
+			for (var c = 0; c < voiceOverTrack.clips.numItems; c++) {
+				var vo = voiceOverTrack.clips[c];
+				var start = vo.start.seconds;
+				for (var m = 0; m < maps.length; m++) {
+					if (start >= maps[m].start.seconds - TOLERANCE_SEC && start < maps[m].end.seconds - TOLERANCE_SEC) {
+						vo.setSelected(true, true);
+						lines++;
+						break;
+					}
+				}
+			}
+		}
+		var from = maps[0].start.seconds, to = maps[maps.length - 1].end.seconds;
+		seq.setInPoint(from);
+		seq.setOutPoint(to);
+		function mmss(sec) {
+			var s = Math.floor(sec);
+			return Math.floor(s / 60) + ':' + (s % 60 < 10 ? '0' : '') + (s % 60);
+		}
+		var names = [];
+		for (var n = 0; n < maps.length; n++) { names.push(maps[n].name); }
+		$._PPP_.updateEventPanel('Selected ' + names.join(', ') + ' (' + mmss(from) + '-' + mmss(to) + ') and ' + lines +
+			' voiceover lines' + (voiceOverTrack ? '' : ' (no audio track "voiceover")') +
+			'; In/Out set. Add the captions between In and Out with Shift-click.');
 	},
 
 	insertSailVueVoiceOver : function () {
