@@ -281,7 +281,6 @@ Qt::ItemFlags RaceTreeModel::flags(const QModelIndex &index) const
 }
 
 bool RaceTreeModel::setData(const QModelIndex &dataIndex, const QVariant &value, int role) {
-    std::cout << "setData: " << value.toString().toStdString() << std::endl;
 
     if (dataIndex.column() == 2){
         deleteItem(dataIndex);
@@ -408,7 +407,6 @@ qint64 RaceTreeModel::getIdxForUtc(uint64_t ulUtcMs) {
 }
 
 void RaceTreeModel::showRaceData() {
-    std::cout << "showRaceData" << std::endl;
     emit layoutAboutToBeChanged();
 
     delete rootItem;
@@ -496,7 +494,6 @@ void RaceTreeModel::deleteItem(QModelIndex itemIndex) {
 
     // Remove from underlying data
     auto *race = const_cast<RaceData*>(itemToDelete->getRaceData());
-    std::cout << "deleteSelected Race: " << race->getName() << std::endl;
 
     if( itemToDelete->isRace() ){
         m_RaceDataList.remove(race);
@@ -505,7 +502,6 @@ void RaceTreeModel::deleteItem(QModelIndex itemIndex) {
     }else{
         auto *chapter = const_cast<Chapter *>(itemToDelete->getChapter());
         race->getChapters().remove(chapter);
-        std::cout << "deleteSelected Chapter: " << chapter->getName() << std::endl;
         m_project.raceDataChanged();
         emit isDirtyChanged();
         emit chapterDeleted(chapter->getUuid());
@@ -551,7 +547,6 @@ void RaceTreeModel::addChapter() {
             int chapterNum = raceTreeItem->childCount() + 1;
             std::string chapterName = "Chapter " + std::to_string(chapterNum);
 
-            std::cout << "insertChapter " << chapterName << " startIdx " << startIdx << " endIdx " << endIdx << std::endl;
 
             auto *chapter = new Chapter(startIdx, endIdx);
             chapter->SetName(chapterName);
@@ -579,7 +574,6 @@ void RaceTreeModel::addChapter() {
 }
 
 void RaceTreeModel::updateRace(const QString &raceName){
-    std::cout << "updateRace " << raceName.toStdString() << std::endl;
     emit layoutAboutToBeChanged();
     RaceData *race = getSelectedRace();
 
@@ -592,7 +586,6 @@ void RaceTreeModel::updateRace(const QString &raceName){
 
 void RaceTreeModel::updateChapter(const QString &uuid, const QString &chapterName, ChapterTypes::ChapterType chapterType, uint64_t startIdx,
                                   uint64_t endIdx, uint64_t gunIdx) {
-    std::cout << "updateChapter " << uuid.toStdString() << " " << chapterName.toStdString() << " " << chapterType << " " << startIdx << " " << endIdx << " " << gunIdx << std::endl;
 
     Chapter *chapter = getSelectedChapter();
     if ( chapter == nullptr ){
@@ -678,7 +671,6 @@ void RaceTreeModel::splitRace() {
             // Determine new race start and end idx
             uint64_t newRaceStartIdx = m_ulCurrentInstrDataIdx;
             uint64_t newRaceEndIdx = m_InstrDataVector.size() - 1;
-            std::cout << "newRaceStartIdx " << newRaceStartIdx << " newRaceEndIdx " << newRaceEndIdx << std::endl;
 
             // Check if there is a race after that and adjust newRaceEndIdx if necessary
 
@@ -687,7 +679,6 @@ void RaceTreeModel::splitRace() {
                 TreeItem *nextRaceTreeItem = rootItem->child(nextRaceIdx);
                 RaceData *nextRace = nextRaceTreeItem->getRaceData();
                 newRaceEndIdx = nextRace->getStartIdx() - 1;
-                std::cout << "after adjustment newRaceStartIdx " << newRaceStartIdx << " newRaceEndIdx " << newRaceEndIdx << std::endl;
             }
 
             // Move chapters from old race to the new race if necessary
@@ -798,7 +789,6 @@ void RaceTreeModel::currentChanged(QModelIndex current, QModelIndex previous) {
     auto newRace = static_cast<TreeItem*>(current.internalPointer())->getRaceData();
     bool chaptersWereDeleted = false;
     if ( previous.isValid()){
-        std::cout << "Previous  row: " << previous.row() << " column: " << previous.column() << std::endl;
         auto *treeItem = static_cast<TreeItem*>(previous.internalPointer());
         auto prevRace = treeItem->getRaceData();
 
@@ -807,17 +797,12 @@ void RaceTreeModel::currentChanged(QModelIndex current, QModelIndex previous) {
             emit raceUnSelected();
         }
 
-        if ( treeItem->isRace() ){
-            std::cout << "Previous Race " << prevRace->getName() << " (no chapter were selected)" << std::endl;
-        }else{
-            auto chapter = treeItem->getChapter();
-            std::cout << "Previous Race " << prevRace->getName() << ", chapter " << chapter->getName() << std::endl;
-            emit chapterUnSelected(chapter->getUuid());
+        if ( !treeItem->isRace() ){
+            emit chapterUnSelected(treeItem->getChapter()->getUuid());
         }
     }
 
     m_pCurrentRace = newRace;
-    std::cout << "currentChanged " << getSelectedName().toStdString() << std::endl;
 
     if ( chaptersWereDeleted ){
         // All chapter map elements are removed from the map now, so we need to add them back
@@ -847,21 +832,8 @@ void RaceTreeModel::currentChanged(QModelIndex current, QModelIndex previous) {
 
 
 Q_INVOKABLE void RaceTreeModel::selectionChanged(QItemSelection selected, QItemSelection deselected){
-    std::cout << "deselected: " << std::endl;
-
-    QModelIndexList indexes = deselected.indexes();
-    for (const QModelIndex &index : indexes) {
-        std::cout << "row: " << index.row() << " column: " << index.column() << std::endl;
-        auto *treeItem = static_cast<TreeItem*>(index.internalPointer());
-        auto race = treeItem->getRaceData();
-        if ( treeItem->isRace() ){
-            std::cout << "Race " << race->getName() << std::endl;
-        }else{
-            auto chapter = treeItem->getChapter();
-            std::cout  << "Race " << race->getName() << "Chapter " << chapter->getName() << std::endl;
-        }
-    }
-
+    Q_UNUSED(selected);
+    Q_UNUSED(deselected);
 }
 
 void RaceTreeModel::makeRaceList() {
@@ -1366,7 +1338,6 @@ void RaceTreeModel::detectSurfing(const QVariantMap &params) {
         TreeItem *chapterTreeItem = raceTreeItem->child(row);
         Chapter *chapter = chapterTreeItem->getChapter();
         if (chapter->getChapterType() == ChapterTypes::SURF) {
-            std::cout << "Delete chapter " << chapter->getName() << std::endl;
             pRaceData->getChapters().remove(chapter);
             raceTreeItem->removeChild(chapterTreeItem);
             emit chapterDeleted(chapter->getUuid());
@@ -1421,7 +1392,6 @@ qint64 RaceTreeModel::moveIdxByMs(qint64 idx, qint64 ms) const {
         return idx;
     }
 
-    std::cerr << "Move idx " << idx << " by " << ms <<  " ms" << std::endl;
 
     auto currentUtc = m_InstrDataVector[idx].utc.getUnixTimeMs();
     uint64_t  targetUtc = currentUtc + ms;

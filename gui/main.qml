@@ -64,7 +64,6 @@ ApplicationWindow {
         }
 
         onRaceSelected : function (raceName, startIdx, endIdx) {
-            console.log("onRaceSelected", raceName, startIdx, endIdx)
             raceMap.onRaceSelected(startIdx, endIdx)
             raceTimeLine.onRaceSelected(startIdx, endIdx)
             raceVideo.seekTo(startIdx)
@@ -72,12 +71,10 @@ ApplicationWindow {
         }
 
         onRaceUnSelected : function () {
-            console.log("onRaceUnSelected")
             raceMap.onRaceUnSelected()
         }
 
         onChapterSelected : function (uuid, chapterName, chapterType, startIdx, endIdx, gunIdx) {
-            console.log("main: onChapterSelected", uuid, chapterName, chapterType, startIdx, endIdx, gunIdx)
             raceMap.onChapterSelected(uuid, chapterName, chapterType, startIdx, endIdx, gunIdx)
             // Update time after race map, since race map depends on race timeline
             raceTimeLine.onChapterSelected(uuid, chapterName, chapterType, startIdx, endIdx, gunIdx)
@@ -100,7 +97,6 @@ ApplicationWindow {
         }
 
         onChapterUpdated: function (uuid, chapterName, chapterType, startIdx, endIdx, gunIdx) {
-            console.log("onChapterUpdated: " + chapterName + " " + chapterType + " " + startIdx + " " + endIdx + " " + gunIdx)
             raceTimeLine.onChapterSelected(uuid, chapterName, chapterType, startIdx, endIdx, gunIdx)
             raceMap.updateChapter(uuid, chapterName, chapterType, startIdx, endIdx, gunIdx)
         }
@@ -459,7 +455,6 @@ ApplicationWindow {
         }
         standardButtons: Dialog.Cancel
         onRejected: {
-            console.log("Stopping processing")
             raceTreeModel.stopDataProcessing()
         }
     }
@@ -570,7 +565,6 @@ ApplicationWindow {
                 player: raceVideo
 
                 onChapterStartIdxChanged: {
-                    console.log('On start change', chapterStartIdx)
                     let idx = Math.round(chapterStartIdx)
                     broadcastChapterStartIdx(idx)
                 }

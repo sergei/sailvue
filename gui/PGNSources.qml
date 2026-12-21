@@ -143,7 +143,6 @@ Item {
         }
         standardButtons: Dialog.Cancel
         onRejected: {
-            console.log("Stopping processing")
             pgnSrcTreeModel.stop()
         }
     }
