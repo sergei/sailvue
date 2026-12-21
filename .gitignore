@@ -12,4 +12,4 @@
 /test/overlays_race/
 /keys/
 /voiceover/narrative/.venv/
-/voiceover/narrative/__pycache__/
+__pycache__/

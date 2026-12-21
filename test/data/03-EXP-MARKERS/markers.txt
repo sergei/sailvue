@@ -1,0 +1,2 @@
+Clip file, In, Name
+"VID_20240527_111740_00_002.insv", 00:16:16:00, New chapter

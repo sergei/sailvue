@@ -1,0 +1,28 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="make_narrative take17" type="PythonConfigurationType" factoryName="Python">
+    <module name="sailvue" />
+    <option name="ENV_FILES" value="" />
+    <option name="INTERPRETER_OPTIONS" value="" />
+    <option name="PARENT_ENVS" value="true" />
+    <envs>
+      <env name="PYTHONUNBUFFERED" value="1" />
+      <env name="PATH" value="/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin" />
+    </envs>
+    <option name="SDK_HOME" value="$PROJECT_DIR$/voiceover/narrative/.venv/bin/python" />
+    <option name="SDK_NAME" value="~/github/sailvue/voiceover/narrative/.venv" />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$/voiceover/narrative" />
+    <option name="IS_MODULE_SDK" value="false" />
+    <option name="ADD_CONTENT_ROOTS" value="false" />
+    <option name="ADD_SOURCE_ROOTS" value="false" />
+    <option name="DEBUG_JUST_MY_CODE" value="true" />
+    <option name="RUN_TOOL" value="" />
+    <option name="SCRIPT_NAME" value="$PROJECT_DIR$/voiceover/narrative/make_narrative.py" />
+    <option name="PARAMETERS" value="$USER_HOME$/SailingVideos/2026-2027-YRA-MW-RACE-2/00-PROJECTS/take17.sailvue-premiere.json --intro-sec 8" />
+    <option name="SHOW_COMMAND_LINE" value="false" />
+    <option name="EMULATE_TERMINAL" value="false" />
+    <option name="MODULE_MODE" value="false" />
+    <option name="REDIRECT_INPUT" value="false" />
+    <option name="INPUT_FILE" value="" />
+    <method v="2" />
+  </configuration>
+</component>
