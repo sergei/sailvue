@@ -99,6 +99,20 @@ class CorpusTest(unittest.TestCase):
         self.assertEqual(fetch_corpus.speaker_name('shirley'), 'Shirley')
         self.assertFalse(fetch_corpus.is_human('a/b/X_adjusted.srt'))
         self.assertTrue(fetch_corpus.is_human('a/b/captions (11).srt'))
+        self.assertTrue(fetch_corpus.is_human('FROM-YOTUBE/Race 1.sbv'))
+
+    def test_race_of(self):
+        self.assertEqual(fetch_corpus.race_of('2026-PACCUP-2026/90-EXPORTS/50-FIFTH-CUT.srt'), '2026-PACCUP-2026')
+        self.assertEqual(fetch_corpus.race_of('2026-PACCUP-2026/60-VOICEOVER/20-SECOND-CUT/20-SECOND-CUT.srt'),
+                         '2026-PACCUP-2026')
+        self.assertEqual(fetch_corpus.race_of('2025-CORW/2025-SOCAL300/60-VOICEOVER/take1/a.srt'),
+                         '2025-CORW/2025-SOCAL300')
+        self.assertEqual(fetch_corpus.race_of('FROM-YOTUBE/dhf.sbv'), 'FROM-YOTUBE/dhf.sbv')
+
+    def test_parse_sbv(self):
+        text = '0:00:08.967,0:00:17.976\n[Shirley]: Welcome\nto the race.\n\n1:02:03.5,1:02:04.000\n[Joe]: Hello\n'
+        self.assertEqual(fetch_corpus.parse_srt(text), [(8.967, 17.976, 'Shirley', 'Welcome to the race.'),
+                                                        (3723.5, 3724.0, 'Joe', 'Hello')])
 
 
 class WeatherTest(unittest.TestCase):

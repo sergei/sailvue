@@ -215,11 +215,12 @@ def currents(facts, archive=CURRENTS_ARCHIVE):
 # ---- Corpus and race documents --------------------------------------------------------------------------
 
 def examples(corpus=CORPUS, limit_chars=200_000):
-    """Past narrations with both Joe and Shirley, as plain dialogue with times, longest first."""
+    """Past narrations with both Joe and Shirley, the latest of each race, as plain dialogue with times, longest
+    first."""
     files = json.loads((corpus / 'files.json').read_text())
     rows = [json.loads(l) for l in (corpus / 'corpus.jsonl').read_text().splitlines()]
     texts, total = [], 0
-    for f in sorted((x for x in files if x['dialogue']), key=lambda x: -x['cues']):
+    for f in sorted((x for x in files if x['dialogue'] and x.get('latest', True)), key=lambda x: -x['cues']):
         lines = [f"[{r['start'] // 60:02.0f}:{r['start'] % 60:04.1f}] {r['speaker'] or '?'}: {r['text']}"
                  for r in rows if r['file'] == f['file']]
         text = f"=== {f['file']} ===\n" + '\n'.join(lines)

@@ -9,6 +9,9 @@ same paths as under ~/SailingVideos, in the DEEP_ARCHIVE storage class: an objec
     python3 fetch_corpus.py download    # copy local ones, download restored ones (run again later)
     python3 fetch_corpus.py normalize   # parse them all into corpus.jsonl
 
+Captions downloaded from YouTube (.sbv) can be dropped anywhere under srt/, e.g. srt/FROM-YOTUBE/: normalize
+reads them as well.
+
 Needs the aws CLI with the `sailvue` profile. Corpus folder: ~/SailingVideos/NARRATIVE-CORPUS.
 """
 import argparse
@@ -35,9 +38,10 @@ def aws(*args):
 
 
 def is_human(key):
-    """Narrations written by a person: not the _adjusted copies make_voiceover.py writes."""
+    """Narrations written by a person (.srt, or .sbv from YouTube): not the _adjusted copies make_voiceover.py
+    writes."""
     name = key.rsplit('/', 1)[-1].lower()
-    return name.endswith('.srt') and '_adjusted' not in name
+    return name.endswith(('.srt', '.sbv')) and '_adjusted' not in name
 
 
 def list_srt():
@@ -125,21 +129,22 @@ def cmd_download(_):
 
 
 TIME = re.compile(r'(\d+):(\d+):(\d+)[,.](\d+)\s*-->\s*(\d+):(\d+):(\d+)[,.](\d+)')
+SBV_TIME = re.compile(r'^\s*(\d+):(\d+):(\d+)\.(\d+),(\d+):(\d+):(\d+)\.(\d+)\s*$')   # YouTube: 0:00:08.967,0:00:17.976
 SPEAKER = re.compile(r'^\s*\[([^\]]+)\]\s*:\s*')
 
 
 def parse_srt(text):
-    """[(start_s, end_s, speaker or None, text)] of an .srt; speaker from a leading "[Name]:"."""
+    """[(start_s, end_s, speaker or None, text)] of an .srt or .sbv; speaker from a leading "[Name]:"."""
     cues = []
     for block in re.split(r'\n\s*\n', text.replace('\r\n', '\n').replace('\ufeff', '')):
         lines = [l for l in block.strip().split('\n') if l.strip()]
         for i, line in enumerate(lines):
-            m = TIME.search(line)
+            m = TIME.search(line) or SBV_TIME.match(line)
             if not m:
                 continue
-            g = [int(x) for x in m.groups()]
-            start = g[0] * 3600 + g[1] * 60 + g[2] + g[3] / 1000
-            end = g[4] * 3600 + g[5] * 60 + g[6] + g[7] / 1000
+            g = m.groups()
+            start = int(g[0]) * 3600 + int(g[1]) * 60 + int(g[2]) + float('0.' + g[3])
+            end = int(g[4]) * 3600 + int(g[5]) * 60 + int(g[6]) + float('0.' + g[7])
             body = ' '.join(lines[i + 1:]).strip()
             sm = SPEAKER.match(body)
             speaker = sm.group(1).strip() if sm else None
@@ -157,6 +162,16 @@ def speaker_name(s):
     return 'Joe' if s.lower() in ('joe', 'pirate', 'pirate joe') else s.strip().title()
 
 
+def race_of(rel):
+    """The race a narration belongs to: its path up to 60-VOICEOVER or 90-EXPORTS (2026-PACCUP-2026,
+    2025-CORW/2025-SOCAL300), or the file itself when it has neither (a video's captions from YouTube)."""
+    parts = rel.split('/')
+    for i, part in enumerate(parts[:-1]):
+        if part in ('60-VOICEOVER', '90-EXPORTS'):
+            return '/'.join(parts[:i]) or rel
+    return rel
+
+
 def cmd_normalize(_):
     seen, files, rows = {}, [], []
     for p in sorted((CORPUS / 'srt').rglob('*')):
@@ -172,20 +187,31 @@ def cmd_normalize(_):
         cues = parse_srt(raw.decode('utf-8', errors='replace'))
         speakers = sorted({speaker_name(c[2]) for c in cues if c[2]})
         both = 'Joe' in speakers and 'Shirley' in speakers
-        files.append({'file': rel, 'project': rel.split('/')[0], 'cues': len(cues), 'speakers': speakers,
-                      'dialogue': both, 'duration_s': round(max((c[1] for c in cues), default=0), 1)})
+        files.append({'file': rel, 'project': rel.split('/')[0], 'race': race_of(rel), 'cues': len(cues),
+                      'speakers': speakers, 'dialogue': both,
+                      'duration_s': round(max((c[1] for c in cues), default=0), 1), 'mtime': p.stat().st_mtime})
         for start, end, spk, body in cues:
             rows.append({'file': rel, 'start': round(start, 3), 'end': round(end, 3),
                          'speaker': speaker_name(spk), 'text': body})
+    # Each race's cuts are versions of one narration: only the newest with Joe and Shirley is a style example
+    newest = {}
+    for x in files:
+        if x['dialogue'] and x['mtime'] > newest.get(x['race'], -1):
+            newest[x['race']] = x['mtime']
+    for x in files:
+        x['latest'] = x['dialogue'] and x['mtime'] == newest[x['race']]
+        x['mtime'] = round(x['mtime'])
     with open(CORPUS / 'corpus.jsonl', 'w') as f:
         for r in rows:
             f.write(json.dumps(r, ensure_ascii=False) + '\n')
     with open(CORPUS / 'files.json', 'w') as f:
         json.dump(files, f, indent=1, ensure_ascii=False)
     dialogue = [x for x in files if x['dialogue']]
-    print(f'{len(files)} narrations, {len(rows)} cues; {len(dialogue)} with both Joe and Shirley:')
+    latest = [x for x in dialogue if x['latest']]
+    print(f'{len(files)} narrations, {len(rows)} cues; {len(dialogue)} with both Joe and Shirley, '
+          f'{len(latest)} of them the latest of their race (the style examples):')
     for x in dialogue:
-        print(f"  {x['cues']:4d} cues  {x['file']}")
+        print(f"  {x['cues']:4d} cues  {'*' if x['latest'] else ' '} {x['file']}")
 
 
 def main(argv):

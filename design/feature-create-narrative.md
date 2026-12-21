@@ -24,6 +24,10 @@ The current and wind gribs should be obtained prior to .SRT generation.
   are left out); 18 were on this machine, the other 35 are Deep Archive and were asked back (Bulk) on 2026-12-19.
 - Parsed into `~/SailingVideos/NARRATIVE-CORPUS/corpus.jsonl`, duplicates dropped, speakers from `[Name]:`
   (`Pirate` = Joe).
+- The captions of 11 published videos, downloaded from YouTube as `.sbv`, are in `srt/FROM-YOTUBE/` and read
+  the same way (2026-12-20): with them 17 narrations have both Joe and Shirley, about 130 k characters.
+- Only the newest narration of each race (by file time) is a style example (`latest` in `files.json`): the
+  six Pacific Cup cuts were versions of one narration. 12 examples, about 68 k characters.
 
 **Race facts** (`adobe_premiere/RaceFacts`, written by Export to Adobe Premiere Pro as `<take>.sailvue-race-facts.json`)
 - The course, our gun, finish, tacks and gybes; each leg (gun → roundings and events → finish): time, sailed

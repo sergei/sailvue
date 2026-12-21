@@ -17,8 +17,10 @@ Needs `aws` (profile `sailvue`) for the corpus, `ffprobe`, and `wgrib2` at `~/bi
 
 The past narrations are in S3 Deep Archive. `fetch_corpus.py restore` asks for them back (Bulk, within 48 h),
 `download` copies what is local and what is restored (run it again later), `normalize` writes
-`~/SailingVideos/NARRATIVE-CORPUS/corpus.jsonl` and `files.json`. Narrations with both Joe and Shirley are the
-style examples.
+`~/SailingVideos/NARRATIVE-CORPUS/corpus.jsonl` and `files.json`. It also reads captions downloaded from YouTube
+(`.sbv`) put anywhere under `NARRATIVE-CORPUS/srt/`, e.g. `srt/FROM-YOTUBE/`. Narrations with both Joe and Shirley are the
+style examples, only the newest of each race (a race is the folder above `60-VOICEOVER` / `90-EXPORTS`, or
+the file itself for YouTube captions), since the older ones are earlier cuts of the same narration.
 
 ## A race
 
