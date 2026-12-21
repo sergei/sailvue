@@ -120,7 +120,13 @@ void PremiereManifest::addMarker(std::vector<ManifestClip> &clips, const std::st
         warn("Chapter " + name + " is not covered by any clip, skipping");
         return;
     }
-    if (covered < toUtcMs - fromUtcMs) {
+    // Uncovered before the first clip, after the last, or in a long gap between clips; a short gap where the
+    // camera starts its next file is not worth a warning
+    bool longGap = false;
+    for (size_t p = 1; p < parts.size(); p++) {
+        if (parts[p].s - parts[p - 1].e > MAX_CLIP_GAP_MS) longGap = true;
+    }
+    if (covered < toUtcMs - fromUtcMs && (parts.front().s > fromUtcMs || parts.back().e < toUtcMs || longGap)) {
         warn("Chapter " + name + " is partly outside of clips; uncovered part dropped");
     }
 

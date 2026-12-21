@@ -164,6 +164,25 @@ TEST(PremiereCutTest, GpsRoundingMarkedLikeAChapter) {
     EXPECT_EQ(clips[1].markers[1].name, "Tack");
 }
 
+TEST(PremiereCutTest, ShortGapBetweenClipsNotWarned) {
+    // The camera's next file starts 1 s after the last ends: a chapter across it is not warned about
+    std::vector<ManifestClip> clips{clip(0, 10), clip(10, 20)};
+    clips[1].startUtcMs += 1000;
+    clips[1].durationMs -= 1000;
+    std::vector<std::string> warnings;
+    PremiereManifest::addMarker(clips, "YRA-6", 3, "u", "", T0 + 9 * MIN, T0 + 11 * MIN, &warnings);
+    EXPECT_TRUE(warnings.empty());
+    EXPECT_EQ(clips[0].markers.size(), 1);
+    EXPECT_EQ(clips[1].markers.size(), 1);
+    // A long gap, or a chapter running past the last clip, still is
+    clips[1].startUtcMs += 10000;
+    clips[1].durationMs -= 10000;
+    PremiereManifest::addMarker(clips, "YRA-6", 3, "u", "", T0 + 9 * MIN, T0 + 11 * MIN, &warnings);
+    EXPECT_EQ(warnings.size(), 1);
+    PremiereManifest::addMarker(clips, "Finish", 0, "u", "", T0 + 19 * MIN, T0 + 21 * MIN, &warnings);
+    EXPECT_EQ(warnings.size(), 2);
+}
+
 TEST(PremiereCutTest, EndsAMomentApartAreOne) {
     auto r = PremiereCut::roundings({{T0 + 16 * MIN, "YRA-6"}}, {}, {{T0 + 15 * MIN, T0 + 18 * MIN, "Hoist"}});
     // The pass ends its rounding 2 min after it, at 18 min, where the event ends too
