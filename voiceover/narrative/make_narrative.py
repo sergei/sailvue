@@ -1,0 +1,502 @@
+"""Write the Pirate Joe and Shirley narration of a race as an .srt for the first cut, with Claude.
+
+Inputs, all found from the Premiere manifest sailvue wrote (Export to Adobe Premiere Pro):
+  <take>.sailvue-premiere.json     the first cut: route clip, camera pieces, race animation legs
+  <take>.sailvue-race-facts.json   what happened: legs, chapters, fleet, our wind every minute
+  <race>/20-DATA/30-RACE-INFO/     NOR, SI and results in any format (race_info.py reads them into
+                                   race-info.json: our fleet and results, to check or fill in by hand)
+  HRRR forecast (weather.py), Tidetech currents from the forecast archive (~/currents)
+  the style corpus (fetch_corpus.py): past narrations with both Joe and Shirley
+
+    python3 make_narrative.py MANIFEST [--intro-sec 12.5] [--out FILE.srt] [--dry-run]
+
+--dry-run writes the prompt beside the output and calls nothing. Credentials: `ant auth login`, or
+ANTHROPIC_API_KEY. Then make the MP3s with ../elevenlabs/make_voiceover.py and place them with the panel's
+"Insert Voiceover".
+"""
+import argparse
+import datetime as dt
+import json
+import math
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import grib1  # noqa: E402
+import race_info  # noqa: E402
+import weather  # noqa: E402
+
+CORPUS = Path.home() / 'SailingVideos' / 'NARRATIVE-CORPUS'
+CURRENTS_ARCHIVE = Path.home() / 'currents'
+MODEL = 'claude-opus-5-5'
+WORDS_PER_SEC = 2.5      # ElevenLabs voices speak at about 150 words a minute
+SPEAKERS = ['Joe', 'Shirley']
+
+
+# ---- Inputs ---------------------------------------------------------------------------------------------
+
+def utc(s):
+    return dt.datetime.fromisoformat(s.replace('Z', '+00:00')).astimezone(dt.timezone.utc)
+
+
+def iso(t):
+    return t.astimezone(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+
+
+def facts_path(manifest_path):
+    return Path(str(manifest_path).replace('.sailvue-premiere.json', '.sailvue-race-facts.json'))
+
+
+def race_root(manifest):
+    """The race folder: the one above 80-SAILVUE in the produce folder."""
+    p = Path(manifest['produceFolder'])
+    for parent in [p, *p.parents]:
+        if parent.name == '80-SAILVUE':
+            return parent.parent
+    return p.parent
+
+
+def duration_sec(path):
+    out = subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', path],
+                         capture_output=True, text=True)
+    try:
+        return float(out.stdout.strip())
+    except ValueError:
+        return None
+
+
+# ---- The first cut's timeline ---------------------------------------------------------------------------
+
+def timeline(manifest, facts, intro_sec):
+    """Pieces of 01-FIRST-CUT in order, as the panel builds it: [{start, end, kind, label, utcFrom, utcTo}].
+
+    Sequence seconds from 0. Camera pieces carry the instrument UTC they show; race animation legs the race time
+    they compress; the route clip shows the course before the race.
+    """
+    offset = facts.get('cameraUtcOffsetMs', 0) / 1000
+    legs = facts.get('legs', [])
+    pieces, t = [], intro_sec
+    if intro_sec > 0:
+        pieces.append({'start': 0, 'end': intro_sec, 'kind': 'intro', 'label': 'Channel intro (template)'})
+    if manifest.get('route'):
+        d = duration_sec(manifest['route']) or 15
+        pieces.append({'start': t, 'end': t + d, 'kind': 'route',
+                       'label': 'Route animation: the course on the satellite map'})
+        t += d
+
+    def camera(c, in_ms, out_ms):
+        clip = manifest['clips'][c]
+        start_utc = clip['startUtcMs'] / 1000 + offset
+        return {'kind': 'camera', 'label': f'Onboard 360 camera, clip {c + 1}',
+                'utcFrom': iso(dt.datetime.fromtimestamp(start_utc + in_ms / 1000, dt.timezone.utc)),
+                'utcTo': iso(dt.datetime.fromtimestamp(start_utc + out_ms / 1000, dt.timezone.utc))}
+
+    if manifest.get('cut') and manifest.get('race'):
+        leg = 0
+        for piece in manifest['cut']:
+            if 'race' in piece:
+                r = piece['race']
+                p = {'kind': 'race-animation', 'label': f"Race animation, leg {r.get('marker', '').strip('> ').strip()}"}
+                if leg < len(legs):
+                    p['utcFrom'], p['utcTo'] = legs[leg]['fromUtc'], legs[leg]['toUtc']
+                    p['label'] = f"Race animation of the fleet, {legs[leg]['from']} to {legs[leg]['to']}"
+                leg += 1
+                d = r['outSec'] - r['inSec']
+            else:
+                cam = piece['camera']
+                p = camera(cam['clip'], cam['inMs'], cam['outMs'])
+                d = (cam['outMs'] - cam['inMs']) / 1000
+            p['start'], p['end'] = t, t + d
+            pieces.append(p)
+            t += d
+    else:
+        if manifest.get('race'):
+            d = duration_sec(manifest['race']) or 300
+            pieces.append({'start': t, 'end': t + d, 'kind': 'race-animation', 'label': 'Race animation, whole race',
+                           'utcFrom': facts['ours'].get('gunUtc'), 'utcTo': facts['ours'].get('finishUtc')})
+            t += d
+        for c, clip in enumerate(manifest['clips']):
+            p = camera(c, 0, clip['durationMs'])
+            p['start'], p['end'] = t, t + clip['durationMs'] / 1000
+            pieces.append(p)
+            t = p['end']
+    for p in pieces:
+        p['start'], p['end'] = round(p['start'], 1), round(p['end'], 1)
+    return pieces
+
+
+def seq_time(pieces, when, kinds=('camera',)):
+    """Sequence second where the camera shows instrument time `when`, or None."""
+    for p in pieces:
+        if p['kind'] in kinds and 'utcFrom' in p and utc(p['utcFrom']) <= when <= utc(p['utcTo']):
+            span = (utc(p['utcTo']) - utc(p['utcFrom'])).total_seconds()
+            f = (when - utc(p['utcFrom'])).total_seconds() / span if span > 0 else 0
+            return round(p['start'] + f * (p['end'] - p['start']), 1)
+    return None
+
+
+def events_on_timeline(facts, pieces):
+    """Chapters and leg ends placed where they show in the first cut."""
+    out = []
+    for c in facts.get('chapters', []):
+        s = seq_time(pieces, utc(c['atUtc']))
+        if s is not None:
+            out.append({'seqSec': s, 'utc': c['atUtc'], 'what': c.get('maneuver') or c['type'], 'name': c['name'],
+                        'before': c.get('before'), 'after': c.get('after')})
+    for leg in facts.get('legs', []):
+        s = seq_time(pieces, utc(leg['toUtc']))
+        if s is not None:
+            out.append({'seqSec': s, 'utc': leg['toUtc'], 'what': 'leg end', 'name': leg['to']})
+    return sorted(out, key=lambda e: e['seqSec'])
+
+
+# ---- Currents -------------------------------------------------------------------------------------------
+
+def currents(facts, archive=CURRENTS_ARCHIVE):
+    """Tidal current at the start and along each leg, from the newest archived forecast issued on or before the
+    race day; [] when there is none."""
+    pts = {p['name']: p for p in facts.get('course', {}).get('points', [])}
+    legs = facts.get('legs', [])
+    if not legs or not pts or not archive.is_dir():
+        return [], None
+    gun = utc(facts['ours'].get('gunUtc') or facts['raceStartUtc'])
+    files = []
+    for f in archive.glob('*.grb'):
+        m = re.match(r'^(.+)-(\d{4}-\d{2}-\d{2})(-\d{2})?\.grb$', f.name)
+        if m and dt.date.fromisoformat(m.group(2)) <= gun.date():
+            files.append((m.group(2), f))
+    for _, f in sorted(files, reverse=True)[:5]:
+        buf = f.read_bytes()
+        lats = [p['lat'] for p in pts.values()] + [w['lat'] for w in facts.get('windLog', []) if 'lat' in w]
+        lons = [p['lon'] for p in pts.values()] + [w['lon'] for w in facts.get('windLog', []) if 'lat' in w]
+        try:
+            field = grib1.Field(buf, area=(min(lats) - 0.02, max(lats) + 0.02, min(lons) - 0.02, max(lons) + 0.02),
+                                t_from=gun - dt.timedelta(hours=1), t_to=utc(legs[-1]['toUtc']) + dt.timedelta(hours=1))
+        except (ValueError, KeyError):
+            continue
+        log = [w for w in facts.get('windLog', []) if 'lat' in w]
+
+        def where(t, fallback):
+            """Our position at t from the wind log (within 5 min), else the mark."""
+            near = min(log, key=lambda w: abs((utc(w['utc']) - t).total_seconds()), default=None)
+            if near and abs((utc(near['utc']) - t).total_seconds()) <= 300:
+                return near['lat'], near['lon']
+            return (fallback['lat'], fallback['lon']) if fallback else None
+
+        names = list(pts.values())
+        out = []
+        for leg in legs:
+            a = names[0] if leg['from'] == 'Start' else pts.get(leg['from'])
+            b = names[-1] if leg['to'] in ('Finish', 'End') else pts.get(leg['to'])
+            t0, t1 = utc(leg['fromUtc']), utc(leg['toUtc'])
+            samples = []
+            for k in range(3):   # Start, middle and end of the leg, where we were then
+                t = t0 + (t1 - t0) * (k / 2)
+                mark = a if k == 0 else b if k == 2 else None
+                pos = where(t, mark)
+                if pos is None and a and b:   # Mid leg without a log: halfway between the marks
+                    pos = ((a['lat'] + b['lat']) / 2, (a['lon'] + b['lon']) / 2)
+                if pos is None:
+                    continue
+                u, v = field.at(pos[0], pos[1], t)
+                if not math.isnan(u):
+                    kn, setdeg = grib1.speed_set(u, v)
+                    samples.append({'where': ['leg start', 'mid leg', 'leg end'][k], 'kn': round(kn, 2),
+                                    'setTrueDeg': round(setdeg)})
+            out.append({'leg': f"{leg['from']} to {leg['to']}", 'samples': samples})
+        return out, f.name
+    return [], None
+
+
+# ---- Corpus and race documents --------------------------------------------------------------------------
+
+def examples(corpus=CORPUS, limit_chars=200_000):
+    """Past narrations with both Joe and Shirley, the latest of each race, as plain dialogue with times, longest
+    first."""
+    files = json.loads((corpus / 'files.json').read_text())
+    rows = [json.loads(l) for l in (corpus / 'corpus.jsonl').read_text().splitlines()]
+    texts, total = [], 0
+    for f in sorted((x for x in files if x['dialogue'] and x.get('latest', True)), key=lambda x: -x['cues']):
+        lines = [f"[{r['start'] // 60:02.0f}:{r['start'] % 60:04.1f}] {r['speaker'] or '?'}: {r['text']}"
+                 for r in rows if r['file'] == f['file']]
+        text = f"=== {f['file']} ===\n" + '\n'.join(lines)
+        if total + len(text) > limit_chars:
+            break
+        texts.append(text)
+        total += len(text)
+    return texts
+
+
+# ---- The request ----------------------------------------------------------------------------------------
+
+SYSTEM = """You write the voiceover narration for the sailing videos of the boat Sun Dragon (a SunFast 3300).
+The narrators are two fictional characters, Shirley Knot and Pirate Joe: a race commentary duo. Their voices,
+humour, sailing knowledge, the way they hand over to each other and how much they talk are in the past
+narrations below, written by the people who make the channel. Match that style closely; it is more important
+than covering everything.
+
+Facts come only from the race material in the request: the race facts, the official race information (fleet and
+results, taken from the organizer's documents), the weather forecast and the tidal currents. Never invent a boat, a person, a time, a position, a wind
+speed or a sail. When the material doesn't say, leave it out or keep it general. Our boat's crew is named in the
+results; refer to them as the past narrations refer to the crew."""
+
+INSTRUCTIONS = """Write the narration for this video, 01-FIRST-CUT, whose timeline is below. It is the unedited first cut
+({length}): the voiceover goes on it as it is, and then the editor cuts the footage down to the length of the
+past narrations and edits the narration along with it, keeping the lines of the moments that stay.
+
+How the video goes: {timeline_summary}
+
+Timing rules:
+- Times are seconds from the start of the sequence. Each cue has a start and an end; a voice speaks about
+  {wps} words a second, so a cue's text must fit: words <= {wps} x (end - start).
+- Cues must not overlap, and leave at least 0.5 s between them. Nothing before {first_sec} s (the channel intro)
+  or after {last_sec} s.
+- Speak about what is on screen at that moment (see the timeline): the route animation is the moment to introduce
+  the race, the course and the forecast; the race animation legs to tell how the fleet sailed that leg; the onboard
+  footage to talk about what we were doing, the maneuvers at the times listed, and the conditions.
+- So write for the cut that will be made: talk at the moments worth keeping (the route animation, the minutes
+  before the start and the gun, each race animation leg, maneuvers, mark roundings, sail changes, the finish,
+  changes in the wind) and leave the long stretches between them quiet. Don't spread lines evenly over the hours.
+- Each line, or short exchange between Joe and Shirley, must stand on its own next to the footage it talks
+  about, because the footage between moments will be cut out: no "as we just saw ten minutes ago", no thread
+  that runs across a long gap. The opening and the closing may refer to the whole race.
+- Never let a cue run across the boundary between two pieces of the timeline: those are edit points.
+- Weather: tell the forecast before the race (HRRR, issued {hrrr_run}), and later compare it with the wind we
+  really had, where they differed.
+- Fleet and results, from officialRaceInfo: {fleet_line} {result_line} The race animation
+  positions (aisPosition) are by AIS finish time, not corrected for handicap: never call them places. In the race
+  animation, aisBoatsByFleet tells which boats on screen are in our fleet; when it gives a resultsName, that
+  is the same boat under its entry name: call it by that name.
+- Every cue is spoken by Joe or Shirley. Open as the past narrations do, and close the video.
+"""
+
+SCHEMA = {
+    'type': 'object',
+    'properties': {
+        'cues': {
+            'type': 'array',
+            'items': {
+                'type': 'object',
+                'properties': {
+                    'start_sec': {'type': 'number'},
+                    'end_sec': {'type': 'number'},
+                    'speaker': {'type': 'string', 'enum': SPEAKERS},
+                    'text': {'type': 'string'},
+                },
+                'required': ['start_sec', 'end_sec', 'speaker', 'text'],
+                'additionalProperties': False,
+            },
+        },
+    },
+    'required': ['cues'],
+    'additionalProperties': False,
+}
+
+
+def result_lines(info, boat):
+    f, r = info['ourFleet'], info['ourResult']
+    if f['name']:
+        boats = f"{f['boatsEntered']} boats" if f['boatsEntered'] else 'the number of boats is not known'
+        fleet_line = (f"Joe and Shirley must say that {boat} raced in the {f['name']} fleet ({f['description']}; "
+                      f"{boats}), by that published name, early on, when the race is introduced.")
+    else:
+        fleet_line = f"Which fleet {boat} raced in is not known: name no fleet."
+
+    if info.get('resultsFound') and r['place']:
+        result_line = (f"Say how {boat} did: place {r['place']} in the fleet, elapsed {r['elapsedTime'] or '?'}, "
+                       f"corrected {r['correctedTime'] or '?'}, and who won the fleet; near the end of the video, "
+                       f"as the finish shows.")
+    else:
+        result_line = ('The results are not known: do not give a place or a winner; you may say the results '
+                       'were not out yet.')
+    return fleet_line, result_line
+
+
+def build_request(manifest, facts, pieces, wx, cur, cur_file, info, boat, ex):
+    first_sec = next((p['end'] for p in pieces if p['kind'] == 'intro'), 0)
+    last_sec = pieces[-1]['end'] if pieces else 0
+    summary = '; '.join(f"{p['start']:.0f}-{p['end']:.0f} s {p['label']}" for p in pieces[:6])
+    if len(pieces) > 6:
+        summary += f'; ... {len(pieces)} pieces in all, see the timeline'
+    facts_small = {k: v for k, v in facts.items() if k != 'windLog'}
+    material = {
+        'timeline': pieces,
+        'eventsOnTimeline': events_on_timeline(facts, pieces),
+        'raceFacts': facts_small,
+        'windEvery5Min': facts.get('windLog', [])[::5],
+        'forecastVsActual': wx,
+        'tidalCurrents': {'source': f'Tidetech forecast {cur_file}' if cur_file else None, 'legs': cur},
+        'officialRaceInfo': info,
+        'aisBoatsByFleet': race_info.match_ais(info, facts),
+    }
+    system = [{'type': 'text', 'text': SYSTEM},
+              {'type': 'text', 'text': 'Past narrations by the channel:\n\n' + '\n\n'.join(ex),
+               'cache_control': {'type': 'ephemeral', 'ttl': '1h'}}]
+    fleet_line, result_line = result_lines(info, boat)
+    content = []
+    content.append({'type': 'text', 'text': 'Race material:\n' + json.dumps(material, indent=1)})
+    content.append({'type': 'text', 'text': INSTRUCTIONS.format(
+        length=f'{last_sec / 3600:.1f} hours' if last_sec >= 3600 else f'{last_sec / 60:.0f} minutes',
+        timeline_summary=summary, wps=WORDS_PER_SEC, first_sec=first_sec, last_sec=last_sec, boat=boat,
+        fleet_line=fleet_line, result_line=result_line,
+        hrrr_run=(wx or {}).get('runUtc', 'unknown'))})
+    return system, [{'role': 'user', 'content': content}], first_sec, last_sec
+
+
+def call_claude(system, messages):
+    """(cues, the assistant turn to append when asking for a revision)."""
+    import anthropic
+    client = anthropic.Anthropic()
+    with client.beta.messages.stream(
+        model=MODEL,
+        max_tokens=64000,
+        betas=['server-side-fallback-2026-07-01'],
+        fallbacks='default',
+        thinking={'type': 'adaptive'},
+        output_config={'effort': 'high', 'format': {'type': 'json_schema', 'schema': SCHEMA}},
+        system=system,
+        messages=messages,
+    ) as stream:
+        response = stream.get_final_message()
+    u = response.usage
+    print(f'Claude: {response.model}, stop {response.stop_reason}, input {u.input_tokens} '
+          f'(+{u.cache_read_input_tokens or 0} cached, {u.cache_creation_input_tokens or 0} written), '
+          f'output {u.output_tokens}')
+    if response.stop_reason == 'refusal':
+        raise RuntimeError(f'Claude declined: {response.stop_details}')
+    if response.stop_reason == 'max_tokens':
+        raise RuntimeError('The narration was cut off at max_tokens')
+    text = next(b.text for b in response.content if b.type == 'text')
+    return json.loads(text)['cues'], {'role': 'assistant', 'content': response.content}
+
+
+# ---- Checking and writing -------------------------------------------------------------------------------
+
+def check(cues, first_sec, last_sec, edit_points=()):
+    """Fixes what can be fixed (order, small overlaps, too-long cues stretched into the gap after them, cues
+    trimmed to end before the next edit point) and returns (cues, problems). edit_points: sequence seconds where
+    one piece of the timeline ends and the next begins."""
+    cues = sorted(cues, key=lambda c: c['start_sec'])
+    cuts = sorted(edit_points)
+    problems = []
+    for i, c in enumerate(cues):
+        nxt = cues[i + 1]['start_sec'] if i + 1 < len(cues) else last_sec
+        # The next edit point after the cue starts is a wall too: the footage after it may be cut away
+        wall = next((t for t in cuts if t > c['start_sec'] + 0.1), None)
+        limit = 'the next cue'
+        if wall is not None and wall + 0.3 < nxt:
+            nxt, limit = wall + 0.3, f'the edit point at {wall} s'   # Ends at least 0.2 s before it
+        if c['speaker'] not in SPEAKERS:
+            problems.append(f"cue {i + 1}: unknown speaker {c['speaker']}")
+        if c['start_sec'] < first_sec:
+            problems.append(f'cue {i + 1}: starts at {c["start_sec"]} s, in the intro')
+        need = len(c['text'].split()) / WORDS_PER_SEC
+        # Long enough for its words, but not into the next cue or across the next edit point
+        c['end_sec'] = min(max(c['end_sec'], c['start_sec'] + need), nxt - 0.5)
+        if c['end_sec'] - c['start_sec'] < need - 0.5:
+            problems.append(f'cue {i + 1} at {c["start_sec"]} s: {len(c["text"].split())} words need '
+                            f'{need:.1f} s, only {c["end_sec"] - c["start_sec"]:.1f} s before {limit}')
+        if c['end_sec'] > last_sec:
+            problems.append(f'cue {i + 1}: ends after the video')
+    return cues, problems
+
+
+def srt_time(s):
+    ms = int(round(s * 1000))
+    return f'{ms // 3600000:02d}:{ms // 60000 % 60:02d}:{ms // 1000 % 60:02d},{ms % 1000:03d}'
+
+
+def write_srt(cues, path):
+    with open(path, 'w', encoding='utf-8') as f:
+        for i, c in enumerate(cues, 1):
+            f.write(f"{i}\n{srt_time(c['start_sec'])} --> {srt_time(c['end_sec'])}\n[{c['speaker']}]: {c['text']}\n\n")
+
+
+def main(argv):
+    ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    ap.add_argument('manifest')
+    ap.add_argument('--intro-sec', type=float, default=0,
+                    help='Length of what the Premiere template already holds before the route clip (the intro)')
+    ap.add_argument('--race-info', help='Folder with NOR, SI and results (default <race>/20-DATA/30-RACE-INFO)')
+    ap.add_argument('--boat', help='Our boat as the results name it (default: our AIS name, else Sun Dragon)')
+    ap.add_argument('--sail', help='Our sail number, to find us in the results')
+    ap.add_argument('--refresh-race-info', action='store_true',
+                    help='Read the race documents again instead of the saved race-info.json')
+    ap.add_argument('--hrrr-run', help='HRRR run to use, e.g. 2026-12-13T12 (default: 6 h before the gun)')
+    ap.add_argument('--out', help='The .srt (default <race>/60-VOICEOVER/<take>-AI/<take>-narrative.srt)')
+    ap.add_argument('--dry-run', action='store_true', help='Write the prompt, call nothing')
+    a = ap.parse_args(argv)
+
+    manifest_path = Path(a.manifest)
+    manifest = json.loads(manifest_path.read_text())
+    fp = facts_path(manifest_path)
+    if not fp.exists():
+        sys.exit(f'{fp} not found: export the project to Premiere again with this version of sailvue')
+    facts = json.loads(fp.read_text())
+    root = race_root(manifest)
+    take = manifest_path.name.replace('.sailvue-premiere.json', '')
+    out = Path(a.out) if a.out else root / '60-VOICEOVER' / f'{take}-AI' / f'{take}-narrative.srt'
+    out.parent.mkdir(parents=True, exist_ok=True)
+
+    pieces = timeline(manifest, facts, a.intro_sec)
+    print(f'Timeline: {len(pieces)} pieces, {pieces[-1]["end"]:.0f} s')
+    run = dt.datetime.fromisoformat(a.hrrr_run).replace(tzinfo=dt.timezone.utc) if a.hrrr_run else None
+    try:
+        wx = weather.forecast_vs_actual(facts, run, str(out.parent / 'hrrr-cache'))
+        print(f"Weather: HRRR run {wx['runUtc']}, {len(wx['hours'])} hours")
+    except Exception as e:   # The narration can go without it
+        print(f'Weather: none ({e})')
+        wx = None
+    cur, cur_file = currents(facts)
+    print(f'Currents: {cur_file or "none"}')
+    info_dir = Path(a.race_info) if a.race_info else root / '20-DATA' / '30-RACE-INFO'
+    boat = race_info.our_boat(facts, a.boat)
+    info_file = out.parent / 'race-info.json'
+    if a.dry_run and not info_file.exists():
+        blocks, skipped = race_info.documents(info_dir)
+        print(f'Race documents: {", ".join(b["title"] for b in blocks) or "none"} (not read in a dry run)')
+        info = race_info.empty('dry run: race documents not read')
+    else:
+        info, fresh = race_info.load_or_extract(facts, info_dir, info_file, boat, a.sail, a.refresh_race_info)
+        f, r = info['ourFleet'], info['ourResult']
+        print(f"Race info ({'read from the documents' if fresh else 'from'} {info_file}): fleet {f['name'] or '?'}, "
+              f"{f['boatsEntered']} boats; place {r['place'] or '?'}, corrected {r['correctedTime'] or '?'}")
+    for p in race_info.problems(info):
+        print('  missing:', p)
+    ex = examples()
+    print(f'Style examples: {len(ex)} narrations')
+
+    system, messages, first_sec, last_sec = build_request(manifest, facts, pieces, wx, cur, cur_file, info, boat, ex)
+    if a.dry_run:
+        dump = out.with_suffix('.prompt.json')
+        slim = json.loads(json.dumps(messages))
+        for b in slim[0]['content']:
+            if b['type'] == 'document' and b['source']['type'] == 'base64':
+                b['source']['data'] = f'<{len(b["source"]["data"])} base64 chars>'
+        dump.write_text(json.dumps({'model': MODEL, 'system': system, 'messages': slim}, indent=1))
+        print(f'Prompt in {dump}')
+        return
+    cues, turn = call_claude(system, messages)
+    missing = race_info.narration_mentions(info, cues)
+    if missing:   # One more turn: the fleet and the result are not optional
+        print('  revising, the narration leaves out ' + ' and '.join(missing))
+        messages += [turn, {'role': 'user', 'content': (
+            f"The narration leaves out {' and '.join(missing)}. Give the whole narration again with that said "
+            f"clearly by Joe or Shirley, keeping everything else.")}]
+        cues, turn = call_claude(system, messages)
+        missing = race_info.narration_mentions(info, cues)
+    edit_points = [p['end'] for p in pieces[:-1]]
+    cues, problems = check(cues, first_sec, last_sec, edit_points)
+    problems += [f'the narration still leaves out {m_}' for m_ in missing]
+    write_srt(cues, out)
+    print(f'{len(cues)} cues in {out}')
+    for p in problems:
+        print('  check:', p)
+
+
+if __name__ == '__main__':
+    main(sys.argv[1:])

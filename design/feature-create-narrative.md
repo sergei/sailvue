@@ -1,0 +1,73 @@
+# Create narrative
+
+This feature allows the user to create a narrative for the sailboat race. The narrative will be AI-generated. 
+This chanel already has a lot of videos narrated by fictional personajes Pirate Joe and Shirley. 
+
+As a first step, we need to extratct the .SRT from all these past videos. 
+Theste .SRT files were backed up by the script ~/bin/aws-video-sync.sh 
+
+The AI-produced naration should follow the style of these human-produced narrations.
+
+Another input would be the race information. It will contain NOR, SI, results.
+The current and wind gribs should be obtained prior to .SRT generation.
+
+
+
+## Decisions made
+- The generator is a Python tool outside the app (`voiceover/narrative`), calling Claude (Opus 5.5) with a Claude API key.
+- Style examples: every past narration with both Pirate Joe and Shirley.
+- Wind: the HRRR forecast for the weather before the race, our instruments for what happened, compared with it.
+
+## Done
+**Style corpus** (`voiceover/narrative/fetch_corpus.py`)
+- 53 human `.srt` in `s3://sundragon-sailingvideos` (the `_adjusted` ones are make_voiceover.py's own output and
+  are left out); 18 were on this machine, the other 35 are Deep Archive and were asked back (Bulk) on 2026-12-19.
+- Parsed into `~/SailingVideos/NARRATIVE-CORPUS/corpus.jsonl`, duplicates dropped, speakers from `[Name]:`
+  (`Pirate` = Joe).
+- The captions of 11 published videos, downloaded from YouTube as `.sbv`, are in `srt/FROM-YOTUBE/` and read
+  the same way (2026-12-20): with them 17 narrations have both Joe and Shirley, about 130 k characters.
+- Only the newest narration of each race (by file time) is a style example (`latest` in `files.json`): the
+  six Pacific Cup cuts were versions of one narration. 12 examples, about 68 k characters.
+
+**Race facts** (`adobe_premiere/RaceFacts`, written by Export to Adobe Premiere Pro as `<take>.sailvue-race-facts.json`)
+- The course, our gun, finish, tacks and gybes; each leg (gun → roundings and events → finish): time, sailed
+  distance, SOG/STW, TWS mean/min/max, TWD (magnetic heading + TWA + variation), point of sail, maneuvers;
+  each chapter with the conditions before and after; the picked boats in AIS finish order (not handicap places);
+  our wind and position every minute from 30 min before the gun; the camera clock offset.
+- Tests: `test_race_facts.cpp`.
+
+**Weather** (`voiceover/narrative/weather.py`)
+- HRRR from NOAA's public archive (`noaa-hrrr-bdp-pds`), the run 6 h before the gun, only 10 m U/V and gust
+  (range reads, ~6 MB an hour), read with wgrib2 at the course points and our position, rotated from the
+  Lambert grid to earth winds. Compared hour by hour with our TWS/TWD.
+- Race 2: the 14Z run forecast NE 8 kn at 19Z (we had 40° 5 kn), but the wind went E, S, then W 282° by 22Z.
+
+**Currents**: Tidetech from the forecast archive, at our position at the start, middle and end of each leg.
+
+**Generator** (`voiceover/narrative/make_narrative.py`)
+- Rebuilds the first cut's timeline from the manifest (template intro, route clip, camera pieces and race legs),
+  places the chapters on it, and sends the corpus (cached), the NOR/SI/results PDFs and CSV, the facts, forecast
+  and currents to Claude with a JSON schema for the cues. Checks the cues (order, overlaps, words per second
+  at 2.5 w/s) and writes `[Joe]:` / `[Shirley]:` lines for make_voiceover.py.
+- Tests: `test_narrative.py`.
+
+**Fleet and results** (`voiceover/narrative/race_info.py`)
+- Results come in no fixed format (jibeset.net CSV, PDF, web pages, or none yet), and a file can hold the whole
+  series: the YRA file has races 1 and 2, and Sun Dragon was 2nd in Spinnaker 1 in both. Claude reads everything
+  in `30-RACE-INFO` (PDF as documents, CSV/text, HTML as text; the GPX is skipped) and fills a fixed form for the
+  race on the gun's local date: our fleet (name, rating band, start, boats), our result, every result of our
+  fleet, the other fleets and winners, whether results were found, and notes (provisional, protests).
+- Saved as `race-info.json` beside the narration for the user to check or fill in; read back on the next run.
+- The narration must name our fleet and, when there are results, our place (and corrected time, the fleet winner);
+  without results it gives no place. A narration that leaves either out gets one more turn to say it; still
+  missing is reported. The AIS boats are tagged with their fleet by name, so the race animation can tell our
+  competitors from the other fleets; AIS finish order is never called a place.
+
+**Narrating the unedited first cut**
+- Decided: the voiceover goes on the unedited first cut (2.6 h for race 2), and the user then edits the footage
+  and the narration together by hand. So the narration talks at the moments worth keeping (route animation,
+  start, race animation legs, maneuvers, roundings, sail changes, wind changes, finish) and is quiet between
+  them; each line or short exchange stands on its own next to its footage, with no thread across long gaps.
+- No cue runs across an edit point (the boundary between two pieces of the timeline: camera piece, race
+  animation leg, route clip): `check` ends cues 0.2 s before the next one and reports a cue whose words don't
+  fit before it.
