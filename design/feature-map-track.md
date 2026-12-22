@@ -209,5 +209,6 @@ Not part of this feature, noted because it came up with it:
   `route.mov` / `race.mov`. Selects the `voiceover` clips that start on them (0.05 s tolerance), sets In/Out to
   their span, and reports in the panel's event messages.
 
-Not tried in Premiere yet: the `maps` track and the button need a check in Premiere, and the caption track's
-sync lock with ripple edits is still to be checked.
+Checked in Premiere (2026-12-21): with the `maps` track added to the template, Build First Cut puts the maps on
+it and the cut edits as intended. Not yet confirmed on their own: the Select map with voiceover button, and
+whether the caption track stays in sync with ripple edits.
