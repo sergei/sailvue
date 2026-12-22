@@ -19,15 +19,22 @@ The current and wind gribs should be obtained prior to .SRT generation.
 - Wind: the HRRR forecast for the weather before the race, our instruments for what happened, compared with it.
 
 ## Done
-**Style corpus** (`voiceover/narrative/fetch_corpus.py`)
+**Style corpus** (`voiceover/narrative/style-examples.txt`)
 - 53 human `.srt` in `s3://sundragon-sailingvideos` (the `_adjusted` ones are make_voiceover.py's own output and
   are left out); 18 were on this machine, the other 35 are Deep Archive and were asked back (Bulk) on 2026-12-19.
-- Parsed into `~/SailingVideos/NARRATIVE-CORPUS/corpus.jsonl`, duplicates dropped, speakers from `[Name]:`
-  (`Pirate` = Joe).
-- The captions of 11 published videos, downloaded from YouTube as `.sbv`, are in `srt/FROM-YOTUBE/` and read
+- Parsed, duplicates dropped, speakers from `[Name]:` (`Pirate` = Joe). The source files stay outside, in
+  `~/SailingVideos/NARRATIVE-CORPUS/srt/`.
+- The captions of 11 published videos, downloaded from YouTube as `.sbv`, are in its `FROM-YOTUBE/` and read
   the same way (2026-12-20): with them 17 narrations have both Joe and Shirley, about 130 k characters.
-- Only the newest narration of each race (by file time) is a style example (`latest` in `files.json`): the
+- Only the newest narration of each race (by file time) is a style example: the
   six Pacific Cup cuts were versions of one narration. 12 examples, about 68 k characters.
+- Only these examples are kept in the repo, without file names (2026-12-22). No more imports are planned, so
+  the script that fetched and parsed the files (`fetch_corpus.py`) was removed.
+
+**Guidelines from the crew** (2026-12-22)
+- `voiceover/narrative/guidelines.md`: standing guidelines for Joe and Shirley, in every prompt after the examples
+  (which stay cached when it is edited); it wins over the examples, not over the rules on facts and timing.
+- `<race>/20-DATA/narrative-notes.md`, optional: notes on one race, taken as fact and followed.
 
 **Race facts** (`adobe_premiere/RaceFacts`, written by Export to Adobe Premiere Pro as `<take>.sailvue-race-facts.json`)
 - The course, our gun, finish, tacks and gybes; each leg (gun → roundings and events → finish): time, sailed
@@ -46,7 +53,7 @@ The current and wind gribs should be obtained prior to .SRT generation.
 
 **Generator** (`voiceover/narrative/make_narrative.py`)
 - Rebuilds the first cut's timeline from the manifest (template intro, route clip, camera pieces and race legs),
-  places the chapters on it, and sends the corpus (cached), the NOR/SI/results PDFs and CSV, the facts, forecast
+  places the chapters on it, and sends the style examples (cached), the NOR/SI/results PDFs and CSV, the facts, forecast
   and currents to Claude with a JSON schema for the cues. Checks the cues (order, overlaps, words per second
   at 2.5 w/s) and writes `[Joe]:` / `[Shirley]:` lines for make_voiceover.py.
 - Tests: `test_narrative.py`.

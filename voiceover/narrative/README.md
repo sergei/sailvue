@@ -11,16 +11,21 @@ python3 -m venv .venv && .venv/bin/pip install anthropic numpy
 ant auth login        # or set ANTHROPIC_API_KEY
 ```
 
-Needs `aws` (profile `sailvue`) for the corpus, `ffprobe`, and `wgrib2` at `~/bin/wgrib/wgrib2` for HRRR.
+Needs `ffprobe`, and `wgrib2` at `~/bin/wgrib/wgrib2` for HRRR.
 
-## The style corpus
+## The style examples
 
-The past narrations are in S3 Deep Archive. `fetch_corpus.py restore` asks for them back (Bulk, within 48 h),
-`download` copies what is local and what is restored (run it again later), `normalize` writes
-`~/SailingVideos/NARRATIVE-CORPUS/corpus.jsonl` and `files.json`. It also reads captions downloaded from YouTube
-(`.sbv`) put anywhere under `NARRATIVE-CORPUS/srt/`, e.g. `srt/FROM-YOTUBE/`. Narrations with both Joe and Shirley are the
-style examples, only the newest of each race (a race is the folder above `60-VOICEOVER` / `90-EXPORTS`, or
-the file itself for YouTube captions), since the older ones are earlier cuts of the same narration.
+`style-examples.txt` holds the past narrations with both Joe and Shirley that show Claude the style, one per race.
+It is plain text: edit it by hand, or add a narration under its own `=== Narration N ===` line, with a
+`[mm:ss.s] Joe: ...` or `[mm:ss.s] Shirley: ...` line for each cue. All of it goes into the prompt.
+
+The `.srt` and YouTube `.sbv` files it was made from are in `~/SailingVideos/NARRATIVE-CORPUS/srt/`, not in git.
+
+## The guidelines
+
+`guidelines.md` says how Joe and Shirley should be: characters, how they talk together, what to avoid. It goes into
+every prompt and wins over the examples where they differ. Keep it to about a page; when you correct the same thing
+in two narrations, add a line. If an example contradicts it, fix the example too.
 
 ## A race
 
@@ -31,9 +36,11 @@ the file itself for YouTube captions), since the older ones are earlier cuts of 
    `<race>/60-VOICEOVER/<take>-AI/race-info.json`: our fleet, our result, the fleet's results, the other fleets.
    Check it; when no results were published, fill in what you know by hand. It is read back on the next run
    (`--refresh-race-info` reads the documents again). `--boat` / `--sail` if the results name us differently.
-3. `.venv/bin/python make_narrative.py <race>/00-PROJECTS/<take>.sailvue-premiere.json --intro-sec <template intro>`
+3. Optional: write `<race>/20-DATA/narrative-notes.md`, in any form: what the instruments can't know (what broke,
+   who did what, a joke to make) and what to leave out. It is taken as fact, over the other material.
+4. `.venv/bin/python make_narrative.py <race>/00-PROJECTS/<take>.sailvue-premiere.json --intro-sec <template intro>`
    (`--dry-run` writes the prompt only). It fetches the HRRR forecast (`weather.py`), reads the Tidetech
    currents from `~/currents` (`grib1.py`), and writes `<race>/60-VOICEOVER/<take>-AI/<take>-narrative.srt`.
-4. `../elevenlabs/make_voiceover.py --srt-name <that srt> --output-dir <its folder>`, then "Insert Voiceover".
+5. `../elevenlabs/make_voiceover.py --srt-name <that srt> --output-dir <its folder>`, then "Insert Voiceover".
 
 Tests: `.venv/bin/python -m unittest test_narrative`.

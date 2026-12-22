@@ -6,7 +6,9 @@ Inputs, all found from the Premiere manifest sailvue wrote (Export to Adobe Prem
   <race>/20-DATA/30-RACE-INFO/     NOR, SI and results in any format (race_info.py reads them into
                                    race-info.json: our fleet and results, to check or fill in by hand)
   HRRR forecast (weather.py), Tidetech currents from the forecast archive (~/currents)
-  the style corpus (fetch_corpus.py): past narrations with both Joe and Shirley
+  style-examples.txt: past narrations with both Joe and Shirley
+  guidelines.md: how Joe and Shirley should be, written by hand; wins over the examples
+  <race>/20-DATA/narrative-notes.md   optional: what to say or leave out in this race, written by hand
 
     python3 make_narrative.py MANIFEST [--intro-sec 12.5] [--out FILE.srt] [--dry-run]
 
@@ -30,7 +32,8 @@ import grib1  # noqa: E402
 import race_info  # noqa: E402
 import weather  # noqa: E402
 
-CORPUS = Path.home() / 'SailingVideos' / 'NARRATIVE-CORPUS'
+EXAMPLES = HERE / 'style-examples.txt'
+GUIDELINES = HERE / 'guidelines.md'
 CURRENTS_ARCHIVE = Path.home() / 'currents'
 MODEL = 'claude-opus-5-5'
 WORDS_PER_SEC = 2.5      # ElevenLabs voices speak at about 150 words a minute
@@ -255,23 +258,16 @@ def currents(facts, archive=CURRENTS_ARCHIVE):
     return [], None
 
 
-# ---- Corpus and race documents --------------------------------------------------------------------------
+# ---- Style examples and race documents --------------------------------------------------------------------------
 
-def examples(corpus=CORPUS, limit_chars=200_000):
-    """Past narrations with both Joe and Shirley, the latest of each race, as plain dialogue with times, longest
-    first."""
-    files = json.loads((corpus / 'files.json').read_text())
-    rows = [json.loads(l) for l in (corpus / 'corpus.jsonl').read_text().splitlines()]
-    texts, total = [], 0
-    for f in sorted((x for x in files if x['dialogue'] and x.get('latest', True)), key=lambda x: -x['cues']):
-        lines = [f"[{r['start'] // 60:02.0f}:{r['start'] % 60:04.1f}] {r['speaker'] or '?'}: {r['text']}"
-                 for r in rows if r['file'] == f['file']]
-        text = f"=== {f['file']} ===\n" + '\n'.join(lines)
-        if total + len(text) > limit_chars:
-            break
-        texts.append(text)
-        total += len(text)
-    return texts
+def examples(path=EXAMPLES):
+    """Past narrations with both Joe and Shirley, one of each race, as plain dialogue with times, longest first."""
+    return [t.strip() for t in re.split(r'^(?==== )', path.read_text(), flags=re.M) if t.strip()]
+
+
+def hand_written(path):
+    """The text of a file written by hand, or '' when there is none."""
+    return path.read_text(encoding='utf-8').strip() if path.exists() else ''
 
 
 # ---- The request ----------------------------------------------------------------------------------------
@@ -280,11 +276,12 @@ SYSTEM = """You write the voiceover narration for the sailing videos of the boat
 The narrators are two fictional characters, Shirley Knot and Pirate Joe: a race commentary duo. Their voices,
 humour, sailing knowledge, the way they hand over to each other and how much they talk are in the past
 narrations below, written by the people who make the channel. Match that style closely; it is more important
-than covering everything.
+than covering everything. When the channel's guidelines follow the narrations, they come first: where a past
+narration does otherwise, follow the guidelines. Neither changes the rules about facts and timing.
 
 Facts come only from the race material in the request: the race facts, the official race information (fleet and
-results, taken from the organizer's documents), the weather forecast and the tidal currents. Never invent a boat, a person, a time, a position, a wind
-speed or a sail. When the material doesn't say, leave it out or keep it general. Our boat's crew is named in the
+results, taken from the organizer's documents), the weather forecast, the tidal currents, and the crew's notes on
+this race when there are any. Never invent a boat, a person, a time, a position, a wind speed or a sail. When the material doesn't say, leave it out or keep it general. Our boat's crew is named in the
 results; refer to them as the past narrations refer to the crew."""
 
 INSTRUCTIONS = """Write the narration for this video, 01-FIRST-CUT, whose timeline is below. It is the unedited first cut
@@ -361,7 +358,7 @@ def result_lines(info, boat):
     return fleet_line, result_line
 
 
-def build_request(manifest, facts, pieces, wx, cur, cur_file, info, boat, ex):
+def build_request(manifest, facts, pieces, wx, cur, cur_file, info, boat, ex, guidelines='', notes=''):
     first_sec = next((p['end'] for p in pieces if p['kind'] == 'intro'), 0)
     last_sec = pieces[-1]['end'] if pieces else 0
     summary = '; '.join(f"{p['start']:.0f}-{p['end']:.0f} s {p['label']}" for p in pieces[:6])
@@ -381,9 +378,15 @@ def build_request(manifest, facts, pieces, wx, cur, cur_file, info, boat, ex):
     system = [{'type': 'text', 'text': SYSTEM},
               {'type': 'text', 'text': 'Past narrations by the channel:\n\n' + '\n\n'.join(ex),
                'cache_control': {'type': 'ephemeral', 'ttl': '1h'}}]
+    if guidelines:   # After the examples, so that editing them leaves the examples cached
+        system.append({'type': 'text', 'text': "The channel's guidelines for Joe and Shirley:\n\n" + guidelines})
     fleet_line, result_line = result_lines(info, boat)
     content = []
     content.append({'type': 'text', 'text': 'Race material:\n' + json.dumps(material, indent=1)})
+    if notes:
+        content.append({'type': 'text', 'text': (
+            "The crew's notes on this race. They were there: take what the notes say as fact, also where the material "
+            "above says otherwise, and do what they ask to say or to leave out.\n\n" + notes)})
     content.append({'type': 'text', 'text': INSTRUCTIONS.format(
         length=f'{last_sec / 3600:.1f} hours' if last_sec >= 3600 else f'{last_sec / 60:.0f} minutes',
         timeline_summary=summary, wps=WORDS_PER_SEC, first_sec=first_sec, last_sec=last_sec, boat=boat,
@@ -513,9 +516,14 @@ def main(argv):
     for p in race_info.problems(info):
         print('  missing:', p)
     ex = examples()
-    print(f'Style examples: {len(ex)} narrations')
+    guidelines = hand_written(GUIDELINES)
+    notes_file = root / '20-DATA' / 'narrative-notes.md'
+    notes = hand_written(notes_file)
+    print(f'Style examples: {len(ex)} narrations; guidelines: {GUIDELINES.name if guidelines else "none"}')
+    print(f'Race notes: {notes_file if notes else f"none ({notes_file})"}')
 
-    system, messages, first_sec, last_sec = build_request(manifest, facts, pieces, wx, cur, cur_file, info, boat, ex)
+    system, messages, first_sec, last_sec = build_request(manifest, facts, pieces, wx, cur, cur_file, info, boat, ex,
+                                                          guidelines, notes)
     if a.dry_run:
         dump = out.with_suffix('.prompt.json')
         slim = json.loads(json.dumps(messages))
