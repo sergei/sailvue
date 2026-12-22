@@ -5,7 +5,6 @@ import os
 import tempfile
 import unittest
 
-import fetch_corpus
 import make_narrative as mn
 import weather
 
@@ -112,32 +111,25 @@ class CheckTest(unittest.TestCase):
             with open(path, encoding='utf-8') as f:
                 text = f.read()
             self.assertEqual(text, '1\n01:01:01,500 --> 01:01:03,250\n[Joe]: Ahoy\n\n')
-            cues = fetch_corpus.parse_srt(text)                # Reads back as the corpus reads it
-            self.assertEqual(cues, [(3661.5, 3663.25, 'Joe', 'Ahoy')])
 
 
-class CorpusTest(unittest.TestCase):
-    def test_parse_and_names(self):
-        text = '\ufeff1\r\n00:00:01,000 --> 00:00:03,500\r\n[Pirate]: Arr\r\n\r\n2\n00:00:04,000 --> 00:00:05,000\nplain\n'
-        self.assertEqual(fetch_corpus.parse_srt(text), [(1.0, 3.5, 'Pirate', 'Arr'), (4.0, 5.0, None, 'plain')])
-        self.assertEqual(fetch_corpus.speaker_name('Pirate'), 'Joe')
-        self.assertEqual(fetch_corpus.speaker_name('shirley'), 'Shirley')
-        self.assertFalse(fetch_corpus.is_human('a/b/X_adjusted.srt'))
-        self.assertTrue(fetch_corpus.is_human('a/b/captions (11).srt'))
-        self.assertTrue(fetch_corpus.is_human('FROM-YOTUBE/Race 1.sbv'))
+class GuidelinesTest(unittest.TestCase):
+    def request(self, **kw):
+        pieces = mn.timeline(manifest(), facts(), intro_sec=12)
+        system, messages, _, _ = mn.build_request(manifest(), facts(), pieces, None, [], None, info(), 'Sun Dragon',
+                                                  ['=== Narration 1 ==='], **kw)
+        return [b['text'] for b in system], [b['text'] for b in messages[0]['content']]
 
-    def test_race_of(self):
-        self.assertEqual(fetch_corpus.race_of('2026-PACCUP-2026/90-EXPORTS/50-FIFTH-CUT.srt'), '2026-PACCUP-2026')
-        self.assertEqual(fetch_corpus.race_of('2026-PACCUP-2026/60-VOICEOVER/20-SECOND-CUT/20-SECOND-CUT.srt'),
-                         '2026-PACCUP-2026')
-        self.assertEqual(fetch_corpus.race_of('2025-CORW/2025-SOCAL300/60-VOICEOVER/take1/a.srt'),
-                         '2025-CORW/2025-SOCAL300')
-        self.assertEqual(fetch_corpus.race_of('FROM-YOTUBE/dhf.sbv'), 'FROM-YOTUBE/dhf.sbv')
+    def test_go_into_the_prompt(self):
+        system, content = self.request(guidelines='Joe is brief', notes='The kite {wrapped}')
+        self.assertIn('Narration 1', system[1])          # The cached part stays before the guidelines
+        self.assertIn('Joe is brief', system[2])
+        self.assertIn('The kite {wrapped}', content[1])
 
-    def test_parse_sbv(self):
-        text = '0:00:08.967,0:00:17.976\n[Shirley]: Welcome\nto the race.\n\n1:02:03.5,1:02:04.000\n[Joe]: Hello\n'
-        self.assertEqual(fetch_corpus.parse_srt(text), [(8.967, 17.976, 'Shirley', 'Welcome to the race.'),
-                                                        (3723.5, 3724.0, 'Joe', 'Hello')])
+    def test_are_optional(self):
+        system, content = self.request()
+        self.assertEqual((len(system), len(content)), (2, 2))
+        self.assertEqual(mn.hand_written(mn.HERE / 'no-such-file.md'), '')
 
 
 class WeatherTest(unittest.TestCase):

@@ -1,0 +1,590 @@
+=== Narration 1 ===
+[00:00.0] Shirley: It's the 2026 Pacific Cup, San Francisco to Hawaii. I'm Shirley Knot. K.N.O.T., covering the race from Sun Dragon with my commentary partner, Pirate Joe. Hello Joe!
+[00:11.1] Joe: Hello Shirley! It's been a while since we covered a race, and this is a big one.
+[00:38.0] Shirley: There are ten boats sailing double handed, Sun Dragon included.
+[00:41.6] Joe: The bottom has been cleaned by the diver, but Frank wants one more touch on the foils before this two week race.
+[00:50.3] Shirley: Wait Joe, there was more important preparation before
+[01:14.7] Joe: Aargh, nice and easy does it. Those rudders are smooth and slick.
+[02:31.3] Joe: Aarghh, we're at the start area, with a bagpiper to send us off.
+[02:36.8] Shirley: Frank's better-half is from Glasgow, so that makes him half-Scots, and this is surely a good omen for Sun Dragon.
+[02:43.3] Joe: Aye, nothing like the skirrl of the pipes to bring a tear to your eye!
+[02:48.8] Shirley: And here are great Friends of Sun Dragon: Christine, Jim, and James
+[02:53.1] Shirley: And here's the ORR Double-handed fleet.
+[02:55.5] Shirley: Our South Bay dock-mates "Shake 'n Bake", the Farr X2 crewed by Jack Peurach and Bret Perry.
+[03:02.8] Shirley: "Such Fast", the 1D35, crewed by Sun Dragon friends and Santa Cruz Yacht Club mates David Garman and Ryan Skyler
+[03:11.9] Shirley: Turbo Camper, Hobie 33,  crewed by Melinda Erkelens  and William Erkelens
+[03:18.7] Shirley: The highly fancied Cal40,  Shaman, crewed by Barton Hackworth and Ben Landon
+[03:26.0] Shirley: The famous and fast Wolfpack, Donovan 30, crewed by Andrew Hamilton and Christine Shope.
+[03:33.1] Shirley: And finally, the favorite and mighty Rahan, Beneteau First 36, crewed by Charles Devanneaux and Fred Courouble
+[03:41.0] Shirley: Special thanks to Erik Simonson for his awesome boat photos, some of which we've used in this video
+[03:47.6] Shirley: The Double handed fleet has gathered around the start line and is waiting for the start signal
+[03:55.3] Shirley: Uh-oh, Sun Dragon's had some radio interference, and incorrectly start the countdown a minute early.
+[04:03.3] Shirley: Now the  five minute warning horn sounds, but the boys take it for the four minutes preparatory signal.
+[04:17.3] Shirley: This is the one minute warning, but for them it’s a start
+[04:32.3] Joe: Aaargh, they've started to suspect something. This start is too good to be true
+[04:39.3] Joe: Where's the rest of the fleet?
+[04:50.3] Shirley: And the actual start horn now.
+[05:01.3] Shirley: The Race committee removes the confusion by kindly announcing "Sun Dragon O.C.S." Time to get back to the line!
+[05:31.3] Shirley: About a hundred seconds late, they properly cross the starting line. Well, it's a long race.
+[05:38.3] Shirley: Slowly Sun Dragon start to claw back the lost seconds, here is the Wolfpack to windward of them
+[06:12.3] Joe: Passing the Golden Gate, good bye San Francisco Bay, next stop Hawaii!
+[06:34.3] Shirley: they can lay Mile rock from here. Tacking to starboard. Will they spend next week on this tack?
+[06:51.3] Shirley: Slightly below them is Shake 'n Bake.
+[07:07.3] Shirley: Far ahead is the Cal 40, Shayman.
+[07:43.3] Shirley: Almost an hour after the start, they've caught back up to Shayman
+[08:16.7] Shirley: Sergei turns the camera to time-lapse mode. There's a long race ahead and they want to be conservative with every Joule of electricity.
+[08:24.5] Shirley: The distance from the start to finish is two thousand and sixty-six nautical miles, but the actual sailing distance will be longer. Right before the start, Expedition computed the optimal route 300 miles longer to avoid light winds on the direct route
+[08:50.0] Joe: Thaaar she blows!
+[08:56.1] Shirley: Aaah, a lovely farewell from one of the Humpbacks that frequent the California coast.
+[09:40.6] Shirley: It's the second day of the race. Sun Dragon is loving the strong reaching conditions - her favorite mode. They are hanging near the top of the fleet.
+[10:43.6] Shirley: Sergei has downloaded fresh GRIB files and done the routing. Expedition suggests going south to avoid the light winds along the rhumb line.
+[10:55.6] Shirley: Their real track matches the track and distance predicted by Expedition, meaning the real  wind  matches the forecast (at least for one day ahead) and the polars used for the routing agree with how they actually sail the boat.
+[11:09.6] Shirley: The start of day 3 puts Sun Dragon in first place according to the fleet tracker. These two days have been ideal for Sun Dragon. But it’s too early to take this seriously, and they won't have these strong reaching conditions all the way.
+[11:22.9] Shirley: They’ve done a new routing and Expedition wants them to stay South. The rest of the fleet has the same idea.
+[11:29.9] Shirley: Again their daily track matches the predicted one very well
+[11:34.0] Shirley: Day 4 has started.  They are still hanging with a top of the fleet
+[11:39.0] Shirley: New routing, still pretty much the same
+[11:42.4] Shirley: There's a pretty rainbow, but lighter wind. Down from the 20s to the mid-teens. There are a bunch of clouds around, some of them seem squally - let's hope they deal wisely with them.
+[12:12.6] Shirley: They're even slightly more South than the routing has suggested, but still hit the daily isochrone
+[13:47.6] Shirley: The wind has dropped down around ten knots, not ideal for Sun Dragon with her lovely fat bottom. They're heating up to maintain speed.
+[14:59.6] Shirley: On the position report they still look good, but they're headed to the dangerous North side of the course.
+[15:05.6] Joe: Aye, the dreaded Pacific High! Watch out boys.
+[15:10.1] Shirley: The camera is running in time lapse mode, one shot every 2 seconds. We put together a website (the link is in the video description) showing the clouds as seen from the boat, the clouds from the satellite and wind direction and speed. All in the hope of learning how to tell wind changes from cloud observations. Not much luck so far.
+[15:30.6] Shirley: For the entire day-seven they sailed North. In hindsight probably a mistake.
+[15:37.6] Shirley: The mistake was made yesterday. They didn’t study the Expedition output deeply enough. Expedition plans the route assuming it knows the weather all the way to the finish. While in reality we can only trust it 3 or 4 days ahead.
+[15:51.2] Shirley: Let’s look at the isochrone 3 days ahead of us.  As you can see this isochrone is not unimodal. It has two pronounced maximums. One in the North and another in the South. With a thousand miles to go they are practically identical.
+[16:05.4] Shirley: Let’s look even further ahead on day 4 isochrone, that’s is as far as we can trust the wind model. Again there are choices to go either North or South with the different distance to the finish being only 8 miles, a fraction of a percent.
+[16:20.6] Shirley: They could have taken either the northern or southern route and been practically the same distance to the finish in four days. The router has chosen the northern route based on a wind model past its expiration date. In hindsight they should have taken the southern route as more robust. It's further from the Pacific High, close to the trade winds, and more downwind. Let us know in the comments what you think about this line of reasoning.
+[16:50.6] Shirley: Day 8. The standings are still looking  good, but with the light winds they're living on borrowed time
+[17:00.6] Joe: Aaargh, a mast on the horizon! Sun Dragon is contacted by Wolfpack on VHF and after looking out carefully we can actually see them.
+[17:12.1] Shirley: Wolfpack doing a masterful job of surfing the small waves in the light winds. It's all hand steering by Andrew and Christine - a master class in ocean racing.
+[17:30.6] Shirley: Day 9 and Sun Dragon starts to drop in the standings
+[17:35.6] Joe: We see a cloud that could be a squall behind and to starboard of us. According to Stan Honey these clouds move like Santa Cruz 70s running on starboard pole. That means quite soon it will reach us and we will be in the middle of it. While it still behind we feel the wind speed increase.. Now it gets too close and  it's time to jibe, so we don't get caught behind it in a no wind situation.
+[18:19.4] Joe: Now we are on port and the squall cloud still on starboard, so it crosses behind us. We're still enjoying the wind speed increase caused by it. We are a good distance from it and so we'll jibe onto starboard, and once again we go almost parallel to the clouds.
+[18:44.6] Shirley: Not a good day, day 9,  as they drop to the second half of the fleet
+[18:48.8] Shirley: On day 10 we find Sun Dragon in fifth place
+[19:09.2] Shirley: And this is how they broke the boom vang
+[19:13.2] Shirley: It all starts like a regular jibe
+[19:31.3] Shirley: But in the middle of the jibe the vang rivets shear and the boom flies up to the sky
+[19:43.2] Shirley: Catches the new windward runner and pulls it to leeward
+[19:50.2] Shirley: Luckily no further damage done
+[20:00.2] Shirley: A little Sergei-du-soleil, and the runner is freed
+[21:14.2] Shirley: There is a beautiful sunrise behind the stern and the finish line in front
+[21:19.2] Joe: Only one hundred and eleven miles left to go - approximately one Spinnaker cup
+[21:26.2] Shirley: In the middle of last night the ring that holds the tack at the bowsprit breaks off and the kite’s tack flew off. They had to drop the kite.
+[21:33.7] Shirley: The jib goes up and they continue without a kite for the rest of the night
+[21:37.4] Shirley: To run the tack line through the ring at the end of the bowsprit they use a the thin rope loop on a thin pole from the lee cloth. Like the needle of a sewing machine.
+[21:46.6] Joe: And a brush, since they lost the real boathook earlier
+[21:51.7] Shirley: They run the loop through the ring, grab it on other side with the brush and pull the messenger line through.
+[21:56.8] Joe: The Tack  line is ready
+[21:58.7] Shirley: And the Kite goes up
+[22:00.1] Joe: And happily pulling Sun Dragon ahead
+[22:03.6] Shirley: The wind is up - FINALLY - Let’s see if they can climb up in the standings
+[22:07.8] Shirley: With 50 miles left to go to the finish Green Buffalo is 10 miles abeam of Sun Dragon. Green Buffalo is not in the Double Handed fleet, but where there are two boats on the same piece of water - it's a race!
+[23:52.8] Joe: Lovely surfing conditions for Sun Dragon, regularly exceeding her nominal polars.
+[24:02.8] Shirley: Just like your pictures of the ski slope look way flatter than reality, the waves here do not look so big - but this was the biggest swell of the race, and B&G autopilot could not handle it - it was hand steering all day!
+[24:22.8] Shirley: We'll let you enjoy these lovey conditions for a couple of minutes
+[26:41.2] Shirley: Sun Dragon jibes in front of Green Buffalo, who are are now 4 miles behind.
+[27:45.2] Shirley: Sun Dragon gains an extra two miles on Green Buffalo, but with their symmetric kite, Buffalo sails  deeper.
+[27:53.3] Shirley: Oh no, the second and last ring holding the spinnaker tack breaks. All hands on deck
+[29:20.2] Shirley: The kite is safely onboard
+[29:24.2] Shirley: They can’t fly the spinnaker anymore, with both tack rings broken off the bowsprit. They'll continue with jib only.
+[29:36.2] Shirley: With the Jib only, they cannot sail that deep  and fast
+[29:42.2] Shirley: While Green Buffalo sails straight to the finish, Sun Dragon heads towards Molokai straight
+[29:49.2] Shirley: Time to jibe, otherwise they'll miss the island
+[30:08.2] Shirley: Sun Dragon can still surf the occasional wave, and clings to the lead ahead of Green Buffalo.
+[30:22.2] Joe: Aaargh! Land Ho!
+[30:27.2] Shirley: And the last jibe to the finish line
+[31:04.2] Shirley: Yes, they have finished!
+[31:24.2] Shirley: And still three miles ahead of Green Buffalo
+[31:29.2] Shirley: Now it’s time to get to the harbor.
+[31:40.2] Shirley: It’s after 10pm, but the dock is brightly lit and a lot of friendly people are there to greet the tired sailors.
+[31:52.2] Shirley: The engine is cut and they are tied to the dock
+[31:58.2] Shirley: First they are greeted by the officials, and fill out the necessary arrival paperwork
+[32:13.8] Shirley: Now the proper greeting ceremony, with wonderful, cold, and delicious Mai Tais
+[32:32.4] Shirley: There's no place lake Kaneohe Yacht Club to make you feel welcome and at home. Thank you to all the members and volunteers for your wonderful hospitality. And thank you Pacific Cup Yacht Club for organizing this amazing event. We'll see you again in 2028!
+[33:04.4] Joe: And this offering will bring Sun Dragon back to the islands.
+[33:13.5] Shirley: After the race Sun Dragon is put on a trailer
+[33:16.3] Joe: Aye, and this big ship will carry her back home
+[33:20.0] Shirley: Frank and Sergei meanwhile fly back to San Francisco
+[33:29.3] Joe: Good bye Oahu
+=== Narration 2 ===
+[00:00.0] Shirley: Welcome to the first big race of the year in San Francisco: The famous three bridge Fiasco. Being covered today from the Sunfast thirty three hundred, Sun Dragon. I’m Shirley Knot, here with Pirate Joe. Good morning Joe.
+[00:12.8] Joe: Top of the morning to you Shirley.
+[00:14.8] Shirley: So, for this race the yachts visit each of the three bridges: Golden Gate Bridge, the Bay Bridge, and Richmond Bridge.
+[00:21.9] Joe: Aye, they start at Golden Gate Yacht Club, and must round Blackaller buoy, Red Rock, and Treasure Island.
+[00:30.8] Shirley: But, it’s not quite so simple … because it’s a “Fiasco”.
+[00:33.9] Joe: Aye, a fiasco indeed. Each boat can choose any course and round each mark in any direction.
+[00:41.9] Shirley: And with 300 boats starting, in different directions, strong currents and variable winds, we’re guaranteed to have an adventure.
+[00:50.8] Shirley: It’s 5 minutes to Sun Dragon’s start. The wind is about 2 knots, and so is  the current, so the only choice is to motor upwind, and do a drift-with-the-current start. Sun Dragon is doing this, as are Invictus and several other boats in view.
+[01:16.8] Shirley: They cut the motor before their prep or 4 minute mark.
+[01:33.8] Shirley: At two knots speed over ground they will do 24 boat lengths in 4 minutes, so they're positioning themselves 24 boat lengths from the line now.
+[01:52.7] Shirley: fifty five seconds to go, and SunDragon is executing their drift-with-the current start. They are 6 boatlengths from the line, and look to have timed this well.
+[02:29.3] Joe: And they're off. Two and a half boatlengths from the line, not bad in the circumstance - and going backward! Very appropriate way to begin a fiasco.
+[02:55.3] Shirley: and Sun Dragon crosses the line - facing the right way now. That was reasonably well judged. Many of the boats in view are still trying to lay the line from the west, and will be disqualified if they don't start within 20 minutes of the last scheduled starter. That is about 43 minutes from now.
+[03:21.7] Shirley: Sun Dragon's strategy is now to head towards Red Rock. But with the adverse current stronger than the wind speed, they won't make any progress until the wind increases. On the other hand, if they turn west and head for Blackaller, they risk being swept out of the gate. They're between a Red Rock and a hard place.
+[03:43.3] Joe: Well Shirley, at times like these we pirates have a saying.
+[03:49.3] Shirley: What’s that Joe?
+[03:50.3] Joe: Play the blues.
+[06:52.7] Shirley: They're deploying the Code Zero now, which will help. But there's still not enough wind to overcome the current.
+[08:08.3] Joe: That was a clean hoist. Sergei's been practicing with that sail - he even posted a video showing some single-handed code zero work.
+[08:54.2] Shirley: Well, they're making way through the water, almost exactly canceled by the current. Notice how the speed over the ground is about 1 knot.
+[09:28.3] Shirley: Well, the current has pushed them close to Blackaller, so they're jibing to try and make that mark.
+[09:38.2] Joe: And they're rippin' along now that the current isn't against them.
+[10:09.3] Joe: And there's Blackaller. Good job boys: one bridge done, two to go.
+[10:28.3] Shirley: It's now 11:13, exactly an hour since their start, and they've completed four percent of the course. Let's hope the wind picks up to get them to the finish by the 7pm cutoff time.
+[10:45.3] Shirley: The good news is that there's current relief in the shallow water inshore of Blackaller. You can see they're making almost 3 knots speed over ground now. Some of that sideways, no doubt. But they should make some easterly gains as they head inshore.
+[11:28.3] Shirley: It's time to tack. This will require them to furl the code zero, tack, and unfurl.
+[12:43.3] Joe: Nicely done
+[13:17.3] Shirley: Uh oh, the winds dropping and heading them, and they're headed out towards stronger current. This is going to be difficult again.
+[13:50.9] Shirley: Oh, the wind has gone, and the current is pushing them westward again.
+[13:58.9] Joe: You can see they're being overtaken by anchored boats. Time to deploy the racing anchor boys!
+[14:22.2] Shirley: Well, they're safely anchored, boat speed and sog both zero, and wind pretty much zero too. If not for that anchor, they'd be making 2 knots, backwards, towards the Golden Gate right now.
+[14:34.2] Joe: Aye, that’s one fast anchor.
+[15:02.6] Shirley: We can see a building westerly bringing in boats from beyond the golden gate bridge. The boys have had their lunch, prepared the spinnaker, and should be underway soon.
+[15:15.6] Joe: Touch wood
+[17:08.5] Joe: Aaand they're off, 6 knots of boat speed, 5 knots of sog, and they're finally headed for Red Rocks.
+[17:16.5] Shirley: Yes, we can finally see the track on the chart moving away from the start area. It's an hour and forty minutes since their start, and they've completed about 5% of the course.
+[18:45.7] Joe: They suddenly remember they have a spinnaker staysail sleeping down below - and now they hoist it. That was easy, but where was it for the last hour? Aaaaargh, they could have been making an extra knot all this time. Silly Monkeys!
+[19:03.7] Shirley: There's an anchored barge and tugboat here for some added challenge.
+[20:20.5] Shirley: Now they have to decide whether to go left or right around Red Rock. It looks light on the left, and there are lots of boats on the right. I think they’ll go right.
+[21:05.5] Shirley: This right side is working for them. Now, can they get around that rock?
+[22:12.7] Joe: Uh,oh. The wind is dying again. Frank's falling on his butt. I’m having fiasco feelings.
+[23:26.7] Shirley: Well, the wind has died completely, and there's new wind coming from the west. Looks like the right side of the rock was the wrong side after all, and they're going to have to regroup and head for that new wind.
+[24:00.7] Shirley: Crucial moment here, can they get past the rock, and into the favorable current on the other side.
+[24:08.7] Joe: come on wind!
+[24:10.7] Shirley: Oh it's getting too shallow. They have to jibe.
+[24:22.7] Shirley: OK Joe, pause the video right here.
+[24:26.5] Shirley: Sun Dragon is in a bad spot now. There are starboard boats coming. She can ask for room at the obstruction, but she has to sail 2 or 3 boatlengths till she meets the starboard boats. If they were real jerks, they could force Sun Dragon to jibe again. She'd have to jibe, then ask for room again. But she's down speed and the second jibe will kill her speed more, she'll be in real danger of drifting aground in the strong adverse current.  She’ll have to throw herselves on the mercy of the oncoming boats, and hope they’re really good people.
+[25:55.1] Joe: Phew, lucky boys you found two good skippers who didnt make a disaster out of a fiasco!
+[26:03.1] Shirley: Immediately paying back some of the good karma, Sun Dragon luffing to avoid this port jibe boat in the same situation.
+[26:17.1] Shirley: And now past the apex of the island, the current will be pushing them more Easterly, and away from immediate danger. That was a close one. Congratulations to Chesapeake III, the Blue Alerion, and Bombora, the red Express 27, that was fine seamanship.
+[26:37.1] Joe: So what should Sun Dragon have done in that situation, Shirley?
+[26:42.1] Shirley: Well Joe, that was one of those situations where the best thing to do is not get yourself into that position in the first place.
+[26:53.1] Joe: Aye, that sounds right. D’ya hear that boys? Don’t do that again!
+[27:03.1] Shirley: OK, that’s two bridges done, one to go.
+[27:06.1] Joe: Woohoo, almost finished!
+[27:08.0] Shirley: I’m afraid not Joe. Here’s the situation. They’ve been sailing for over 6 hours, and they’re not yet halfway round the course. They have 2 hours and 40 minutes left till the 7pm cutoff time. And the last 5 miles is going to be upwind and against the current. They’re going to have to do everything right now, and get some help from the wind.
+[27:29.5] Joe: Are the wind gods messing with us just to make an exciting video?
+[27:35.5] Shirley: No doubt Joe, no doubt.
+[27:37.5] Joe: Well here comes that amazing Code zero. Come on boys you can do it! Aaargh!
+[27:49.0] Shirley: A little problem here?
+[28:04.5] Shirley: OK, they sorted it
+[28:54.9] Shirley: It's amazing how the Sunfast can sail almost wind speed with that Code zero, and they don't even have a Genoa staysail in their inventory yet. That will complement the Code zero really nicely.
+[29:06.2] Joe: So long as they remember to use it!
+[29:18.9] Shirley: There's their third bridge. They sailed the 8.2 nautical miles from Red Rock in less than an hour, in the 9 knot wind, that's terrific. If the wind holds they might make it to the finish in time.
+[30:50.5] Joe: And they've rounded Treasure Island and passed the Bay Bridge again. Three bridges out of three!
+[30:57.5] Shirley: And finally they get to pass a mark with no drama, anchors, or other fiascos. Hooray.
+[31:03.5] Shirley: They have an hour and a quarter to cover the last 4 miles. It's upwind, so more like 6 miles of sailing, and against the current, which is now flooding. But they've put themselves in with a chance thanks to that terrific reach from Red Rock.
+[31:22.5] Joe: Come on boys - one last hour of good sailing - you can do it!
+[32:05.9] Shirley: A little night navigation needed now to find the finish line. Sergei and Frank are both GPS professionals, so I’m expecting they can do it.
+[32:16.9] Joe: Aaargh, GPS - it’s almost like cheatin’
+[32:23.9] Shirley: And they've done it. Finished with 22 and a half minutes to spare. 37th overall and third in their class. Well done Sun Dragon.
+[32:39.1] Joe: Hey Shirley, what did the different forecast models say this morning?
+[32:44.1] Shirley: Some said 2 knots, and some said 20. They were all over the place.
+[33:00.1] Joe: Well, it’s 7pm, the race is over, and here comes the 20 knot wind.
+[33:32.1] Joe: Aaaargh, those wind gods. They know it's a fiasco.
+=== Narration 3 ===
+[00:44.8] Shirley: It's one minute to the start of the YRA Doublehanded midwinters. I'm Shirley Knot, K, N, O, T.
+[00:52.9] Joe: And I'm Pirate Joe, hello Shirley.
+[00:56.6] Shirley: Hello Joe. We're riding along with Sun Dragon today.
+[01:02.2] Shirley: And here's the starboard start mark,. The start line is between here to Saint Francis Yacht Club.
+[01:45.7] Joe: And they're off! [Shirley]: Nice clean start by Sun Dragon, put themselves ahead and faster than Shake n Bake.
+[01:53.7] Shirley: Looking at the AIS tracks it looks like a pretty on-time start for the front row. Chance having the best start  a little to windward.
+[02:34.8] Shirley: Looking at their polars, they're doing better than previously. Pinching a little in this light wind, but good VMG. I think they have more fullness in their main, which is good.
+[02:44.5] Joe: Aye Shirley - seems they took your advice after the Drake's Bay race.
+[02:50.1] Shirley: And here comes Chance to windward. Chance had a slightly better start. They're a J120 and they rate 18 seconds faster than Sun Dragon. So our boys will have trouble holding this position.
+[03:29.8] Shirley: Tacking now, they're looking for a clean lane to windward. I think they've just about managed to find it between the  exhaust of Outsider to windward and Chance to Leeward.
+[04:35.4] Joe: Ouch, this is a slow tack.
+[04:37.6] Shirley: Yes they were down speed going into that tack. That pinching and then rushing a little to keep their air clear. They would have been better footing some more, keeping their speed up.
+[06:34.6] Shirley: That was a better tack, they were right on their polars going into it, and used the auto-pilot for the tack.
+[06:55.7] Joe: Oh! what's happening now.
+[07:01.9] Shirley: Looks like the auto pilot tried to tack back. I wonder how that happened.
+[07:05.8] Joe: aargh, there's still work for us humans then.
+[07:17.3] Shirley: Luckily that didn't cost them much. Might have been a different story in strong wind.
+[07:54.3] Joe: Sergei's practicing his cowboy skills here with spinnaker halyard. Aaargh whip her real good m'boy. There you go.
+[09:34.5] Shirley: And here they come to Blackaller, the first mark. They've done well hanging with Outsider and Chance, both faster boats. It's all one here with a quarter of the race done.
+[10:16.5] Joe: They're preparing for their spinnaker hoist.
+[10:58.8] Shirley: Hmm, this is taking a long time, it's like something's wrong at the bow.
+[14:19.3] Shirley: Oh that was a long and painful thing to watch. Seems like one error led to another, as it so often does. At last we have the lovely white kite properly deployed.
+[15:00.1] Joe: And now they're showing some speed. That took a while, but it's pretty now.
+[15:37.5] Shirley: The winds shutting down. Not unexpected for midwinters. This will get tricky now.
+[15:49.1] Shirley: You see the rubber band effect as boats surge with the zephyrs only to sail into the calm.
+[15:53.9] Joe: Patience boys
+[16:16.5] Shirley: Kestrel with the blue kite is now on Starboard, Sun Dragon will have to gybe. Not easy with almost no wind.
+[17:53.3] Shirley: Phew, they managed to stay clear. Now can they get moving again,
+[18:08.8] Joe: Here they go again 2 point 5 knots, woohoo. It's very pretty with all these spinnakers around.
+[18:18.1] Shirley: Unfortunately for the front boats, there's a real compression of the fleets here. The slower boats that started 5 minutes later have come with the wind. I think we're going to have a restart before the next mark.
+[18:29.9] Joe: That will make it hard for the faster rated boats.
+[18:33.6] Joe: Well it's a highschool reunion, everyone's joining this party. There's our cousins Barcanova in the Sunfast 3200
+[21:33.8] Joe: Ooh, is this a port-starboard situation here with Outsider?
+[21:38.8] Shirley: No Joe, this is a mark rounding, where rule 18 point 2 b applies: If boats are overlapped when the first of them reaches the zone, the outside boat shall give the the inside boat mark-room.
+[21:52.0] Joe: Aaargh, that sounds very technical, can you explain some more Shirley.
+[21:57.8] Shirley: The first thing is to pull up our US Racing Rules of Sailing. It says that if boats are overlapped when the first one reaches the zone, then the outside boat shall give room. The important thing is the meaning of these italicized words overlapped and zone. Zone is easy, it means the three boat-length circle. Overlapped means that one boat is not clear astern, and clear astern means the entire boat is behind the line abeam the other boat’s stern. So let’s go back to the video.
+[22:24.8] Shirley: At this moment Sun Dragon is definitely not clear astern of Outsider, and Outsider is not clear astern of Sun Dragon, so they are overlapped. But at this moment Outsider is already inside the zone, so what happened when Outsider first reached the zone?
+[22:38.5] Shirley: If we rewind, here’s the situation 21 seconds earlier, and it looks much the same, and before this Outsider is obscured - so let’s look at their closing angle and the tracks.
+[22:48.3] ?: [Shirley] We can clearly see the boats are converging at more than a 90 degree angle.
+[22:52.3] Shirley: And the True Wind Angle display on Sun Dragon shows us that the angle from downwind is 50 degrees, so the gybe angle is about 100 degrees, which is what it looks like from the video. You can see Outsider and the red and white kite in front of her are on the same starboard course and on quite a close reach.
+[23:09.8] Shirley: so now we can look at the track of Sun Dragon, and you can see that whenever Outsider entered the zone, Sun Dragon was not close to clear astern of that red line, and so she was overlapped.
+[23:19.6] Joe: Ah, I get it. Alright, let’s see what happened next!
+[23:25.9] Joe: Aaargh, this is exciting. I want to to grab me cutlass and leap aboard and take that prize.
+[23:33.4] Shirley: Alright Joe, take it easy. Well, Outsider did give room, as she was required to. Only just enough, mind you - which is ok. So all’s well.
+[23:41.8] Joe: I guess they lived up to their name.
+[23:44.2] Joe: So Shirley, when it comes to mark rounding, it’s eighteen point two b, or not two b?
+[23:51.7] Shirley: very good Joe
+[24:14.0] Shirley: One last thing before we enjoy this reach. There’s an excellent supplement to the rules by Dave Perry, where he shows a similar situation to what we just saw - and points out: “even though one boat may be well behind when the other reaches the zone, she may have an overlap, and the outside boat must give mark-room
+[24:36.9] Joe: Here comes some real wind.
+[24:43.1] Shirley: Yes, and here comes Outsider. They have a reaching kite up, which looks the right weapon for this situation. Sun Dragon still has their large kite from the light wind run, and they're looking a bit overpowered on this reach.
+[25:19.0] Joe: They're dousing the spinnaker nice and early. That was a quick douse, but they forgot to hoist the jib first, silly monkeys!
+[25:29.8] Shirley: And now they're fighting current to the mark. Maybe too conservative with that early douse. The two J one oh fives, Prima and Kestrel carried their kites longer. There's a river of current here, you can see it on the mark and on the instruments, about 2.5 knots.
+[25:53.5] Joe: Don't turn up too soon boys, unless ye want a barnacle scrub job on your jel coat.
+[26:08.5] Joe: Phew - that's always scary - nicely done boys.
+[26:34.3] Shirley: And one last beat to the finish. It's all about staying in that strong current as now.
+[26:57.6] Shirley: Very good VMG right now.
+[28:19.2] Shirley: Pinching a bit too much again. Like on the first beat. Just getting a little greedy.
+[29:14.4] Shirley: Nice tack there, using the auto-pilot, which seems to be behaving now.
+[29:46.7] Joe: Aaargh, there's a cruiser showing no respect for our racers.
+[31:25.7] Shirley: Maybe they've gone too far left, the current is less here than it was in the middle.
+[31:38.0] Shirley: Yes Prima has stayed in the stronger current, and got the better of Sun Dragon.
+[33:16.2] Shirley: Well that's them finished. On corrected time the J105s took first and second, that restart in the middle certainly helped them. And Prima did a great last beat. Outsider came third. Sun Dragon 4th. Well done Prima, Kestrel and Outsider. We'll see you next month.
+=== Narration 4 ===
+[00:02.9] Shirley: Welcome to the first big race of the year in San Francisco: The famous three bridge Fiasco. Being covered today from the Sunfast thirty three hundred, Sun Dragon. I’m Shirley Knot, here with Pirate Joe. Good morning Joe.
+[00:17.9] Joe: Top of the morning to you Shirley.
+[00:19.9] Shirley: So, for this race the yachts visit each of the three bridges: Golden Gate Bridge, the Bay Bridge, and Richmond Bridge.
+[00:27.9] Joe: Aye, they start at Golden Gate Yacht Club, and must round Blackaller buoy, Red Rock, and Treasure Island.
+[00:35.9] Shirley: But, it’s not quite so simple … because it’s a “Fiasco”.
+[00:39.9] Joe: Aye, a fiasco indeed. Each boat can choose any course and round each mark in any direction.
+[00:46.9] Shirley: And with 300 boats starting, in different directions, strong currents and variable winds, we’re guaranteed to have an adventure.
+[00:54.9] Shirley: It's a pursuit race. Boats start in reverse order of handicap. So the start line is quite empty right now, and it's all about the timing.
+[01:23.9] Shirley: Sun Dragon is aiming to start at the buoy-end of the line
+[01:36.9] Joe: Ooooh it's exciting!
+[02:02.9] Shirley: And they're off. Very nice start, perfect timing there.
+[02:35.9] Shirley: Sun Dragon's strategy here is to go North to Red Rock. There's a very strong ebb current building - and if the wind dies in the North Bay they'll never get there. So they've decided on this route.
+[02:48.4] Joe: Aye Shirley, I remember that last year they spend an hour stuck at Red Rock with no wind.
+[02:56.4] Shirley: Well, there's good wind right now. And the AIS tracks show a fairly even split of the fleet towards the first three marks.
+[03:06.1] Shirley: As they round Angel Island the wind is building.
+[03:09.1] Shirley: That's "Nantucket Sleighride", the J-105 ahead of them.
+[03:12.2] Joe: Aaargh. There was a man from Nantucket.
+[03:15.2] Shirley: Careful Joe.
+[03:20.2] Shirley: This is not a good position for Sun Dragon. With her wide flat bottom, she's better off footing at higher speed, But they're trying to live here on the hip of the Jay, who can point higher.
+[03:33.2] Shirley: There's a right shift ahead, clearly visible from the boats that are already there. So they're persisting instead of tacking clear.
+[03:50.1] Shirley: They're well in the right shift now, and tacking for Red Rocks
+[04:10.5] Shirley: As they progress North we can see that they've overstood the layline a little.
+[04:27.9] Shirley: And here they are at Red Rock. The wind is still up. Very different from most years.
+[04:37.6] Shirley: That's "Flying Circus", the Moore 24 below them. And "Ad Lib" the Aphrodite One-oh-one just ahead, preventing them from footing closer to the Island.
+[04:51.0] Shirley: Here comes "Freedom" the Worth 40.
+[05:00.0] Shirley: And Jose Cuervo, the J-105. We'll see more of them later.
+[05:08.0] Shirley: And here's "Unmoored" the Moore 24.
+[05:11.0] Joe: Aaargh, the Moores have the best names.
+[05:21.9] Shirley: "Ad Lib" being very conservative here, keeping well away from the island. Again, Sun Dragon may have done better footing below them.
+[05:40.9] Shirley: Here comes "U Betcha", the Ultimate 20, and "Raven" the C-and-C One-Fifteen, who rates the same as Sun Dragon.
+[05:57.9] Shirley: There's "Curie" the Beneteau 32s5; "Take Five More" the Olson nine-eleven, and Synchronicity, the Olson 25.
+[06:49.9] Shirley: There's "Toon Town" the Ultimate 20, and "Nobody's Girl" a fellow Santa Cruz Yacht Club team.
+[07:21.9] Shirley: And as Sun Dragon hoists her spinnaker, there goes "Beast of Burden" the J-105. We'll see more of these J-one-oh-fives later.
+[07:28.9] Shirley: The requisite yelling in the background as port and starboard boats meet.
+[07:32.9] Joe: Aye ... the Red Rock convergence zones - a great place to make new friends.
+[08:02.9] Shirley: Embarrassingly passed by "Paramour" the Moore 24, as Sun Dragon got really slow there during the hoist.
+[08:36.5] Shirley: Decent jibe, and they're on their way to Treasure Island.
+[08:50.5] Joe: And here's the lovely little spinnaker staysail, for an extra half-a-knot of boatspeed
+[09:30.4] Shirley: As the fleet heads south, Sun Dragon is looking good. We have to remember that some of these boats have already been to Blackaller. They're the ones doing the best, as the wind is better than forecast, and the max ebb is still 2 hours away.
+[09:43.4] Joe: Still, it makes for some lovely memories - all those pretty spinnakers back there.
+[09:44.0] Joe: Still, it makes for some lovely memories - all those pretty spinnakers back there.
+[10:10.2] Shirley: And here's Tangaroa, The J-one-oh-nine. And beyond them Mojo and Jose Cuervo. All heading for a rendezvous at Treasure Island.
+[10:51.1] Shirley: Here's Tangaroa on port - heading straight at Sun Dragon
+[10:55.1] Shirley: Sun Dragon decides to jibe inside them
+[11:24.6] Shirley: They're all playing the shoreline, seeking the current relief as the ebb starts to assert itself.
+[11:41.6] Shirley: Oh, Here's Mojo on Port, heading for Sun Dragon's bough.
+[11:49.6] Shirley: And they avoid at the last moment
+[12:09.6] Joe: And the three-hundred-boat fleet has been replaced by a match race as Mojo jibes back on starboard. And now Sun Dragon must keep clear.
+[12:54.6] Joe: Aaarggh! that got spicey!
+[13:06.6] Shirley: There goes Sun Dragon's shallow water alarm - the fun continues!
+[14:20.7] Shirley: You can see the current relief hear, as the tracks bend southward close to shore.
+[14:46.5] Shirley: They jibe to stay out of the coast guard restricted area.
+[16:10.5] Shirley: Decent douse, they pass a couple of boats to leeward. And that's our friend Mojo just to windward.
+[16:43.4] Joe: A lovely breeze to greet them as they emerge from the lee of Treasure Island.
+[16:59.4] Shirley: Now their race is with the two J-one-oh-fives ahead, and the J-one-oh-nine, Tangaroa. The current's in their favor now, they should all blast towards Blackaller.
+[17:51.4] Shirley: At the final mark, it's Tangaroa, Mojo, and Sun Dragon.
+[17:53.4] Shirley: At the final mark, it's Tangaroa, Mojo, and Sun Dragon.
+[18:09.9] Shirley: Sun Dragon has no rights here, but Mojo leaves the door open, and Sun Dragon jibes through it.
+[18:30.9] Shirley: Oops, Frank forgot to release the backstay in that excitement. But they've gained the place - and now they can reach to the finish.
+[18:41.0] Shirley: With the wind up, these are Sun Dragon's conditions, and she passes Tangaroa as well, and bears away to stay between her pursuers and the finish
+[19:27.0] Shirley: And they finish a very fast Three Bridge Fiasco. Almost no fiasco in  it this year, as good winds dominated the feared current. What a lovely race. Thank you SSS race committee - we'll see you back here, same time next year.
+=== Narration 5 ===
+[00:08.4] Shirley: It's the YRA Double Handed Midwinter Series, Race number three of four.
+[00:13.0] Shirley: I'm Shirley Knot, K.N.O.T, and I'm here with my colleague Pirate Joe. Hello Joe
+[00:18.0] Joe: Hello Shirley
+[00:21.0] Shirley: The Course today is Y.R.A. 8, Harding Rock, Blackaller, Finish.
+[00:26.0] Shirley: There's flooding current, so they need to be careful not to be too early on this start
+[00:45.0] Shirley: The graphic overlay says 4 seconds late, but I don't trust it with this current pushing them.
+[01:19.0] Shirley: Oh that's a lovely start! very close to the line, at good speed, and in pole position.
+[01:26.0] Joe: Aaarghh! Good job boys.
+[01:52.0] Shirley: They have faster boats to leeward, and behind them. The important thing now is to protect their clean air.
+[02:20.0] Shirley: Here comes Arsenal to leeward. She's a Jay-one-twenty-five, much larger than Sun Dragon, so she should power through here.
+[02:55.0] Shirley: Here we can see the A.I.S. tracks. The first mark is beyond Alcatraz.
+[03:06.9] Shirley: The wind is dropping here, as Eiger Chalet tacks to clear her air.
+[03:30.9] Shirley: Arsenal tacks as well, I expect Sun Dragon to follow suit
+[03:58.0] Shirley: And in the distance Eiger Chalet has sailed back into the good wind.
+[04:02.0] Joe: Aye, she's making out like a bandit - jumping ahead of the fleet.
+[04:17.2] Shirley: So the South-Easterly wind from the start has been replaced by a North Easter, and Eiger Chalet has played that perfectly.
+[04:23.9] Shirley: Sun Dragon going all the way to the shore to make the most of this strip of breeze.
+[04:28.0] Shirley: There's a significant gradient in wind strength - strongest close to shore
+[04:55.7] Shirley: And so Sun Dragon tacks back for a second helping.
+[05:16.2] Joe: It's looking good for Sun Dragon on the tracker
+[05:24.1] Shirley: Yes! In two inshore tacks they've caught right back up to Eiger Chalet.
+[05:42.1] Joe: Aaargh, and they're not going to let her escape again!
+[05:59.8] Shirley: As the fleet approaches Y.R.A. 8 you can see the strong current affecting Arsenal's tacking angles.
+[06:22.3] Shirley: Eight Ball stands on well beyond the apparent layline - that will turn out to be very smart - not surpisingly with the vast experience of Scott Easom.
+[06:39.3] Shirley: Look at the tacking angles in Arsenal's track. The current is much stronger in the deeper channel near the buoy where Sun Dragon is now heading.
+[07:13.3] Shirley: Both Eight Ball and Sun Dragon tacking back towards that elusive starboard layline.
+[08:02.3] Joe: Aaargh it's like watching a square-rigger beat upwind!
+[08:25.8] Shirley: Well they've given themselves some extra lee-room on this tack. Will they finally do it! [Shirley]: Well they've given themselves some extra lee-room on this tack. Will they finally do it!
+[08:38.2] Shirley: And they're round the windward mark. Pay attention to Shake n Bake, close behind, but yet to round that mark.
+[09:06.2] Shirley: And here's Greyhound, the Viper 830. She's a 28 foot sportboat, and rates the same as Sun Dragon,
+[09:27.2] Joe: The boys are deploying their trusty Code-zero here, to make the most of the dying breeze.
+[10:19.0] Shirley: Well, the wind has now gone. But luckily the current is pushing them straight towards the next buoy.
+[10:26.0] Joe: And a good time for lunch.
+[10:46.4] Shirley: There's the promise of a Northerly wind filling in from Sausalito, so they hoist the jib as preparation.
+[11:06.1] Shirley: And you can see now S.O.W. zero, Speed Over Ground 1.6. The only thing moving them here is the current. Amazingly, in exactly the right direction.
+[11:16.1] Joe: Better to be lucky than clever!
+[11:29.1] Shirley: And that Northerly has arrived as they round the second mark
+[11:45.7] Shirley: You can see the huge area of calm to leeward. They decide to stand on towards the Golden Gate, even though the mark is 30 degrees left. This is to avoid that large hole to port.
+[12:41.9] Shirley: A jib batten has snagged the kite luff. This is because they didn't sheet the jib in before the hoist.
+[13:04.9] Shirley: OK, easy recovery in the light air.
+[13:40.9] Joe: Aaargh, the spinnaker sheet has snagged the furled code zero, which is still in place.
+[13:52.0] Shirley: Fixed! But the wee Dragon has been pulled off her place on the bowsprit.
+[14:01.1] Joe: Oh! Dragon Overboard. Poor wee Dragon!
+[14:27.1] Shirley: They've done a great job of staying in the breeze on that run. Now they're closing in rapidly on Blackaller. The third and final mark before the finish.
+[15:05.1] Shirley: Clean douse. But meanwhile the good wind has vanished again as they've sailed south.
+[15:13.5] Shirley: And a very rare quiet and calm rounding of Blackaller, as the wind and current are both way down.
+[15:21.4] Shirley: They've caught right back up to Eight Ball who are now in the inshore calm. So they tack to get back to the wind they were in 5 minutes ago.
+[15:34.4] Shirley: But there's nothing there for Sun Dragon, as Eight Ball cleverly goes back in shore where the little eddy current is enough to give them VMC and good apparent wind.
+[15:49.9] Shirley: And they finish! A race to test your tactical skill, patience, and luck. The boats close behind Sun Dragon at the first Mark ended up miles behind or DNF as they struggled against that strong current in the fading breeze. Sun Dragon finishes second on corrected time to Arsenal. This sets up an exciting conclusion to the series, with the final race next month. We'll see you then.
+=== Narration 6 ===
+[00:00.0] Shirley: Welcome to the 2025 Big Daddy pursuit race. I'm Shirley Knot, here with my commentary partner: Pirate Joe. Good morning Joe.
+[00:09.0] Joe: Top of the morning to ya Shirley.
+[00:13.0] Shirley: Speaking of top, the day started bright and early with some time up the mast for Frank, to fit a new windvane.
+[00:20.0] Joe: Aaargh, nothing like some time at the topmast to start your day right.
+[00:25.0] Shirley: We’re covering this race from our usual place on Sun Dragon, riding along with Sergei and Frank. As you can see, it’s a race around Angel Island and Alcatraz, but, like the recent Three Bridge Fiasco, the boats can choose which way round to go, so there’s a little bit of a fiasco feel to this race too.
+[00:41.7] Shirley: We’re covering this race from our usual place on Sun Dragon, riding along with Sergei and Frank. As you can see, it’s a race around Angel Island and Alcatraz, but, like the recent Three Bridge Fiasco, the boats can choose which way round to go, so there’s a little bit of a fiasco feel to this race too.
+[00:44.0] Joe: Aaargh, I love me some fiasco!
+[01:20.0] Shirley: Ten seconds to go and they’re building speed for a pin-end start.
+[01:38.0] Shirley: Clean start, at decent speed. A little late, but not terrible. It’s a pursuit race, so all the slower boats have started. Sun Dragon, with a rating of 63 is starting in eighty third place out of one hundred and five competitors.
+[01:54.9] Joe: They have a lot of catching up to do!
+[01:59.0] Shirley: Yes, there’s a fresh breeze coming today, and the smaller boats are already off to a good lead. The smallest of them started almost forty minutes ago. With PHRF time-on-distance adjustment, it will be interesting to see how it all works out in this eleven-mile race. We’ll take a look at the finish positions versus ratings at the end to see how it all panned out.
+[02:26.0] Joe: We’ll be following Zephyros, Flexi Flyer, Sun Dragon, Typon, Quiver, Zimmer, and Sursha. Flexi Flyer, Sun Dragon, and Sursha are all stable mates from South Beach marina.
+[02:42.0] Shirley: Most of the fleet has chosen the clockwise direction: Alcatraz first. We’ll keep a close eye on Quiver, she’s a Santa Cruz 40, rating 57, so she started just 32 seconds after Sun Dragon. Quiver is going anti-clockwise, so it will be really interesting to see how she comes out when the boats meet at the end.
+[02:60.0] Shirley: Sun Dragon going well upwind, right on their polars.
+[03:04.0] Joe: Aye they’ve been fixing their water ballast system and they’ve got it all working right today. The two of them are doing well upwind against the fully crewed boats.
+[03:20.7] Shirley: There’s going to be a wind shadow now as they approach Alcatraz. And there are 5 boats to windward, stuck in the wind shadow.
+[03:33.0] Joe: And Sun Dragon sneaks by to Leeward - nicely done!
+[04:29.0] Shirley: Here’s an interesting phenomenon. You can see the line of current, ebbing at three knots past Alcatraz, and just to the right the lane of calm water. That’s the so-called elevator that will benefit any boats sailing against the current in the opposite direction.
+[06:33.0] Shirley: And here comes Quiver, the Santa Cruz 40.. You’ll remember she started just after Sun Dragon, and sailed anti-clockwise. Who’s ahead at this stage - it’s too early to say.
+[07:16.0] Joe: The wind’s backing as they approach Racoon straits, Time to get the spinnaker ready. Look lively boys!
+[08:59.0] Shirley: Oops. Frank’s telling Sergei to put the halyard outside the sheets - that’s a mistake - because they usually set up for outside jibes when double handing.
+[10:30.0] Joe: Well now Frank’s doing serk-do-sollay over the bow to atone for his sin by rerunning the lazy sheet around the spinnaker.
+[11:33.0] Joe: All’s well that ends well, they should be ready for an outside jibe now.
+[11:59.0] Shirley: Meanwhile Quiver is around Alcatraz, and with their symmetric kite they have a pretty straight shot to the finish. Sun Dragon is closer, but has the strong currents of Racoon strait, and will also have to make several jibes. It’s still too close to call.
+[15:12.0] Shirley: Sun Dragon is keeping to the left of the channel to avoid the worst of the current. And so is everyone else. There are a lot of starboard boats coming up.
+[15:24.0] Joe: Aaargh, it’s about to get interesting!
+[16:40.0] Joe: Action stations!
+[16:42.0] Shirley: Frank luffs to avoid the port tacked "Envolee". What a nice guy.
+[16:53.0] Joe: Making a deposit in the Karma bank. Or maybe paying off some Karmic debts.
+[19:39.0] Shirley: Well, they’re through the Racoon Strait, and now have a simple run to the finish. They’ve set their spinnaker staysail. We’ll see if that helps them.
+[20:36.0] Joe: And here they come in the sprint to the finish. On their right with a slight lead is Quiver. To the left are stable mates “Flexi Flyer” and “Sursha”, also Typon, and Zimmer. It’s exciting!
+[21:57.0] Joe: And here comes some wind just as they luff a little to pass the Jay-one-oh-five. And Sun Dragon is up and planing. Oooh what a beautiful sight!
+[22:51.0] Shirley: With that burst of speed they’re catching Quiver - that will be their next challenge, to jibe and stay ahead of the bigger faster boat.
+[24:25.0] Shirley: Oh, Frank rushed the jibe a little. Not giving the spinnaker time to come forward - but they saved it, and have just about maintained their lead over Quiver.
+[24:33.6] Joe: Aaaargh!.
+[25:45.3] Shirley: And approaching the finish, they’ve held their lead over Quiver, and on the left it’s Envolee, who they ducked earlier in Raccoon Strait.
+[26:22.8] Joe: And at the finish it’s Sun Dragon, Envolee, and Quiver - ooh that was exciting!
+[26:42.8] Shirley: Well done Sursha, Zimmer, Sun Dragon, Envolee, Quiver, Flexi Flyer, and Typon. So, let’s look at some charts. Firstly how well did that spinnaker staysail do?
+[26:57.8] Shirley: Here’s the chart of VMG versus True Wind Speed. The Orange dots are with the Spinnaker Staysail. We see 0.5 knot extra VMG at all with the Staysail - that’s very nice.
+[27:08.4] Joe: Aaargh, that’s something Shirley. An extra 0.5 knots over a 12 hour run down the coast, that’ll put you 6 miles further along. Very handsome indeed.
+[27:27.8] Shirley: And finally: how did the course and the conditions favor the differently rated boats.
+[27:32.8] Shirley: Not at all! As you can see on this chart there are boats with high ratings all across the chart, and boats with low ratings all across. And no apparent benefit to lower or higher rated boats.
+[27:43.8] Joe: Well blow me down with a feather! So those PHRF ratings really mean something - and I thought they just made them up over rum cocktails!
+[27:54.8] Shirley: And not just you Joe. Yes, it seems congratulations to the rating committee may be in order. Until next time, this is Shirley Knot and Pirate Joe, goodbye.
+=== Narration 7 ===
+[00:08.0] Shirley: Here we are at St. Francis Yacht Club, and the fire department is ensuring that there is plenty of water on the start line
+[00:18.0] Shirley: It's the YRA Double Handed Midwinter Series, Race number two of four.
+[00:23.0] Shirley: I'm Shirley Knot, K.N.O.T, and I'm here with my colleague Pirate Joe. Hello Joe
+[00:28.0] Joe: Hello Shirley
+[00:30.6] Shirley: The Course today is Y.R.A. 8, Harding Rock, Blackaller, Finish.
+[00:36.4] Shirley: There's Such Fast, the One D 35 with its huge mainsail.
+[00:43.4] Shirley: Forty nine seconds to go. Sun Dragon is in front of her competitors, on the layline to the pin.
+[00:55.4] Shirley: There's a flooding current pushing them toward the line. So the move here is to be conservative - and not get swept over the line early.
+[01:36.4] Shirley: There's the gun, and Sun Dragon leads her fleet across the line, and at full speed. That was nicely done.
+[01:50.4] Joe: There's "Such Fast" to leeward and behind, and "Eiger Chalet", the Pogo 30, further back.
+[01:58.4] Shirley: Sun Dragon rates slower than both those boats, so she only has to stick close to them.
+[02:06.4] Shirley: Here we are at the windward mark. Sun Dragon has held her lead among her fleet, and rounds first.
+[02:29.4] Shirley: Now a beam reach to Harding Rock.
+[02:34.4] Joe: Aaarghh, time for the Code Zero
+[02:43.4] Shirley: There's Such Fast, the boats are arriving at the weather mark in the order they started.
+[03:03.4] Shirley: Out goes the Code Zero tack to the bowsprit
+[03:29.2] Shirley: The winds up pretty well for a December day, and Sun Dragon is fully powered up with that Code Zero.
+[03:46.3] Joe: Not so easy to douse that J1 with the wind on the beam.
+[03:58.7] Shirley: No rush though, the Code Zero is drawing nicely. Sergei's doing the right thing being careful with the jib
+[04:43.7] Shirley: Approaching Harding Rock, Sun Dragon still leading the faster boats. That Code zero has carried them fast along this leg
+[05:56.7] Shirley: Now it's a run to Blackaller, and then a short fetch to the finish. They're in a great position.
+[06:02.7] Joe: Aye, the thing now is not to screw it up. No disasters please boys!
+[06:23.1] Shirley: Here goes the spinnaker hoist
+[06:41.1] Shirley: Oops, the sheet has been rigged through the lifeline, so the clew can't go out.
+[07:12.1] Shirley: Luckily the spinnaker is drawing, and their boat-speed is ok. They've inadvertently created a 1970s blooper rig here with the spinnaker billowing out in front of the code zero, and both working.
+[07:27.1] Joe: Sergei holding the clew by hand - it's man against 1000 square feet of spinnaker - aaaarggh that's the spirit!
+[07:59.2] Shirley: Now they're finally getting the spinnaker all the way to the mast head. Ironically their speed is dropping as they lose the "Blooper" configuration and the kite is blanketed behind the Code zero.
+[08:44.8] Shirley: Nice furl of the Code Zero.
+[08:56.7] Shirley: And the kite fills as intended.
+[09:37.4] Shirley: With the J1 up, their speed is higher than with Spinnaker only. Maybe they should sail with the jib and Spinnaker together more. What do you think? Put your thoughts in the comments.
+[10:15.4] Joe: Aarrgh, the jib is coming down with the spinnaker.
+[10:18.4] Shirley: uh-oh! That's not good, a little problem at the clutches there.
+[10:53.4] Shirley: They caught and fixed the jib problem - disaster avoided.
+[10:59.4] Shirley: And here's a boat from a different fleet at the same mark.
+[11:30.4] Shirley: And that's the final mark, and they're still leading their fleet.
+[11:33.4] Joe: Oh my, I'm exhausted just watching. All these almost-disasters, you're wearing me out boys!
+[12:36.5] Shirley: And here they are at the finish. Line honors, and they correct out first of all the boats on their course. Well done Sun Dragon.
+[12:45.5] Joe: Well done boys
+[12:47.5] Shirley: We'll see you next month.
+=== Narration 8 ===
+[00:09.0] Shirley: Welcome to the 2026 BAMA double handed Farallones race. I'm Shirley Knot, K.N.O.T. Here with my colleague Pirate Joe. Hello Joe.
+[00:18.0] Joe: Hello Shirley. And it's a right blustery day ahead. There's a deep low pressure system headed our way
+[00:57.0] Shirley: Thanks to Kaio Maia, Sun Dragon is clean and ready to go!
+[01:07.3] Shirley: Thirty seconds to the start as Sun Dragon begins her final approach. There's an ebb current, so the "Late" caption is wrong, and they're probably early right now.
+[01:21.2] Shirley: There's Raven and Jamani to leeward.
+[01:40.3] Shirley: And they're off, hitting the line at speed with one second margin! What a great start.
+[01:55.7] Joe: And here's the South Tower Demon.
+[02:07.7] Shirley: That's Jamani, the J-one-twenty ahead.
+[02:11.0] Shirley: And here comes "President Bush" 800 feet of container ship. Sun Dragon bears away to avoid, while Raven stays high.
+[02:26.0] Joe: There goes Raven.
+[02:35.1] Shirley: And here's a squall approaching from windward. This is unusual for San Francisco.
+[02:42.1] Shirley: There's thunder forecast for later - it's more like the Caribbean weather that you know, Joe.
+[02:46.1] Joe: Aye, if only it were twenty degrees warmer!
+[02:56.1] Shirley: The boys decide to put in a reef before that squall arrives.
+[03:02.1] Shirley: They've been practicing this - let's see how it goes.
+[03:30.8] Shirley: Well, that was pretty slick. Well done boys.
+[03:36.2] Shirley: And here comes the squall!
+[04:03.5] Shirley: They're cracking off to survive the worst of it.
+[04:10.0] Shirley: And here's the lighter wind behind the squall. [Shirley]: And here's the lighter wind behind the squall.
+[04:18.0] Joe: Time to shake that reef.
+[04:55.1] Shirley: Here comes another squall. Rinse and Repeat.
+[05:42.8] Shirley: Ooh, there's hail with this one. That's a very cold shower.
+[06:13.5] Shirley: "Bottle Rocket", the Seacart 30 Trimaran leads the way, then "C-cubed", the mighty Wylie 60 with her single enormous mainsail.
+[06:22.4] Shirley: Then it's "Rufless", the J-128, "Papillon", the F27, Raven, Sun Dragon, and Jamani all close together.
+[07:05.6] Shirley: Bit of a nervy jibe there. But now they're headed for home.
+[07:18.5] Shirley: Jamani to leeward, putting in a reef, as Sun Dragon sweeps by
+[07:39.2] Shirley: The wind is building, just as forecast.
+[07:44.2] Shirley: And there's 19.6 knots of boat speed. It's cold and wet, but nothing warms the heart so much as planing and surfing, as Sun Dragon revels in conditions she was built for.
+[09:41.3] Shirley: Another ship to avoid.
+[09:59.8] Shirley: And there goes the reef for the last time as they approach the bay.
+[10:27.3] Joe: "welcome home", says the South Tower Demon.
+[10:58.8] Shirley: And they've done it. A very fast Farallones. Sun Dragon finishes first overall in the monohulls.
+[11:04.5] Joe: Good job boys!
+[11:11.0] Shirley: And happily home, to a warm cabin with hot coffee!.
+[11:17.0] Shirley: Here's the true wind speed and boat speed for the race.
+[11:21.0] Shirley: The Dragon has been battered - but unbowed!
+=== Narration 9 ===
+[00:00.0] Shirley: Welcome to the 2026 Round the Rocks Race. I'm Shirley Knot. K.N.O.T. here with my commentary partner Pirate Joe. Hello Joe.
+[00:09.0] Joe: Hello Shirley.
+[00:10.0] Shirley: We're riding with Sun Dragon, as usual. They're aiming for the favored pin-end here. And looking good.
+[00:16.0] Shirley: They're actually over the line right now. They'll have to dip before the start.
+[00:38.0] Shirley: And they're off, good aggressive starting there.
+[00:58.0] Shirley: They're leading their fleet off the start line. That's Sir Edmund, the lovely Schooner; Willow, the Cenurion 40; Ventana, the Beneteau 46, and Raven, the C-and-C One-fifteen.
+[01:10.0] Joe: Aaargh, a classic yacht, Sir Edmund. Two masts, two crew - there's some real sailors!
+[01:24.2] Shirley: This is the first mark, Blossom Rock, from there it's Hank Easom, Brothers Rocks, and finish at Richmond.
+[01:36.0] Shirley: There's 3 knots of current from left to right here. You can see it at the buoy.
+[02:57.0] Joe: There's Alcatraz. Due for a refurbishment, I heard.
+[03:01.0] Shirley: Unless that was an April first joke. It's hard to tell.
+[03:15.0] Shirley: Here they are at Hand Easom, still leading their fleet.
+[04:03.0] Shirley: There goes the kite - and the sheets are through the lifelines!
+[04:09.0] Joe: Aaargh - what a disaster!
+[05:35.0] Shirley: Oh, and a horrible jibe to add to their woes.
+[06:26.0] Shirley: There's Raven, who has inherited the lead by sailing properly.
+[06:43.0] Shirley: Here's Erik Simonson from H2O shots, one of the finest sailing  photographers.
+[06:48.9] Shirley: Click on the link below: h-2-oh shots dot com.
+[07:11.0] Shirley: Ah that's better, there's a proper jibe.
+[07:48.0] Shirley: Now they must navigate Raccoon straits, directly into the teeth of the ebbing current.
+[07:52.0] Shirley: Raven has done an excellent job - staying North out of the current, and now well ahead of the fleet.
+[08:50.9] Shirley: Sun Dragon is short-jibing the North side of the strait - avoiding the worst of the ebb.
+[11:10.0] Joe: It's a jibe-fest.
+[11:37.9] Shirley: Here we can see the current map and the tracks. Sun Dragon zigzagging like a little humming bird, while Sir Edmund, with her symmetric spinnaker, glides straight along like a majestic Albatross.
+[11:53.0] Shirley: Now to Brothers Rocks:Sun Dragon has chosen the left side to avoid the worst of the current. Raven has crossed to the right. And Sir Edmund is sailing the rhumb line.
+[12:41.0] Shirley: Richmond bridge
+[14:08.0] Shirley: You can see the effect of the strong current on Sun Dragon here. But she does pull ahead of Sir Edmund by staying left. Meanwhile, Raven well to the right has done best of all.
+[14:26.9] Shirley: At Brothers rocks, the wind has dropped, as the current peaks. This will be difficult.
+[14:34.0] Joe: Aaargh, feels like the Three Bridge Fiasco.
+[15:44.2] Shirley: Jibing to avoid Greg Nelsen on "Outsider" here, the leading single handed boat.
+[15:53.2] Shirley: And back on the treadmill. Yes, that's still Brothers Rocks ahead - they're making very little ground against the fierce current.
+[16:53.2] Shirley: Outsider played that very well - staying just West enough to clear the rocks. And finally Sun Dragon also makes it round.
+[17:11.2] Shirley: The GPS tracks tell the story.
+[19:20.5] Shirley: Now they leave Brothers Rocks happily behind. With a few thousand souvenir kelp flies as stowaways
+[19:40.5] Shirley: And finally they have the current in their favor, and an easy beat to the finish.
+=== Narration 10 ===
+[00:00.0] Shirley: Hello, and welcome to the 4th and final race of the San Francisco Y.R.A. double handed Midwinters series. I’m Shirley Knot, covering the race from the Sunfast thirty three hundred, along with my colleague: Pirate Joe. Good Morning Joe.
+[00:14.1] Joe: Good morning Shirley. And here goes Sun Dragon, starting at the favored left edge of the line.
+[00:43.0] Shirley: Last week we covered the Three Bridge Fiasco, we had sunny skies, and light winds. Today is rather different.
+[00:49.3] Joe: Aye, today we have some lovely weather. Nice and cool, with a good breeze. “All I ask is a windy day with the white clouds flying, And the flung spray and the blown spume, and the sea-gulls crying.”
+[01:06.6] Shirley: Why Joe, very poetic. … “Sea Fever” by John Masefield, if I remember rightly.
+[01:11.9] Joe: Aye Shirley.
+[01:13.6] Shirley: You surprised me there Joe.
+[01:14.8] Joe: We pirates aren’t all just “arrrgh, and parrots” y’know.
+[01:20.2] Shirley: Indeed.
+[01:38.9] Joe: And here they are, leading the fleet to the first mark.
+[01:44.6] Shirley: And right behind them is Prima, the J105 that is leading the series.
+[02:43.4] Shirley: They have an unusual problem now - you can’t see from this angle but the spinnaker luff is caught behind a jib batten, the jib won’t drop, and the kite won’t fill.
+[02:58.3] Shirley: They released the spinnaker tack, and solved the problem. Good thinking. They should have speed now.
+[03:12.4] Shirley: Oh, Sergei's sorting a tangle at the bow from that hoist issue, and the kites a bit strapped as a strong gust hits.
+[03:21.4] Joe: Hold on boys!
+[03:41.3] Shirley: OK, I count 2 people onboard, that's good.
+[04:06.4] Joe: They've got the boat flat, they're trimming the spinnaker - ok - now let's sail!
+[04:30.4] Shirley: Now this is what this boat was designed to do! She picks up and planes. It's a beautiful thing.
+[04:43.4] Shirley: Prima, who was right next to Sun Dragon a few minutes ago, is suddenly way back. And you can see the  performance is way beyond the polar plot.
+[05:12.4] Joe: Unfortunately it's time to drop the kite already. I would have loved to see that high speed reach go on and on.
+[06:30.3] Shirley: Nice douse. They're being very conservative, which is not so bad in these gusty conditions. Still a little way to go to the leeward mark.
+[07:33.0] Shirley: Now they have to round Blossom Rock, and then to the finish.
+[08:25.7] Shirley: Oops, they've overstood this mark, and now have to crack off to go to the finish. That has let Prima close the gap from the downwind leg.
+[08:41.0] Joe: A speed race between Sun Dragon and Prima now.
+[08:45.3] Shirley: Sun Dragon is more inshore with less adverse current, but more fluky winds. Prima has more current, but more steady wind. Interesting.
+[09:26.0] Joe: Line honors for Sun Dragon. Well done boys!
+[09:30.5] Shirley: And Prima close behind. Prima wins the race on handicap; Sun Dragon Second. For the series:Prima takes the win, Kestrel second, and Sun Dragon third. Thank you YRA for a great series.
+=== Narration 11 ===
+[00:08.5] Shirley: The YRA Doublehanded Midwinters number 1.
+[00:11.5] Shirley: I'm Shirley Knot, K, N, Oh, T. And I'll be riding along with Sun Dragon to bring you this race.
+[00:17.6] Shirley: As always I'm joined by my colleague, Pirate Joe. Hello Joe.
+[00:21.6] Joe: Hello Shirley.
+[00:23.6] Shirley: The Boats are racing course 5
+[00:25.6] Shirley: Start from Saint Francis Yacht Club, then to Blackaller, Alcatraz,  Fort Mason and to the finish. All marks must be left to starboard
+[00:34.8] Shirley: The wind is southerly, so it's a reaching start, and the first mark can be fetched on port tack
+[00:40.8] Joe: The boys decide to approach the pin on starboard tack and tack right away
+[00:48.8] Shirley: They are a litttle late
+[01:01.7] Joe: OOOH! That was a bit close for comfort
+[01:13.1] Shirley: Here is Invictus, the SunFast 3600. She rates a bit faster than Sun Dragon, so it’s good to stay close to her.
+[01:36.5] Shirley: Sun Dragon holding her own here. In a controlling position, bow forward and to leeward of Invictus.
+[01:49.9] Joe: Approaching Blackaller mark
+[01:60.0] Joe: Invictus right behind
+[02:07.0] Shirley: Invictus jibes right away. Sun Dragon decides to go further on port, to get to the so-called "current relief cone" before jibing
+[02:41.0] Joe: Now seems a good time to jibe
+[02:56.0] Shirley: Ooops. Sergei had clipped the spinnaker sheet under the jib bungee cord. Big mistake.
+[03:05.9] Shirley: But a quick recovery. Very little harm done.
+[04:12.8] Shirley: The boys decide to drop their spinnaker behind the island once the wind  gets lighter.
+[05:09.6] Shirley: Now they need to navigate the treacherous Alcatraz lee. Get too close and you stop, go too far and you sail unnecessary extra distance
+[05:26.0] Joe: uh oh! It seems they got too close
+[05:44.8] Shirley: Finally they have some wind
+[05:56.9] Joe: Invictus going really well upwind. And walking away from Sun Dragon
+[06:35.4] Shirley: The last mark of the course
+[07:23.6] Joe: And the finish.
+[07:27.6] Shirley: Invictus has already finished and the handicap difference is not enough to correct on them.  Invictus takes first place, Sun Dragon second and the J-one-twenty-five, Arsenal, corrects out  to third. See you next month for race number two.
+=== Narration 12 ===
+[00:05.0] Shirley: Welcome to the finale of the YRA Double Handed Series. This is Shirley Knot, K. N. O. T. Riding aboard Sun Dragon.
+[00:12.0] Shirley: As always, joined by my colleague, Pirate Joe. Hello Joe.
+[00:16.0] Joe: Hello Shirley. Looks like Sun Dragon is in a good position here.
+[00:32.0] Joe: "Eiger Chalet", the Pogo 30 astern, and a clean, port biased, line ahead.
+[01:03.0] Shirley: One boatlength back at the gun, and ahead of their fleet. That's a good start.
+[02:05.0] Shirley: Tacking to cover their fleet. The Pogo 30 to leeward. And "Rhapsody", the series leader behind.
+[02:53.0] Shirley: Tacking at Angel Island. The course is: Alcatraz, Hank Easom, Finish. They should lay Alcatraz from here.
+[03:58.0] Joe: Now they're around Alcatraz. From here across the Bay to Hank Easom buoy near Sausalito.
+[04:30.0] Joe: Aaargh, nice and close to Alcatraz, taking advantage of the "elevator" current relief.
+[04:37.0] Joe: And here they are at Hank Easom buoy.
+[05:25.0] Shirley: Hoisting the kite. Frank's left his mainsail too tight, a bit slow here.
+[07:12.0] Shirley: Now they're moving. That took a minute, but a clean hoist in the end.
+[08:33.0] Joe: And now nothing to do but sail to the finish.
+[09:38.0] Shirley: As they approach the finish, they have a nine minute lead over Rhapsody. Four minutes on corrected time. Sun Dragon wins this race, and finishes second to Rhapsody in the series by one point.
+[10:00.0] Shirley: Congratulations Rhapsody, Sun Dragon, and Shake 'n Bake, third. Thanks to the YRA race committee for an excellent series. See you next year!
