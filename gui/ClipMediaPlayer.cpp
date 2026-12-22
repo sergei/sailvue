@@ -44,7 +44,6 @@ void ClipMediaPlayer::updateRaceIdx(qint64 clipPositionMs) {
 }
 
 void ClipMediaPlayer::moveByMs(qint64 ms) {
-    qDebug() << "ClipMediaPlayer::moveByMs: " << ms << " " << ToString(m_clipState) ;
     if(m_pRaceTreeModel == nullptr )
         return;
 
@@ -53,7 +52,6 @@ void ClipMediaPlayer::moveByMs(qint64 ms) {
 }
 
 void ClipMediaPlayer::seekTo(qint64 idx) {
-    qDebug() << "ClipMediaPlayer::seekTo: " << idx << " " << ToString(m_clipState) ;
 
     if(m_pRaceTreeModel == nullptr || idx < 0 )
         return;
@@ -105,7 +103,6 @@ void ClipMediaPlayer::setClip(const CameraClipInfo *clip, qint64 position) {
     }
 
     QUrl clipUrl = QUrl::fromLocalFile(QString::fromStdString(clip->getPreviewFileName()));
-    qDebug() << "ClipMediaPlayer::setClip" << position << " " << ToString(m_clipState) << "clip" << clipUrl;
     bool newClipNeeded = m_newClip != clipUrl;
     m_newClip = clipUrl;
     m_NewPosition = position;
@@ -119,11 +116,9 @@ void ClipMediaPlayer::setClip(const CameraClipInfo *clip, qint64 position) {
 }
 
 void ClipMediaPlayer::processStateChanged(QMediaPlayer::PlaybackState playBackState){
-    qDebug() << "ClipMediaPlayer::processStateChanged: " << ToString(playBackState) << " " << ToString(m_clipState) ;
 }
 
 void ClipMediaPlayer::processMediaStatusChanged(QMediaPlayer::MediaStatus status) {
-    qDebug() << "ClipMediaPlayer::processMediaStatusChanged: " << ToString(status) << " " << ToString(m_clipState) ;
 
     switch (status) {
         case LoadedMedia:
@@ -159,13 +154,11 @@ void ClipMediaPlayer::processPositionChanged(qint64 position) {
 
 void ClipMediaPlayer::playClip() {
     m_clipState = ClipPlayingState;
-    qDebug() << "ClipMediaPlayer::play()" ;
     play();
 }
 
 void ClipMediaPlayer::pauseClip() {
     m_clipState = ClipPausedState;
-    qDebug() << "ClipMediaPlayer::pause()" ;
     pause();
 }
 
@@ -203,7 +196,6 @@ std::string ClipMediaPlayer::ToString(QMediaPlayer::PlaybackState state){
 }
 
 void ClipMediaPlayer::processSourceChanged(const QUrl &media) {
-    qDebug() << "ClipMediaPlayer::processSourceChanged()" << media;
 }
 
 void ClipMediaPlayer::processErrorOccurred(QMediaPlayer::Error error, const QString &errorString){

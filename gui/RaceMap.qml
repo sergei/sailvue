@@ -108,7 +108,6 @@ Rectangle {
 
     function onFullPathReady(raceGeoPath) {
         fullMapPath = raceGeoPath.path
-        console.log('fullMapPath.length=', fullMapPath.length)
         racePathLine.path = raceGeoPath.path
 
         mapView.map.addMapItem(racePathLine)
@@ -127,7 +126,6 @@ Rectangle {
         // Clear all chapter map elements
         for(let uuid in chapterMapElements) {
             if ( uuid === "aa")  continue  // FIXME need to rid of stupid initializer in the property declaration
-            console.log('Removing chapterMapElements[uuid]', uuid)
             const chapterMapElement = chapterMapElements[uuid]
             mapView.map.removeMapItemGroup(chapterMapElement)
             chapterMapElements[uuid].destroy()
@@ -136,9 +134,7 @@ Rectangle {
     }
 
     function onChapterAdded(uuid, chapterName, chapterType, startIdx, endIdx, gunIdx){
-        console.log('onChapterAdded', uuid, chapterName, chapterType, startIdx, endIdx, gunIdx)
         let co = Qt.createComponent('ChapterMapElement.qml')
-        console.log(co)
         if (co.status === Component.Ready) {
 
             let chapterMapElement = co.createObject(appWindow)
@@ -152,11 +148,9 @@ Rectangle {
             console.log("Error loading component:", co.errorString())
         }
 
-        console.log('onChapterAdded chapterMapElements size', Object.keys(chapterMapElements).length)
     }
 
     function onChapterDeleted(uuid) {
-        console.log("RaceMap:  onChapterDeleted", uuid)
         // Remove chapter from map
         let chapterMapElement = chapterMapElements[uuid]
         mapView.map.removeMapItemGroup(chapterMapElement)
@@ -165,13 +159,10 @@ Rectangle {
     }
     
     function onChapterSelected(uuid, chapterName, chapterType, startIdx, endIdx, gunIdx) {
-        console.log("RaceMap:  onChapterSelected", uuid, chapterName, chapterType, startIdx, endIdx, gunIdx)
 
         let prevUuid = selectedChapterUuid
         selectedChapterUuid = uuid
 
-        console.log("prevUuid ", prevUuid)
-        console.log("selectedChapterUuid ", selectedChapterUuid)
 
         if ( prevUuid !== "" && chapterMapElements[prevUuid] !== undefined){
             chapterMapElements[prevUuid].selected = false
@@ -197,13 +188,11 @@ Rectangle {
 
     function onSelectedChapterStartIdxChanged(idx) {
         selectedChapterStartIdx = idx
-        console.log("onSelectedChapterStartIdxChanged selectedChapterUuid ", selectedChapterUuid, selectedChapterStartIdx, selectedChapterEndIdx)
         chapterMapElements[selectedChapterUuid].path = fullMapPath.slice(selectedChapterStartIdx, selectedChapterEndIdx)
     }
 
     function onSelectedChapterEndIdxChanged(idx) {
         selectedChapterEndIdx = idx
-        console.log("onSelectedChapterEndIdxChanged selectedChapterUuid ", selectedChapterUuid, selectedChapterStartIdx, selectedChapterEndIdx)
         chapterMapElements[selectedChapterUuid].path = fullMapPath.slice(selectedChapterStartIdx, selectedChapterEndIdx)
     }
 

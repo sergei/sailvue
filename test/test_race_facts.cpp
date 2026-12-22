@@ -145,6 +145,29 @@ TEST(RaceFactsTest, LegsChaptersFleetAndWind) {
     EXPECT_NEAR(wind[0].toObject()["twdDeg"].toDouble(), 270, 1);
 }
 
+TEST(RaceFactsTest, StandingsAtTheMarks) {
+    auto v = race();
+    auto in = input(v);
+    // US rounds the first mark at 15 min, SLOW at 16, GONE at 17; QUICK has no mark times
+    for (auto &boat: in.fleet) {
+        if (boat.name == "US") boat.markUtcMs = {GUN + 15 * MIN, GUN + 28 * MIN};
+        if (boat.name == "GONE") boat.markUtcMs = {GUN + 17 * MIN};
+    }
+    QJsonArray marks = RaceFacts::build(in)["standingsAtMarks"].toArray();
+    ASSERT_EQ(marks.size(), 2);
+    QJsonArray first = marks[0].toObject()["order"].toArray();
+    ASSERT_EQ(first.size(), 3);
+    EXPECT_EQ(first[0].toObject()["name"].toString(), "US");
+    EXPECT_TRUE(first[0].toObject()["own"].toBool());
+    EXPECT_EQ(first[1].toObject()["name"].toString(), "SLOW");
+    EXPECT_DOUBLE_EQ(first[1].toObject()["behindFirstSec"].toDouble(), 60);
+    EXPECT_EQ(first[2].toObject()["name"].toString(), "GONE");
+    EXPECT_DOUBLE_EQ(first[2].toObject()["behindFirstSec"].toDouble(), 120);
+    QJsonArray second = marks[1].toObject()["order"].toArray();
+    ASSERT_EQ(second.size(), 2);
+    EXPECT_DOUBLE_EQ(second[1].toObject()["behindFirstSec"].toDouble(), 180);   // SLOW at 31 min
+}
+
 TEST(RaceFactsTest, WithoutStartOrFinish) {
     auto v = race();
     RaceFactsInput in = input(v);

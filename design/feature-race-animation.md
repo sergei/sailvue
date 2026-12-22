@@ -30,6 +30,9 @@ The edit points are the mark roundings. The panel should create the edit points 
 (2 minutes before and two minutes after). 
 Then inset the time intervals from race.mov corresponding to sailing between these marks  
 
+Changed by [feature-map-track.md](feature-map-track.md): each map now follows the live coverage it shows, as a
+recap, on its own `maps` track, and the cuts are at the start of events and the start and end of roundings.
+
 
 ## Decisions made
 - One gun for all boats, but fleets start at different times: a boat counts as started if it leaves the start

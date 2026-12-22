@@ -38,6 +38,9 @@ struct ManifestClip {
 class PremiereManifest {
 public:
     static constexpr int MANIFEST_VERSION = 2;   // 2: the cut with the race animation
+    // The camera starts a new file every 30 min, a second or two after the last one ends: a chapter across
+    // such a gap loses only that, so it is not warned about
+    static constexpr int64_t MAX_CLIP_GAP_MS = 5000;
     // The manifest sits next to the Premiere project: RACE.prproj -> RACE.sailvue-premiere.json
     static std::filesystem::path manifestPathFor(const std::filesystem::path &prprojFile);
     // SAILVUE-V3, in Premiere's user Project Templates folder
@@ -58,7 +61,8 @@ public:
 
     // routeClip: the route animation, placed before the camera clips; null if there is none
     // raceClip: the race animation; null if there is none
-    // cut: the first cut with the race animation in pieces between the mark roundings (PremiereCut::build);
+    // cut: the first cut, live coverage with the maps of the race animation as recaps (PremiereCut::build); each
+    // piece has its role and the moments it runs between;
     // empty: the race animation whole after the route animation, then the camera clips whole
     static void write(const std::vector<ManifestClip> &clips,
                       const std::filesystem::path &jsonFile,

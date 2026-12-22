@@ -14,11 +14,9 @@ Dialog {
 
     onAccepted: {
         raceTreeModel.read(ignoreCachedData.checked)
-        console.log("OK clicked")
     }
 
     onRejected: {
-        console.log("Cancel clicked")
     }
 
     // Files Selection

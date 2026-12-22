@@ -80,17 +80,6 @@ static void expectClipsWhole(const std::vector<CutEntry> &cut, const std::vector
     for (size_t c = 0; c < clips.size(); c++) EXPECT_EQ(reached[c], clips[c].durationMs) << "clip " << c;
 }
 
-// Race legs follow each other from the gun to the end of the race animation, none left out
-static void expectRaceWhole(const std::vector<CutEntry> &cut) {
-    double reached = raceClip().secAt(T0);
-    for (const auto &e: cut) {
-        if (e.kind != CutEntry::RACE) continue;
-        EXPECT_NEAR(e.inSec, reached, 1e-6);
-        reached = e.outSec;
-    }
-    EXPECT_NEAR(reached, 180, 1e-6);
-}
-
 TEST(PremiereCutTest, RoundingsEndWithTheChapterElseAfterThePass) {
     // The pass at 16 min is during the chapter 15..17: the chapter's end is the rounding's. The pass at 30 has no
     // chapter: its rounding ends 2 min after it. The chapter at 40 has no pass: a rounding of its own.
@@ -120,16 +109,30 @@ TEST(PremiereCutTest, EventsAndMarksEndLegs) {
     EXPECT_EQ(r[2].name, "YRA-16");
     EXPECT_EQ(r[3].name, "Drop code 0");
 
-    // Each leg of race.mov is marked with where it begins
-    std::vector<ManifestClip> clips{clip(0, 60)};
-    auto cut = PremiereCut::build(T0 + 56 * S, T0, "Start", r, clips, 0,
+    // The maps of that race as recaps: each marked with where it begins, the roundings live only
+    CutMoments m;
+    m.gunUtcMs = T0;
+    m.start = NamedSpan{T0 - 60 * S, T0 + 60 * S, "Start"};
+    m.events = {{T0 + 424 * S, T0 + 524 * S, "Deploy code 0"}, {T0 + 3146 * S, T0 + 3246 * S, "Drop code 0"}};
+    m.roundings = PremiereCut::roundingSpans({{T0 + 976 * S, "YRA-6"}, {T0 + 2815 * S, "YRA-16"}}, {});
+    m.finish = NamedSpan{T0 + 4380 * S, T0 + 4480 * S, "Finish"};
+    std::vector<ManifestClip> clips{clip(-10, 80)};
+    auto cut = PremiereCut::build(m, clips, 0,
                                   {T0 - 5 * MIN, T0 + 85 * MIN, 300, [](int64_t utc) { return double(utc - (T0 - 5 * MIN)) / 18000.0; }});
-    std::vector<std::string> markers;
+    std::vector<std::string> markers, roles;
     for (const auto &e: cut) {
         if (e.kind == CutEntry::RACE) markers.push_back(e.marker);
+        roles.push_back(e.role + ":" + e.from + ">" + e.to);
     }
     std::vector<std::string> expectedMarkers{"> Start", "> Deploy code 0", "> YRA-6", "> YRA-16", "> Drop code 0"};
     EXPECT_EQ(markers, expectedMarkers);
+    std::vector<std::string> expectedRoles{
+        "prestart:>Start", "live:Start>Deploy code 0", "leg:Start>Deploy code 0",
+        "live:Deploy code 0>YRA-6", "leg:Deploy code 0>YRA-6", "rounding:YRA-6>YRA-6",
+        "live:YRA-6>YRA-16", "leg:YRA-6>YRA-16", "rounding:YRA-16>YRA-16",
+        "live:YRA-16>Drop code 0", "leg:YRA-16>Drop code 0", "finish:Drop code 0>Finish",
+        "final:Drop code 0>Finish", "after:Finish>"};
+    EXPECT_EQ(roles, expectedRoles);
 }
 
 TEST(PremiereCutTest, RoundingsOnlyTheGpsSaw) {
@@ -161,6 +164,25 @@ TEST(PremiereCutTest, GpsRoundingMarkedLikeAChapter) {
     EXPECT_EQ(clips[1].markers[1].name, "Tack");
 }
 
+TEST(PremiereCutTest, ShortGapBetweenClipsNotWarned) {
+    // The camera's next file starts 1 s after the last ends: a chapter across it is not warned about
+    std::vector<ManifestClip> clips{clip(0, 10), clip(10, 20)};
+    clips[1].startUtcMs += 1000;
+    clips[1].durationMs -= 1000;
+    std::vector<std::string> warnings;
+    PremiereManifest::addMarker(clips, "YRA-6", 3, "u", "", T0 + 9 * MIN, T0 + 11 * MIN, &warnings);
+    EXPECT_TRUE(warnings.empty());
+    EXPECT_EQ(clips[0].markers.size(), 1);
+    EXPECT_EQ(clips[1].markers.size(), 1);
+    // A long gap, or a chapter running past the last clip, still is
+    clips[1].startUtcMs += 10000;
+    clips[1].durationMs -= 10000;
+    PremiereManifest::addMarker(clips, "YRA-6", 3, "u", "", T0 + 9 * MIN, T0 + 11 * MIN, &warnings);
+    EXPECT_EQ(warnings.size(), 1);
+    PremiereManifest::addMarker(clips, "Finish", 0, "u", "", T0 + 19 * MIN, T0 + 21 * MIN, &warnings);
+    EXPECT_EQ(warnings.size(), 2);
+}
+
 TEST(PremiereCutTest, EndsAMomentApartAreOne) {
     auto r = PremiereCut::roundings({{T0 + 16 * MIN, "YRA-6"}}, {}, {{T0 + 15 * MIN, T0 + 18 * MIN, "Hoist"}});
     // The pass ends its rounding 2 min after it, at 18 min, where the event ends too
@@ -175,63 +197,102 @@ TEST(PremiereCutTest, EventAtTheMarkKeepsTheRounding) {
     EXPECT_EQ(times(r), expected);
 }
 
-TEST(PremiereCutTest, EachLegAnimatedThenLive) {
-    // Clips -10..0, 0..10 and 10..20 min. The start chapter ends at 1 min; roundings end at 6 and 14.
+static CutMoments moments(std::vector<NamedSpan> events = {}, std::vector<NamedSpan> roundings = {}) {
+    CutMoments m;
+    m.gunUtcMs = T0;
+    m.events = std::move(events);
+    m.roundings = std::move(roundings);
+    return m;
+}
+
+static NamedSpan span(int64_t fromMin, int64_t toMin, const std::string &name = "") {
+    return {T0 + fromMin * MIN, T0 + toMin * MIN, name};
+}
+
+static CutEntry role(CutEntry e, const std::string &r) {
+    e.role = r;
+    return e;
+}
+
+static void expectRoles(const std::vector<CutEntry> &cut, const std::vector<CutEntry> &expected) {
+    ASSERT_EQ(cut.size(), expected.size());
+    for (size_t i = 0; i < cut.size(); i++) EXPECT_EQ(cut[i].role, expected[i].role) << "piece " << i;
+}
+
+TEST(PremiereCutTest, MapsAreRecapsAfterTheLiveCoverage) {
+    // Clips -10..0, 0..10 and 10..20 min. Start chapter -2..1, an event at 3..4, a rounding 6..8, an event at
+    // 12..13, the Finish chapter 16..17.
     std::vector<ManifestClip> clips{clip(-10, 0), clip(0, 10), clip(10, 20)};
-    auto cut = PremiereCut::build(T0 + 1 * MIN, T0, "Start", at({T0 + 6 * MIN, T0 + 14 * MIN}), clips, 0, raceClip());
+    auto m = moments({span(3, 4, "E1"), span(12, 13, "E2")}, {span(6, 8, "M")});
+    m.start = span(-2, 1, "Start");
+    m.finish = span(16, 17, "Finish");
+    auto cut = PremiereCut::build(m, clips, 0, raceClip());
     auto sec = raceClip().secAt;
-    expectCut(cut, {camera(0, 0, 10),
-                    camera(1, 0, 1),
-                    race(sec(T0), sec(T0 + 6 * MIN)),           // From the gun to the first rounding
-                    camera(1, 1, 6),
-                    race(sec(T0 + 6 * MIN), sec(T0 + 14 * MIN)),
-                    camera(1, 6, 10), camera(2, 0, 4),
-                    race(sec(T0 + 14 * MIN), 180),               // To the end of the race animation
-                    camera(2, 4, 10)});
+    std::vector<CutEntry> expected{
+        role(camera(0, 0, 8), "prestart"),
+        role(camera(0, 8, 10), "live"), role(camera(1, 0, 3), "live"),
+        role(race(sec(T0), sec(T0 + 3 * MIN)), "leg"),                  // From the gun to the event
+        role(camera(1, 3, 6), "live"),
+        role(race(sec(T0 + 3 * MIN), sec(T0 + 6 * MIN)), "leg"),        // To where the rounding begins
+        role(camera(1, 6, 8), "rounding"),                              // Live only
+        role(camera(1, 8, 10), "live"), role(camera(2, 0, 2), "live"),
+        role(race(sec(T0 + 8 * MIN), sec(T0 + 12 * MIN)), "leg"),       // From where the rounding ends
+        role(camera(2, 2, 7), "finish"),
+        role(race(sec(T0 + 12 * MIN), 180), "final"),                   // To the end of the race animation
+        role(camera(2, 7, 10), "after")};
+    expectCut(cut, expected);
+    expectRoles(cut, expected);
     expectClipsWhole(cut, clips);
-    expectRaceWhole(cut);
+    EXPECT_EQ(cut[3].fromUtcMs, T0);
+    EXPECT_EQ(cut[3].toUtcMs, T0 + 3 * MIN);
+    EXPECT_EQ(cut[11].toUtcMs, -1);
+}
+
+TEST(PremiereCutTest, WithoutStartAndFinishChapters) {
+    // No prestart cut, and the final map after the last clip
+    std::vector<ManifestClip> clips{clip(-5, 10)};
+    auto cut = PremiereCut::build(moments({span(4, 5, "E")}), clips, 0, raceClip());
+    auto sec = raceClip().secAt;
+    std::vector<CutEntry> expected{role(camera(0, 0, 9), "live"), role(race(sec(T0), sec(T0 + 4 * MIN)), "leg"),
+                                   role(camera(0, 9, 15), "live"), role(race(sec(T0 + 4 * MIN), 180), "final")};
+    expectCut(cut, expected);
+    expectRoles(cut, expected);
 }
 
 TEST(PremiereCutTest, CameraTimeIsShiftedByTheOffset) {
     // The camera clock is 30 s behind: instrument UTC - 30 s
     std::vector<ManifestClip> clips{clip(0, 10)};
-    auto cut = PremiereCut::build(T0 + 1 * MIN, T0, "Start", at({T0 + 5 * MIN}), clips, 30000, raceClip());
-    ASSERT_EQ(cut.size(), 5);
-    EXPECT_EQ(cut[0].outMs, uint64_t(1 * MIN - 30000));
+    auto cut = PremiereCut::build(moments({span(5, 6)}), clips, 30000, raceClip());
+    ASSERT_EQ(cut.size(), 4);
+    EXPECT_EQ(cut[0].outMs, uint64_t(5 * MIN - 30000));
     EXPECT_EQ(cut[1].kind, CutEntry::RACE);
-    EXPECT_EQ(cut[2].outMs, uint64_t(5 * MIN - 30000));
-    EXPECT_EQ(cut[3].kind, CutEntry::RACE);
     expectClipsWhole(cut, clips);
-    expectRaceWhole(cut);
 }
 
 TEST(PremiereCutTest, CutInAGapBetweenClips) {
-    // Clips 0..10 and 15..25 min, a rounding ending at 12: its leg goes before the second clip
+    // Clips 0..10 and 15..25 min, an event at 12: its map goes before the second clip
     std::vector<ManifestClip> clips{clip(0, 10), clip(15, 25)};
-    auto cut = PremiereCut::build(T0 + 1 * MIN, T0, "Start", at({T0 + 12 * MIN}), clips, 0, raceClip());
+    auto cut = PremiereCut::build(moments({span(12, 13)}), clips, 0, raceClip());
     auto sec = raceClip().secAt;
-    expectCut(cut, {camera(0, 0, 1), race(sec(T0), sec(T0 + 12 * MIN)), camera(0, 1, 10),
-                    race(sec(T0 + 12 * MIN), 180), camera(1, 0, 10)});
+    expectCut(cut, {camera(0, 0, 10), race(sec(T0), sec(T0 + 12 * MIN)), camera(1, 0, 10),
+                    race(sec(T0 + 12 * MIN), 180)});
     expectClipsWhole(cut, clips);
-    expectRaceWhole(cut);
 }
 
-TEST(PremiereCutTest, RoundingsOutsideTheRace) {
+TEST(PremiereCutTest, MomentsOutsideTheRace) {
     std::vector<ManifestClip> clips{clip(0, 10)};
     std::vector<std::string> warnings;
-    // Before the start ends, and after the race animation: one leg from the gun to the end
-    auto cut = PremiereCut::build(T0 + 1 * MIN, T0, "Start", at({T0 + 25 * MIN - 1, T0 + 60 * MIN}), clips, 0, raceClip(),
+    // An event before the gun and a rounding after the race animation: one map from the gun to the end
+    auto cut = PremiereCut::build(moments({span(-3, -2, "Early")}, {span(30, 32, "Late")}), clips, 0, raceClip(),
                                   &warnings);
-    EXPECT_EQ(warnings.size(), 1);   // 60 min; 25 min - 1 ms is still in the race
-    cut = PremiereCut::build(T0 + 1 * MIN, T0, "Start", at({T0 + 25 * MIN, T0 + 60 * MIN}), clips, 0, raceClip(), &warnings);
-    EXPECT_EQ(warnings.size(), 3);
-    expectCut(cut, {camera(0, 0, 1), race(raceClip().secAt(T0), 180), camera(0, 1, 10)});
+    EXPECT_EQ(warnings.size(), 2);
+    expectCut(cut, {camera(0, 0, 10), race(raceClip().secAt(T0), 180)});
 }
 
 TEST(PremiereCutTest, WrittenInTheManifest) {
     fs::path dir = fs::temp_directory_path() / ("sailvue-cut-test-" + std::to_string(::getpid()));
     std::vector<ManifestClip> clips{clip(0, 10)};
-    auto cut = PremiereCut::build(T0 + 1 * MIN, T0, "Start", at({T0 + 5 * MIN}), clips, 0, raceClip());
+    auto cut = PremiereCut::build(moments({span(5, 6, "Hoist")}), clips, 0, raceClip());
     auto jsonFile = dir / "RACE.sailvue-premiere.json";
     PremiereManifest::write(clips, jsonFile, "/p/project.json", dir, std::nullopt, "/p/35-RACE/race.mov", cut);
     QFile f(QString::fromStdString(jsonFile.string()));
@@ -243,11 +304,21 @@ TEST(PremiereCutTest, WrittenInTheManifest) {
     auto first = jCut[0].toObject()["camera"].toObject();
     EXPECT_EQ(first["clip"].toInt(), 0);
     EXPECT_EQ(first["inMs"].toInteger(), 0);
-    EXPECT_EQ(first["outMs"].toInteger(), 1 * MIN);
+    EXPECT_EQ(first["outMs"].toInteger(), 5 * MIN);
+    EXPECT_EQ(first["role"].toString(), "live");
+    EXPECT_EQ(first["to"].toString(), "Hoist");
     auto second = jCut[1].toObject()["race"].toObject();
     EXPECT_DOUBLE_EQ(second["inSec"].toDouble(), cut[1].inSec);
     EXPECT_DOUBLE_EQ(second["outSec"].toDouble(), cut[1].outSec);
     EXPECT_EQ(second["marker"].toString(), "> Start");
+    EXPECT_EQ(second["role"].toString(), "leg");
+    EXPECT_EQ(second["from"].toString(), "Start");
+    EXPECT_EQ(second["to"].toString(), "Hoist");
+    EXPECT_EQ(second["fromUtcMs"].toInteger(), T0);
+    EXPECT_EQ(second["toUtcMs"].toInteger(), T0 + 5 * MIN);
+    auto last = jCut[3].toObject()["race"].toObject();
+    EXPECT_EQ(last["role"].toString(), "final");
+    EXPECT_FALSE(last.contains("toUtcMs"));
     f.close();
 
     // No cut: none written

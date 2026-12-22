@@ -52,6 +52,31 @@ class TimelineTest(unittest.TestCase):
         self.assertIn('Start to M1', p[2]['label'])
         self.assertEqual(p[-1]['end'], 12 + 3600 + 30 + 20)
 
+    def test_cut_with_roles(self):
+        # The recap cut: live 20:00-20:35 (cut at M1's rounding 20:35-20:38), the map of it, the live rounding,
+        # live to the finish chapter's end at 21:00, the final map, then after the finish
+        gun_ms = int(mn.utc(GUN).timestamp() * 1000)
+        m1_ms = int(mn.utc('2026-12-13T20:35:00Z').timestamp() * 1000)
+        m = manifest()
+        m['cut'] = [
+            {'camera': {'clip': 0, 'inMs': 0, 'outMs': 2100000, 'role': 'live', 'from': 'Start', 'to': 'M1'}},
+            {'race': {'inSec': 10, 'outSec': 40, 'marker': '> Start', 'role': 'leg', 'from': 'Start', 'to': 'M1',
+                      'fromUtcMs': gun_ms, 'toUtcMs': m1_ms}},
+            {'camera': {'clip': 0, 'inMs': 2100000, 'outMs': 2280000, 'role': 'rounding', 'from': 'M1', 'to': 'M1'}},
+            {'camera': {'clip': 0, 'inMs': 2280000, 'outMs': 3600000, 'role': 'finish', 'from': 'M1', 'to': 'Finish'}},
+            {'race': {'inSec': 41, 'outSec': 60, 'marker': '> M1', 'role': 'final', 'from': 'M1', 'to': 'Finish',
+                      'fromUtcMs': m1_ms + 180000}},
+        ]
+        p = mn.timeline(m, facts(), intro_sec=0)
+        self.assertEqual([x.get('role') for x in p], ['live', 'leg', 'rounding', 'finish', 'final'])
+        self.assertEqual(p[1]['utcFrom'], GUN)
+        self.assertEqual(p[1]['utcTo'], '2026-12-13T20:35:00Z')
+        self.assertIn('Recap of Start to M1', p[1]['narration'])
+        self.assertIn('standings', p[2]['narration'])
+        self.assertEqual(p[4]['utcFrom'], '2026-12-13T20:38:00Z')
+        self.assertEqual(p[4]['utcTo'], '2026-12-13T21:00:00Z')   # The finish, from the facts
+        self.assertEqual(p[4]['end'] - p[4]['start'], 19)
+
     def test_events_placed_on_the_camera_footage(self):
         p = mn.timeline(manifest(), facts(), intro_sec=0)
         ev = mn.events_on_timeline(facts(), p)

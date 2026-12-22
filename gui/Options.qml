@@ -18,11 +18,9 @@ Dialog {
     standardButtons: Dialog.Ok | Dialog.Cancel
 
     onAccepted: {
-        console.log("OK clicked")
     }
 
     onRejected: {
-        console.log("Cancel clicked")
     }
 
     ColumnLayout {
