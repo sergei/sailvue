@@ -30,7 +30,8 @@ in two narrations, add a line. If an example contradicts it, fix the example too
 ## A race
 
 1. In sailvue, Export to Adobe Premiere Pro: besides the manifest it writes `<take>.sailvue-race-facts.json`.
-2. Put the NOR, SI and results in `<race>/20-DATA/30-RACE-INFO/`, as the organizer published them: PDF, CSV
+2. Put the NOR, SI and results in the race info folder chosen in sailvue (File > Project settings, before the
+   export; without one, `<race>/20-DATA/30-RACE-INFO/`), as the organizer published them: PDF, CSV
    (jibeset.net or any other), a web page saved as HTML, or text. A results file may hold the whole series.
    `race_info.py` (run by make_narrative.py) has Claude pick this race by its date and fill in
    `<race>/60-VOICEOVER/<take>-AI/race-info.json`: our fleet, our result, the fleet's results, the other fleets.

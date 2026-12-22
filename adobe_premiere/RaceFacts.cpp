@@ -155,6 +155,7 @@ QJsonObject RaceFacts::build(const RaceFactsInput &in) {
     QJsonObject facts;
     facts["version"] = 1;
     facts["project"] = QString::fromStdString(in.projectName);
+    if (!in.raceInfoFolder.empty()) facts["raceInfoFolder"] = QString::fromStdString(in.raceInfoFolder);
     facts["cameraUtcOffsetMs"] = qint64(in.cameraUtcOffsetMs);
     const auto &v = *in.instruments;
     if (v.empty() || in.raceStartIdx >= v.size() || in.raceEndIdx < in.raceStartIdx) return facts;

@@ -1,8 +1,10 @@
+#include <algorithm>
 #include <set>
 #include <iostream>
 #include <fstream>
 #include <QQmlApplicationEngine>
 #include <QDir>
+#include <QFileInfo>
 #include "adobe_premiere/PremiereManifest.h"
 #include "movie/MarkCloseUpMaker.h"
 #include "movie/CurrentSource.h"
@@ -328,6 +330,16 @@ QVariant RaceTreeModel::headerData(int section, Qt::Orientation orientation,
 
 void RaceTreeModel::handleNewInstrDataVector() {
 
+    // After the footage or logs changed: chapters of other data would point at the wrong moments
+    if ( m_checkRacesAfterRead ){
+        m_checkRacesAfterRead = false;
+        if ( !racesFitData() ) {
+            deleteAllRaces();
+            m_project.raceDataChanged();
+            emit isDirtyChanged();
+        }
+    }
+
     // Create GeoPath to be shown on a map
     m_geoPath.clearPath();
     for( auto &ii : m_InstrDataVector) {
@@ -347,9 +359,21 @@ void RaceTreeModel::handleNewInstrDataVector() {
 }
 
 void RaceTreeModel::load(const QString &path) {
+    // Keep the open project if the file can't be read
+    if ( !QFileInfo(QUrl(path).toLocalFile()).isReadable() ){
+        std::cerr << "Can't read project " << path.toStdString() << std::endl;
+        return;
+    }
+    // Project::load adds the file's races to the list
+    clearSelection();
+    deleteAllRaces();
+    m_project.reset();
     if ( m_project.load(path) ){
+        m_checkRacesAfterRead = false;
         emit loadStarted();
+        emit insta360PathChanged();
         emit nmeaPathChanged();
+        emit logsTypeChanged();
         emit insta360ViewChanged();
         emit polarPathChanged();
         emit projectNameChanged();
@@ -360,11 +384,98 @@ void RaceTreeModel::load(const QString &path) {
     }
 }
 
-void RaceTreeModel::read(bool ignoreCache) {
+QVariantMap RaceTreeModel::projectSettings() const {
+    return {{"insta360Path", m_project.insta360Path()}, {"nmeaPath", m_project.nmeaPath()},
+            {"logsType", m_project.logsType() == "EXPEDITION" ? "EXPEDITION" : "YDVR"},   // Older projects: empty
+            {"gpxPath", m_project.gpxPath()},
+            {"raceInfoPath", m_project.raceInfoPath()}};
+}
+
+QString RaceTreeModel::applyProjectSettings(const QVariantMap &settings, bool newProject) {
+    const QString insta360Path = settings["insta360Path"].toString();
+    const QString nmeaPath = settings["nmeaPath"].toString();
+    const QString logsType = settings["logsType"].toString();
+    const QString gpxPath = settings["gpxPath"].toString();
+    const QString raceInfoPath = settings["raceInfoPath"].toString();
+    const bool ignoreCache = settings["ignoreCache"].toBool();
+    const bool readNeeded = newProject || ignoreCache || insta360Path != m_project.insta360Path()
+            || nmeaPath != m_project.nmeaPath() || logsType != projectSettings()["logsType"].toString();
+
+    // Check everything before changing anything
+    auto missing = [](const QString &url) { return !QFileInfo(QUrl(url).toLocalFile()).isDir(); };
+    if ( readNeeded && missing(insta360Path) )
+        return "Insta360 folder not found";
+    if ( readNeeded && missing(nmeaPath) )
+        return "Instrument logs folder not found";
+    if ( !raceInfoPath.isEmpty() && (newProject || raceInfoPath != m_project.raceInfoPath()) && missing(raceInfoPath) )
+        return "Race info folder not found";
+    const bool importRoute = settings["importRoute"].toBool();
+    SailedRoute route;   // Empty when there is no GPX file
+    if ( importRoute && !gpxPath.isEmpty() ){
+        QString error = routeFromGpx(settings["routeName"].toString(), settings["startName"].toString(), route);
+        if ( !error.isEmpty() ) return error;
+        // Keep the animation settings of the previous route
+        if ( !newProject ) route.animation() = m_project.route().animation();
+    }
+
+    if ( newProject ){
+        clearSelection();
+        deleteAllRaces();
+        m_project.reset();
+    }
+    if ( readNeeded ){
+        m_project.setInsta360Path(insta360Path);
+        m_project.setNmeaPath(nmeaPath);
+        m_project.setLogsType(logsType);
+    }
+    if ( importRoute )
+        m_project.setRoute(route);
+    m_project.setGpxPath(gpxPath);
+    m_project.setRaceInfoPath(raceInfoPath);
+
+    emit projectNameChanged();
+    emit insta360PathChanged();
+    emit nmeaPathChanged();
+    emit logsTypeChanged();
+    if ( newProject ) emit insta360ViewChanged();
+    if ( newProject || importRoute ) emit routeChanged();
+    emit isDirtyChanged();
+
+    if ( readNeeded )
+        readKeepingRaces(ignoreCache);
+    return "";
+}
+
+RaceTreeModel::DataSpan RaceTreeModel::dataSpan() const {
+    if ( m_InstrDataVector.empty() ) return {};
+    return {m_InstrDataVector.size(), m_InstrDataVector.front().utc.getUnixTimeMs(),
+            m_InstrDataVector.back().utc.getUnixTimeMs()};
+}
+
+void RaceTreeModel::clearSelection() {
+    if ( m_selectionModel != nullptr )
+        m_selectionModel->clear();
+    m_selectedTreeIdx = QModelIndex();
+    emit raceUnSelected();
+}
+
+void RaceTreeModel::readKeepingRaces(bool ignoreCache) {
+    clearSelection();
+    m_spanBeforeRead = dataSpan();
+    m_checkRacesAfterRead = true;
+    m_readStopped = false;
     emit loadStarted();
-    deleteAllRaces();
     emit readData(m_project.insta360Path(),
                   m_project.logsType(), m_project.nmeaPath(), m_project.polarPath(), ignoreCache);
+}
+
+bool RaceTreeModel::racesFitData() const {
+    // Nothing read, or not all of it: that says nothing about the races
+    if ( m_readStopped || m_InstrDataVector.empty() ) return true;
+    if ( m_spanBeforeRead.count > 0 ) return dataSpan() == m_spanBeforeRead;
+    // There was no data, e.g. the project's folders had been moved
+    return std::all_of(m_RaceDataList.begin(), m_RaceDataList.end(),
+                       [this](RaceData *race) { return race->getEndIdx() < m_InstrDataVector.size(); });
 }
 
 void RaceTreeModel::save() {
@@ -385,6 +496,7 @@ void RaceTreeModel::handleProgress(const QString &state, int progress) {
 }
 
 void RaceTreeModel::stopDataProcessing() {
+    m_readStopped = true;
     emit stop();
 }
 
@@ -460,6 +572,7 @@ void RaceTreeModel::deleteAllRaces() {
         race->getChapters().clear();
     }
     m_RaceDataList.clear();
+    m_pCurrentRace = nullptr;
 
     // Delete view model
     rootItem->removeChildren(0, rootItem->childCount());
@@ -840,6 +953,8 @@ void RaceTreeModel::makeRaceList() {
 
     // If project we just finished to read contains no races, create one
     if( m_RaceDataList.empty() ){
+        m_pCurrentRace = nullptr;
+        if ( m_InstrDataVector.empty() ) return;   // No footage or logs found
         QDateTime raceTime = QDateTime::fromMSecsSinceEpoch(qint64(m_InstrDataVector[0].utc.getUnixTimeMs()));
         std::string raceName = "Race " + raceTime.toString("yyyy-MM-dd hh:mm").toStdString();
 
@@ -908,7 +1023,8 @@ void RaceTreeModel::exportToPremiere(const QString &produceFolder, const QString
     emit exportPremiere(produceFolder, prprojFile, polarPath(), cameraUtcOffsetMs(), projectName(),
                         qint64(m_pCurrentRace->getStartIdx()), qint64(m_pCurrentRace->getEndIdx()),
                         routeJob(),
-                        m_project.raceTracks().boats.empty() ? QJsonObject() : raceJob());
+                        m_project.raceTracks().boats.empty() ? QJsonObject() : raceJob(),
+                        m_project.raceInfoPath());
 }
 
 QVariantMap RaceTreeModel::premiereExportInfo(const QString &prprojUrl) const {
@@ -946,19 +1062,14 @@ QVariantMap RaceTreeModel::readGpx(const QString &url) {
     return {{"error", QString::fromStdString(error)}, {"routes", routes}, {"waypoints", waypoints}};
 }
 
-QString RaceTreeModel::importRoute(const QString &routeName, const QString &startName) {
+QString RaceTreeModel::routeFromGpx(const QString &routeName, const QString &startName, SailedRoute &sailed) const {
     const GpxRoute *route = m_gpxFile.findRoute(routeName.toStdString());
     const RoutePoint *start = m_gpxFile.findWaypoint(startName.toStdString());
     if ( route == nullptr ) return "Route " + routeName + " not found";
     if ( start == nullptr ) return "Waypoint " + startName + " not found";
 
-    SailedRoute sailedRoute(*route, *start);
-    if ( sailedRoute.isEmpty() ) return "Route " + routeName + " has no points";
-    // Keep the animation settings of the previous route
-    sailedRoute.animation() = m_project.route().animation();
-    m_project.setRoute(sailedRoute);
-    emit routeChanged();
-    emit isDirtyChanged();
+    sailed = SailedRoute(*route, *start);
+    if ( sailed.isEmpty() ) return "Route " + routeName + " has no points";
     return "";
 }
 
@@ -1038,7 +1149,7 @@ QJsonObject RaceTreeModel::raceJob(QString *reason) const {
         return QJsonObject();
     };
     if ( m_project.route().isEmpty() )
-        return fail("Import the route first: File > Import route from GPX");
+        return fail("Choose the course GPX first: File > Project settings");
     if ( m_project.logsType() == "EXPEDITION" || m_project.nmeaPath().isEmpty() )
         return fail("The AIS is read from YDVR files: the project's logs must be a YDVR folder");
     if ( m_pCurrentRace == nullptr )

@@ -23,6 +23,7 @@ struct FactChapter {
 
 struct RaceFactsInput {
     std::string projectName;
+    std::string raceInfoFolder;      // NOR, SI and results, for the generator to read; may be empty
     const std::vector<InstrumentInput> *instruments = nullptr;
     size_t raceStartIdx = 0, raceEndIdx = 0;
     std::vector<FactChapter> chapters;

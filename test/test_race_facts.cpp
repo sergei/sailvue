@@ -168,6 +168,14 @@ TEST(RaceFactsTest, StandingsAtTheMarks) {
     EXPECT_DOUBLE_EQ(second[1].toObject()["behindFirstSec"].toDouble(), 180);   // SLOW at 31 min
 }
 
+TEST(RaceFactsTest, RaceInfoFolderOnlyWhenChosen) {
+    auto v = race();
+    RaceFactsInput in = input(v);
+    EXPECT_FALSE(RaceFacts::build(in).contains("raceInfoFolder"));
+    in.raceInfoFolder = "/races/one/30-RACE-INFO";
+    EXPECT_EQ(RaceFacts::build(in)["raceInfoFolder"].toString(), "/races/one/30-RACE-INFO");
+}
+
 TEST(RaceFactsTest, WithoutStartOrFinish) {
     auto v = race();
     RaceFactsInput in = input(v);

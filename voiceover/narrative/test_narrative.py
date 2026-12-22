@@ -113,6 +113,15 @@ class CheckTest(unittest.TestCase):
             self.assertEqual(text, '1\n01:01:01,500 --> 01:01:03,250\n[Joe]: Ahoy\n\n')
 
 
+class RaceInfoDirTest(unittest.TestCase):
+    def test_where_it_comes_from(self):
+        root = mn.Path('/x/RACE')
+        self.assertEqual(mn.race_info_dir({}, root), root / '20-DATA' / '30-RACE-INFO')
+        chosen = {'raceInfoFolder': '/y/info'}
+        self.assertEqual(mn.race_info_dir(chosen, root), mn.Path('/y/info'))
+        self.assertEqual(mn.race_info_dir(chosen, root, '/z'), mn.Path('/z'))   # --race-info wins
+
+
 class GuidelinesTest(unittest.TestCase):
     def request(self, **kw):
         pieces = mn.timeline(manifest(), facts(), intro_sec=12)

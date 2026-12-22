@@ -25,9 +25,10 @@ When the user selects this menu entry, the application will create the clip that
 - Crop and orientation: the whole course plus a 15% margin, fitted to 16:9. The user picks which true bearing points up (0 = north up) and sees a preview of the first frame.
 
 ## Done
-**Import route from GPX** (File menu, enabled once the project is saved)
+**Import route from GPX** (part of File > New Project and File > Project settings since 2026-12-22)
 - `navcomputer/GpxRoute`: reads `<rte>/<rtept>` and `<wpt>` with QXmlStreamReader. `SailedRoute` is the start waypoint followed by the route's points; the start is not added twice if the route already begins there.
-- `RouteImportDialog.qml`: choose the GPX file, the route sailed and the start waypoint.
+- `ProjectSettingsDialog.qml`: choose the GPX file, the route sailed and the start waypoint, together with the footage, logs and race info folders. The file is optional and can be chosen, changed or cleared later.
+- The GPX file's path is saved as `gpxPath`, so the dialog can offer its routes again. The route is imported again only when the file, route or start was changed there: importing puts moved marks back to their GPX positions.
 - The route is saved in the project JSON under an optional `route` key (points plus the animation's duration and rotation). Old projects open without it.
 - The map shows the route as a yellow line with labelled marks.
 

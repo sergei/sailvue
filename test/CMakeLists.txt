@@ -84,6 +84,8 @@ add_executable (TestPolars
         test_currents.cpp
         test_path_utils.cpp
         test_dialog_folders.cpp
+        test_project.cpp
+        ../gui/Project.cpp
         ../gui/DialogFolders.cpp
         ../gui/DialogFolders.h
         )

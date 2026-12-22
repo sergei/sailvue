@@ -73,6 +73,25 @@ public:
         m_isDirty = true;
     }
 
+    // The GPX file the route was imported from, as a URL; empty if none (or imported before it was saved).
+    // Only to show it and to pick again from it: the route itself is in the project.
+    void setGpxPath(const QString &path){
+        if ( path == m_gpxPath )
+            return;
+        m_gpxPath = path;
+        m_isDirty = true;
+    }
+    [[nodiscard]] QString gpxPath() const { return m_gpxPath; }
+
+    // Folder with the NOR, SI and results of the race for the narration, as a URL; empty if none
+    void setRaceInfoPath(const QString &path){
+        if ( path == m_raceInfoPath )
+            return;
+        m_raceInfoPath = path;
+        m_isDirty = true;
+    }
+    [[nodiscard]] QString raceInfoPath() const { return m_raceInfoPath; }
+
     // Race animation: boats picked from the AIS, groups and colors
     void setRaceTracks(const RaceTracksSettings &raceTracks){
         if ( raceTracks == m_raceTracks )
@@ -106,6 +125,9 @@ public:
         return m_polarPath;
     }
 
+    // Back to an untitled project without data. The races are the caller's; the app-wide settings stay.
+    void reset();
+
     bool load(const QString &path);
     bool save();
     bool saveAs(const QString &path);
@@ -138,6 +160,8 @@ private:
     double m_viewRoll = 0;
     double m_viewHfov = 90;
     SailedRoute m_route;
+    QString m_gpxPath = "";
+    QString m_raceInfoPath = "";
     RaceTracksSettings m_raceTracks;
     bool m_isDirty = false;
 

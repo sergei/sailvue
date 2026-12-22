@@ -25,6 +25,20 @@ void Project::setPolarPath(const QString &path) {
     std::cout << "set polar path to " << path.toStdString() << std::endl;
 }
 
+void Project::reset() {
+    m_projectName = "Untitled";
+    m_insta360Path = "";
+    m_nmeaPath = "";
+    m_logsType = "";
+    m_viewYaw = m_viewPitch = m_viewRoll = 0;
+    m_viewHfov = 90;
+    m_route = SailedRoute();
+    m_gpxPath = "";
+    m_raceInfoPath = "";
+    m_raceTracks = RaceTracksSettings();
+    m_isDirty = false;
+}
+
 void Project::fromJson(const QJsonObject &json){
 
     if(  QJsonValue v = json["insta360Path"]; v.isString()){
@@ -42,6 +56,10 @@ void Project::fromJson(const QJsonObject &json){
     if(  QJsonValue v = json["route"]; v.isObject()){
         setRoute(SailedRoute::fromJson(v.toObject()));
     }
+
+    // Optional: projects made before the project settings dialog have neither
+    setGpxPath(json["gpxPath"].toString());
+    setRaceInfoPath(json["raceInfoPath"].toString());
 
     // Optional: projects made before the race animation have no race tracks
     m_raceTracks = RaceTracksSettings();
@@ -104,6 +122,12 @@ QJsonObject Project::toJson() const {
     json["logsType"] = logsType();
     if ( !m_route.isEmpty() ){
         json["route"] = m_route.toJson();
+    }
+    if ( !m_gpxPath.isEmpty() ){
+        json["gpxPath"] = m_gpxPath;
+    }
+    if ( !m_raceInfoPath.isEmpty() ){
+        json["raceInfoPath"] = m_raceInfoPath;
     }
     if ( !(m_raceTracks == RaceTracksSettings()) ){
         json["raceTracks"] = m_raceTracks.toJson();
