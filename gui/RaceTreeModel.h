@@ -161,7 +161,14 @@ public:
 
     Q_INVOKABLE void setSelectionModel(QItemSelectionModel *selectionModel) { m_selectionModel = selectionModel;}
     Q_INVOKABLE void load(const QString &path);
-    Q_INVOKABLE void read(bool ignoreCache);
+    // The project's inputs, for the project settings dialog:
+    // {"insta360Path", "nmeaPath", "logsType", "gpxPath", "raceInfoPath"}, the paths as URLs
+    Q_INVOKABLE [[nodiscard]] QVariantMap projectSettings() const;
+    // Starts a new project, or changes the current one. Besides the keys of projectSettings():
+    // "routeName" and "startName" (in the GPX file last read), "importRoute" (false keeps the current route with
+    // its moved marks), "ignoreCache". Reads the footage and logs if they are new, changed or ignoreCache is set.
+    // Returns an error message, empty on success; nothing is changed after an error.
+    Q_INVOKABLE QString applyProjectSettings(const QVariantMap &settings, bool newProject);
     Q_INVOKABLE void save();
     Q_INVOKABLE void saveAs(const QString &path);
 
@@ -205,8 +212,6 @@ public:
     // Route animation
     // Reads a GPX file: {"error": "", "routes": [{"name", "points"}], "waypoints": [names]}
     Q_INVOKABLE QVariantMap readGpx(const QString &url);
-    // Sets the project route from the GPX file last read; returns an error message, empty on success
-    Q_INVOKABLE QString importRoute(const QString &routeName, const QString &startName);
     Q_INVOKABLE void setRouteAnimation(double durationSec, double rotationDeg);
     Q_INVOKABLE void previewRouteAnimation();
     Q_INVOKABLE void makeRouteAnimation(const QString &produceFolder);
@@ -323,7 +328,7 @@ signals:
     void raceUnSelected();
 
     // Production related signals
-    void exportPremiere(const QString &produceFolder, const QString &prprojFile, const QString &polarFile, int cameraUtcOffsetMs, const QString &projectName, qint64 raceStartIdx, qint64 raceEndIdx, const QJsonObject &route, const QJsonObject &raceJob);
+    void exportPremiere(const QString &produceFolder, const QString &prprojFile, const QString &polarFile, int cameraUtcOffsetMs, const QString &projectName, qint64 raceStartIdx, qint64 raceEndIdx, const QJsonObject &route, const QJsonObject &raceJob, const QString &raceInfoUrl);
 
     void exportStarted();
     void exportFinished(const QString &message);
@@ -339,6 +344,13 @@ signals:
 
 private:
     void makeRaceList();
+    // Makes a route from the GPX file last read; returns an error message, empty on success
+    QString routeFromGpx(const QString &routeName, const QString &startName, SailedRoute &route) const;
+    // Reads the footage and logs, keeping the races if the data turns out to be the same (see racesFitData)
+    void readKeepingRaces(bool ignoreCache);
+    // Before the tree is rebuilt: the selection points into it. Takes the race's chapters off the map.
+    void clearSelection();
+    [[nodiscard]] bool racesFitData() const;
     // The race animation job for the worker; empty, with the reason, if it can't be made
     [[nodiscard]] QJsonObject raceJob(QString *reason = nullptr) const;
     // The route animation job: the route and the gun of the current race, if known
@@ -350,6 +362,18 @@ private:
     Project m_project;
     GpxFile m_gpxFile;  // Last GPX file read, for importRoute
     int m_previewCount = 0;
+    // The instrument data before readKeepingRaces: the races are index ranges into it
+    struct DataSpan {
+        size_t count = 0;
+        uint64_t firstUtcMs = 0, lastUtcMs = 0;
+        bool operator==(const DataSpan &o) const {
+            return count == o.count && firstUtcMs == o.firstUtcMs && lastUtcMs == o.lastUtcMs;
+        }
+    };
+    [[nodiscard]] DataSpan dataSpan() const;
+    DataSpan m_spanBeforeRead;
+    bool m_checkRacesAfterRead = false;
+    bool m_readStopped = false;
     TreeItem *rootItem;
     QThread workerThread;
     QGeoPath m_geoPath;

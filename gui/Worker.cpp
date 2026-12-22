@@ -137,7 +137,7 @@ std::list<CameraClipInfo *> Worker::raceClips(qint64 raceStartIdx, qint64 raceEn
 void Worker::exportPremiere(const QString &moviePathUrl, const QString &prprojUrl, const QString &polarUrl,
                             int cameraUtcOffsetMs, const QString &projectName,
                             qint64 raceStartIdx, qint64 raceEndIdx, const QJsonObject &route,
-                            const QJsonObject &raceJob) {
+                            const QJsonObject &raceJob, const QString &raceInfoUrl) {
   std::cout << "exportPremiere " << moviePathUrl.toStdString() << " -> " << prprojUrl.toStdString() << std::endl;
 
   std::string moviePath = QUrl(moviePathUrl).toLocalFile().toStdString();
@@ -219,7 +219,7 @@ void Worker::exportPremiere(const QString &moviePathUrl, const QString &prprojUr
   RaceCutInfo cutInfo;
   if (raceClip) cut = raceCut(raceJob, chapters, manifestClips, cameraUtcOffsetMs, warnings, &cutInfo);
   writeRaceFacts(prprojFile, projectName.toStdString(), raceStartIdx, raceEndIdx, chapters, route, cameraUtcOffsetMs,
-                 cutInfo, warnings);
+                 cutInfo, QUrl(raceInfoUrl).toLocalFile().toStdString(), warnings);
   for (const auto &w: warnings) {
     std::cerr << "exportPremiere: " << w << std::endl;
   }
@@ -315,7 +315,7 @@ void Worker::downloadCurrents(const QJsonObject &route) {
 bool Worker::renderRouteAnimation(const std::filesystem::path &produceFolder, const QJsonObject &route, QString &message) {
   SailedRoute sailedRoute = SailedRoute::fromJson(route);
   if (sailedRoute.isEmpty()) {
-    message = "The project has no route. Import one with File > Import route from GPX.";
+    message = "The project has no route. Choose its course GPX in File > Project settings.";
     return false;
   }
 
@@ -594,8 +594,9 @@ std::vector<CutEntry> Worker::raceCut(const QJsonObject &raceJob, const std::lis
 void Worker::writeRaceFacts(const std::filesystem::path &prprojFile, const std::string &projectName,
                             qint64 raceStartIdx, qint64 raceEndIdx, const std::list<Chapter *> &chapters,
                             const QJsonObject &route, int64_t cameraUtcOffsetMs, const RaceCutInfo &info,
-                            std::vector<std::string> &warnings) {
+                            const std::string &raceInfoFolder, std::vector<std::string> &warnings) {
   RaceFactsInput in;
+  in.raceInfoFolder = raceInfoFolder;
   in.cameraUtcOffsetMs = cameraUtcOffsetMs;
   in.projectName = projectName;
   in.instruments = &m_rInstrDataVector;

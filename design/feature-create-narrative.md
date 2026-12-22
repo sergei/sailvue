@@ -58,6 +58,11 @@ The current and wind gribs should be obtained prior to .SRT generation.
   at 2.5 w/s) and writes `[Joe]:` / `[Shirley]:` lines for make_voiceover.py.
 - Tests: `test_narrative.py`.
 
+**Race info folder** (2026-12-22)
+- Chosen in sailvue, in File > New Project or Project settings (`raceInfoPath` in the project). The Premiere export
+  writes it to the race facts as `raceInfoFolder`; make_narrative.py reads that folder unless `--race-info` is given,
+  and falls back to `<race>/20-DATA/30-RACE-INFO`.
+
 **Fleet and results** (`voiceover/narrative/race_info.py`)
 - Results come in no fixed format (jibeset.net CSV, PDF, web pages, or none yet), and a file can hold the whole
   series: the YRA file has races 1 and 2, and Sun Dragon was 2nd in Spinnaker 1 in both. Claude reads everything

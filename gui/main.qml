@@ -146,11 +146,16 @@ ApplicationWindow {
             title: qsTr("&File")
             Action {
                 text: qsTr("&New Project...")
-                onTriggered: inputDataDialog.open()
+                onTriggered: projectSettingsDialog.openNew()
             }
             Action {
                 text: qsTr("&Open project...")
                 onTriggered: projectOpenDialog.open()
+            }
+            Action {
+                text: qsTr("Project se&ttings...")
+                onTriggered: projectSettingsDialog.openEdit()
+                enabled: raceTreeModel.projectName !== "Untitled" || raceTreeModel.insta360Path !== ""
             }
             Action {
                 text: qsTr("&Save project")
@@ -171,11 +176,6 @@ ApplicationWindow {
 
 
             MenuSeparator { }
-            Action {
-                text: qsTr("Import route from GPX...")
-                onTriggered: routeImportDialog.open()
-                enabled: raceTreeModel.projectName !== "Untitled"
-            }
             Action {
                 text: qsTr("Make route animation...")
                 onTriggered: routeAnimationDialog.open()
@@ -341,9 +341,9 @@ ApplicationWindow {
     // --------------------------------------------------
 
 
-    InputDataDialog {
-        id: inputDataDialog
-        raceTreeModel: raceTreeModel
+    ProjectSettingsDialog {
+        id: projectSettingsDialog
+        raceModel: raceTreeModel
     }
 
     SvFileDialog {
@@ -408,11 +408,6 @@ ApplicationWindow {
 
     ExportPremiereDialog {
         id: exportPremiereDialog
-        raceModel: raceTreeModel
-    }
-
-    RouteImportDialog {
-        id: routeImportDialog
         raceModel: raceTreeModel
     }
 

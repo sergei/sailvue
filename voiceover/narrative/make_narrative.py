@@ -50,6 +50,12 @@ def iso(t):
     return t.astimezone(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
 
 
+def race_info_dir(facts, root, chosen=None):
+    """The folder with NOR, SI and results: --race-info, else the one chosen in the sailvue project, else the
+    usual place."""
+    return Path(chosen or facts.get('raceInfoFolder') or root / '20-DATA' / '30-RACE-INFO')
+
+
 def facts_path(manifest_path):
     return Path(str(manifest_path).replace('.sailvue-premiere.json', '.sailvue-race-facts.json'))
 
@@ -364,7 +370,7 @@ def build_request(manifest, facts, pieces, wx, cur, cur_file, info, boat, ex, gu
     summary = '; '.join(f"{p['start']:.0f}-{p['end']:.0f} s {p['label']}" for p in pieces[:6])
     if len(pieces) > 6:
         summary += f'; ... {len(pieces)} pieces in all, see the timeline'
-    facts_small = {k: v for k, v in facts.items() if k != 'windLog'}
+    facts_small = {k: v for k, v in facts.items() if k not in ('windLog', 'raceInfoFolder')}
     material = {
         'timeline': pieces,
         'eventsOnTimeline': events_on_timeline(facts, pieces),
@@ -469,7 +475,8 @@ def main(argv):
     ap.add_argument('manifest')
     ap.add_argument('--intro-sec', type=float, default=0,
                     help='Length of what the Premiere template already holds before the route clip (the intro)')
-    ap.add_argument('--race-info', help='Folder with NOR, SI and results (default <race>/20-DATA/30-RACE-INFO)')
+    ap.add_argument('--race-info', help='Folder with NOR, SI and results '
+                         '(default: the one chosen in the sailvue project, else <race>/20-DATA/30-RACE-INFO)')
     ap.add_argument('--boat', help='Our boat as the results name it (default: our AIS name, else Sun Dragon)')
     ap.add_argument('--sail', help='Our sail number, to find us in the results')
     ap.add_argument('--refresh-race-info', action='store_true',
@@ -501,7 +508,8 @@ def main(argv):
         wx = None
     cur, cur_file = currents(facts)
     print(f'Currents: {cur_file or "none"}')
-    info_dir = Path(a.race_info) if a.race_info else root / '20-DATA' / '30-RACE-INFO'
+    info_dir = race_info_dir(facts, root, a.race_info)
+    print(f'Race info folder: {info_dir}')
     boat = race_info.our_boat(facts, a.boat)
     info_file = out.parent / 'race-info.json'
     if a.dry_run and not info_file.exists():

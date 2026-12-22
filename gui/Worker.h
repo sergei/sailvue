@@ -38,7 +38,7 @@ public slots:
     void readData(const QString &insta360Dir, const QString &logsType, const QString &nmeaDir, const QString &polarFile, bool bIgnoreCache);
     void stopWork() ;
     // raceJob: the race animation job (see RaceTreeModel::raceJob), empty if the project has none
-    void exportPremiere(const QString &produceFolder, const QString &prprojFile, const QString &polarFile, int cameraUtcOffsetMs, const QString &projectName, qint64 raceStartIdx, qint64 raceEndIdx, const QJsonObject &route, const QJsonObject &raceJob);
+    void exportPremiere(const QString &produceFolder, const QString &prprojFile, const QString &polarFile, int cameraUtcOffsetMs, const QString &projectName, qint64 raceStartIdx, qint64 raceEndIdx, const QJsonObject &route, const QJsonObject &raceJob, const QString &raceInfoUrl);
     // Race animation. job: {"ydvrDir", "route", "gunUtcMs", "raceEndUtcMs", "raceStartIdx", "raceEndIdx", "settings"}
     void findRaceTracks(const QJsonObject &job, bool ignoreCache);
     void previewRaceAnimation(const QJsonObject &job, const QString &pngPath, double atFraction);
@@ -99,7 +99,7 @@ private:
     void writeRaceFacts(const std::filesystem::path &prprojFile, const std::string &projectName,
                         qint64 raceStartIdx, qint64 raceEndIdx, const std::list<Chapter *> &chapters,
                         const QJsonObject &route, int64_t cameraUtcOffsetMs, const RaceCutInfo &info,
-                        std::vector<std::string> &warnings);
+                        const std::string &raceInfoFolder, std::vector<std::string> &warnings);
     bool renderRaceAnimation(const std::filesystem::path &produceFolder, const QJsonObject &job, QString &message);
     // Gives the clip its tidal currents when the style shows them. note: why there are none, or other news.
     // Returns false only when stopped.
