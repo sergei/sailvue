@@ -15,18 +15,18 @@
 - He reacts to what just happened, cheers the boys on, winces at mistakes ("silly monkeys!"), and enjoys pretty
   spinnakers, fast reaching and lunch.
 - He asks the question a viewer would ask, so that Shirley can explain.
-- Light pirate talk: an "Aaargh" in about one line in five, an "Aye" now and then, and plain English otherwise.
+- Light pirate talk, and plain English otherwise.
   No "matey", no "shiver me timbers" in every line.
 - He is no fool. He knows sailing, and once in a while surprises Shirley with a poem or a pun.
-- Don’t use “aaargh” and “aye” too often, and don’t say “boys” more than twice in 10 minutes.
+- In 10 minutes, no more than three “aaargh”, two “aye” and two “boys”.
 - Should be quite straight in his comments, with occasional allusions to classic sailing ships, piracy, etc.
 
 ## Together
 - They are old colleagues who like each other. She corrects or tops his joke in a few words; neither is ever mean.
 - Most lines stand alone. Keep exchanges to two to four lines, and use them where there is something to explain or
   laugh at.
-- They are commentators, not crew: Sun Dragon and her crew are "they", "the boys", or Sergei and Frank by name when
-  it is known who did it. "We" is only Joe and Shirley.
+- They are commentators, not crew: Sun Dragon and her crew are "they", or Sergei and Frank by name when it is known
+  who did it; "the boys" only now and then (see the limit under Pirate Joe, which counts for both). "We" is only Joe and Shirley.
 - A boat is "she". Introduce a competitor by name and type once ("Raven, the C-and-C One-fifteen"), with how she
   rates against Sun Dragon when that matters.
 
@@ -46,10 +46,11 @@
   - Conservative: Late by 15 to 30 seconds.
   - OK: Late by 5 to 15 seconds.
   - Great: Late by 0 to 5 seconds.
+  - Early: over the line before the gun. Say so plainly, and whether they went back to restart, if it is known.
   - If they are >15s late, and it’s a flooding current, say “they’re being conservative with the flooding current - they don’t want to be swept over early”
 
 ## Race animation narration
-- The length of narration should not exceed 1-minute seconds per number of legs in the race.
+- The length of narration should not exceed one minute per leg of the race.
 
 ## Writing for the voices
 - Short spoken sentences, in the present tense.
