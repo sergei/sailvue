@@ -39,6 +39,13 @@ add_definitions("-DGIT_HASH=\"${GIT_HASH}\"")
 add_definitions("-DSAILVUE_SOURCE_DIR=\"${CMAKE_SOURCE_DIR}\"")
 
 
+# Qt 6.5 looks for OpenGL in a way newer CMake warns about (it gets the folder of the framework, not the framework),
+# and wants AGL, which newer macOS SDKs don't have. It uses this target instead when there is one.
+if(APPLE AND NOT TARGET WrapOpenGL::WrapOpenGL)
+        add_library(WrapOpenGL::WrapOpenGL INTERFACE IMPORTED)
+        target_link_libraries(WrapOpenGL::WrapOpenGL INTERFACE "-framework OpenGL")
+endif()
+
 find_package(Qt6 COMPONENTS Core)
 find_package(Qt6 COMPONENTS Gui)
 find_package(Qt6 COMPONENTS Qml)
@@ -53,6 +60,10 @@ find_package(Qt6 REQUIRED COMPONENTS ShaderTools)
 #set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -O0    -fno-omit-frame-pointer -mno-omit-leaf-frame-pointer")
 #set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -O0   -fno-omit-frame-pointer -mno-omit-leaf-frame-pointer")
 
+# Boost's own CMake config: newer CMake has no FindBoost module
+if(POLICY CMP0167)
+        cmake_policy(SET CMP0167 NEW)
+endif()
 find_package(Boost )   # Required for  libInterpolate
 if(Boost_FOUND)
         include_directories(${Boost_INCLUDE_DIRS})

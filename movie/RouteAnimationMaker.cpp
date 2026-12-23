@@ -145,7 +145,7 @@ int64_t RouteAnimationMaker::currentsUtcAt(int idx) const {
     auto [from, to] = currentsWindow();
     if (from > to) return 0;
     double progress = 0;
-    cameraAt(clipFraction(idx), progress);
+    (void) cameraAt(clipFraction(idx), progress);   // Only for the progress
     return from + int64_t(std::llround(progress * double(to - from)));
 }
 
