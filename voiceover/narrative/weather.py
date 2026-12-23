@@ -15,6 +15,7 @@ import datetime as dt
 import json
 import math
 import os
+import shutil
 import subprocess
 import sys
 import urllib.request
@@ -104,8 +105,13 @@ def angle_diff(a, b):
     return (a - b + 180) % 360 - 180
 
 
+def find_wgrib2():
+    default = os.path.expanduser('~/bin/wgrib/wgrib2')
+    return default if os.path.exists(default) else shutil.which('wgrib2') or default
+
+
 def forecast_vs_actual(facts, run=None, cache='hrrr-cache', wgrib2=None):
-    wgrib2 = wgrib2 or os.path.expanduser('~/bin/wgrib/wgrib2')
+    wgrib2 = wgrib2 or find_wgrib2()
     ours = facts['ours']
     gun = utc(ours.get('gunUtc') or facts['raceStartUtc'])
     finish = utc(ours.get('finishUtc') or facts['raceEndUtc'])

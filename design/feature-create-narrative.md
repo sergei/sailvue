@@ -83,3 +83,20 @@ The current and wind gribs should be obtained prior to .SRT generation.
 - No cue runs across an edit point (the boundary between two pieces of the timeline: camera piece, race
   animation leg, route clip): `check` ends cues 0.2 s before the next one and reports a cue whose words don't
   fit before it.
+
+**Narration from sailvue** (2026-12-22)
+- `gui/NarrationDialog.qml` (File > Make narration, and offered after an export) goes from an export to the MP3s:
+  notes, writing, correcting the lines, voices. Writing and voices are apart because each new line of voice is paid for.
+- The Python scripts stay, and are used from the repo: `gui/NarrationRunner` runs them as child processes with
+  `--progress-json` (`voiceover/script_progress.py`) and gives them a `PATH` with Homebrew, which an app opened from
+  the Finder lacks. The folder and Python can be changed in Tools > Options > Narration.
+- `gui/SrtModel` holds the lines to correct. Lines keep their numbers when others are deleted, so MP3 names stay.
+- Notes on chapters (`notes`), before the start and after the finish (`notesBeforeStart`, `notesAfterFinish` of the
+  race) are in the project JSON, and go to the race facts as `crewNotes` at the export and again before each writing.
+  make_narrative.py says where the video shows each one, and warns about a chapter that isn't in it.
+- The project remembers its last export (`premiereManifest`); without one, the newest in `<race>/00-PROJECTS` is used.
+- The MP3s go beside the `.srt`, where the panel's Insert Voiceover looks for them.
+- make_voiceover.py: a failed line no longer stops the others, no `_adjusted.srt` is written while lines are missing,
+  and a line said twice gets a file for each.
+- Tests: `test_narration.cpp` (with fake scripts), `test_project.cpp`, `test_race_facts.cpp`, `test_narrative.py`,
+  `test_voiceover.py`.

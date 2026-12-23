@@ -92,6 +92,15 @@ public:
     }
     [[nodiscard]] QString raceInfoPath() const { return m_raceInfoPath; }
 
+    // The manifest of the last export to Premiere, as a path: the take the narration is made for; empty if none
+    void setPremiereManifest(const QString &path){
+        if ( path == m_premiereManifest )
+            return;
+        m_premiereManifest = path;
+        m_isDirty = true;
+    }
+    [[nodiscard]] QString premiereManifest() const { return m_premiereManifest; }
+
     // Race animation: boats picked from the AIS, groups and colors
     void setRaceTracks(const RaceTracksSettings &raceTracks){
         if ( raceTracks == m_raceTracks )
@@ -162,6 +171,7 @@ private:
     SailedRoute m_route;
     QString m_gpxPath = "";
     QString m_raceInfoPath = "";
+    QString m_premiereManifest = "";
     RaceTracksSettings m_raceTracks;
     bool m_isDirty = false;
 

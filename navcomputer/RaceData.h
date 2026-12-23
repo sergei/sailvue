@@ -14,6 +14,14 @@ public:
     void removeChapters(int i, int n);
     [[nodiscard]] std::list<Chapter *> &getChapters() ;
 
+    // The crew's notes for the narration on what the chapters don't cover; may be empty
+    [[nodiscard]] const std::string &getNotesBeforeStart() const { return m_notesBeforeStart; }
+    [[nodiscard]] const std::string &getNotesAfterFinish() const { return m_notesAfterFinish; }
+    void setNotes(const std::string &beforeStart, const std::string &afterFinish) {
+        m_notesBeforeStart = beforeStart;
+        m_notesAfterFinish = afterFinish;
+    }
+
     void insertChapter(Chapter *chapter);
 
     void SetName(std::string s);
@@ -26,6 +34,8 @@ private:
 private:
     std::string name="Untitled Race";
     std::list<Chapter *> chapters;
+    std::string m_notesBeforeStart;
+    std::string m_notesAfterFinish;
 };
 
 

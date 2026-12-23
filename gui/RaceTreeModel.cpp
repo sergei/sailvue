@@ -6,6 +6,7 @@
 #include <QDir>
 #include <QFileInfo>
 #include "adobe_premiere/PremiereManifest.h"
+#include "adobe_premiere/RaceFacts.h"
 #include "movie/MarkCloseUpMaker.h"
 #include "movie/CurrentSource.h"
 #include "navcomputer/RaceTrackFilter.h"
@@ -1342,8 +1343,70 @@ void RaceTreeModel::handleExportPremiereStarted() {
     emit exportPremiereStarted();
 }
 
-void RaceTreeModel::handleExportPremiereFinished(const QString &moviePathUrl, const QString &message) {
-    emit exportPremiereFinished(message);
+void RaceTreeModel::handleExportPremiereFinished(const QString &moviePathUrl, const QString &message,
+                                                 const QString &manifestPath) {
+    if ( !manifestPath.isEmpty() ){
+        m_project.setPremiereManifest(manifestPath);
+        emit isDirtyChanged();
+    }
+    emit exportPremiereFinished(message, manifestPath);
+}
+
+QVariantMap RaceTreeModel::selectedNotes() const {
+    if ( const Chapter *chapter = getSelectedChapter(); chapter != nullptr ){
+        return {{"kind", "chapter"}, {"name", QString::fromStdString(chapter->getName())},
+                {"uuid", chapter->getUuid()}, {"notes", QString::fromStdString(chapter->getNotes())}};
+    }
+    if ( isRaceSelected() ){
+        const RaceData *race = getSelectedRace();
+        return {{"kind", "race"}, {"name", QString::fromStdString(race->getName())},
+                {"beforeStart", QString::fromStdString(race->getNotesBeforeStart())},
+                {"afterFinish", QString::fromStdString(race->getNotesAfterFinish())}};
+    }
+    return {{"kind", ""}};
+}
+
+void RaceTreeModel::setChapterNotes(const QString &uuid, const QString &notes) {
+    for ( RaceData *race : m_RaceDataList ){
+        for ( Chapter *chapter : race->getChapters() ){
+            if ( chapter->getUuid() != uuid ) continue;
+            if ( chapter->getNotes() == notes.toStdString() ) return;
+            chapter->setNotes(notes.toStdString());
+            m_project.raceDataChanged();
+            emit notesChanged();
+            emit isDirtyChanged();
+            return;
+        }
+    }
+}
+
+QVariantMap RaceTreeModel::raceNotes() const {
+    if ( m_pCurrentRace == nullptr ) return {{"beforeStart", ""}, {"afterFinish", ""}, {"chapterNotes", 0}};
+    const auto &chapters = m_pCurrentRace->getChapters();
+    return {{"beforeStart", QString::fromStdString(m_pCurrentRace->getNotesBeforeStart())},
+            {"afterFinish", QString::fromStdString(m_pCurrentRace->getNotesAfterFinish())},
+            {"chapterNotes", int(std::count_if(chapters.begin(), chapters.end(), [](const Chapter *c) {
+                return !QString::fromStdString(c->getNotes()).trimmed().isEmpty(); }))}};
+}
+
+void RaceTreeModel::setRaceNotes(const QString &beforeStart, const QString &afterFinish) {
+    if ( m_pCurrentRace == nullptr ) return;
+    const std::string before = beforeStart.toStdString(), after = afterFinish.toStdString();
+    if ( before == m_pCurrentRace->getNotesBeforeStart() && after == m_pCurrentRace->getNotesAfterFinish() ) return;
+    m_pCurrentRace->setNotes(before, after);
+    m_project.raceDataChanged();
+    emit notesChanged();
+    emit isDirtyChanged();
+}
+
+QString RaceTreeModel::updateExportNotes(const QString &factsFile) const {
+    if ( m_pCurrentRace == nullptr || m_pCurrentRace->getStartIdx() >= m_InstrDataVector.size()
+         || m_pCurrentRace->getEndIdx() >= m_InstrDataVector.size() )
+        return "Select the race first";
+    auto utc = [this](uint64_t idx) { return int64_t(m_InstrDataVector[idx].utc.getUnixTimeMs()); };
+    return QString::fromStdString(RaceFacts::updateNotes(factsFile.toStdString(),
+            CrewNotes::of(*m_pCurrentRace, m_InstrDataVector),
+            utc(m_pCurrentRace->getStartIdx()), utc(m_pCurrentRace->getEndIdx())));
 }
 
 void RaceTreeModel::detectManeuvers() {

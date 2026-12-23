@@ -1,0 +1,5 @@
+# For both narrative/ and elevenlabs/, in one environment: see narrative/README.md
+anthropic>=2.23
+numpy>=2.5
+requests>=2.32
+mutagen>=1.47

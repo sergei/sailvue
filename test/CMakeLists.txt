@@ -88,6 +88,11 @@ add_executable (TestPolars
         ../gui/Project.cpp
         ../gui/DialogFolders.cpp
         ../gui/DialogFolders.h
+        test_narration.cpp
+        ../gui/NarrationRunner.cpp
+        ../gui/NarrationRunner.h
+        ../gui/SrtModel.cpp
+        ../gui/SrtModel.h
         )
 
 target_include_directories(TestPolars PUBLIC

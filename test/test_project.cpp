@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 #include <list>
+#include <QJsonArray>
 #include <QJsonObject>
 #include "gui/Project.h"
 
@@ -35,6 +36,30 @@ TEST(ProjectTest, OldProjectsHaveNeither) {
     EXPECT_FALSE(p.toJson().contains("raceInfoPath"));
 }
 
+TEST(ProjectTest, KeepsTheNotesForTheNarration) {
+    std::list<RaceData *> races;
+    Project p(races);
+    RaceData race(0, 100);
+    race.setNotes("We were late", "Beer\nand a \"trophy\"");
+    Chapter tack(10, 20), quiet(30, 40);
+    tack.setNotes("The sheet jammed");
+    race.insertChapter(&tack);
+    race.insertChapter(&quiet);
+    races.push_back(&race);
+    QJsonObject json = p.toJson();
+    EXPECT_FALSE(json["races"].toArray()[0].toObject()["chapters"].toArray()[1].toObject().contains("notes"));
+
+    std::list<RaceData *> loaded;
+    Project back(loaded);
+    back.fromJson(json);
+    ASSERT_EQ(loaded.size(), 1);
+    EXPECT_EQ(loaded.front()->getNotesBeforeStart(), "We were late");
+    EXPECT_EQ(loaded.front()->getNotesAfterFinish(), "Beer\nand a \"trophy\"");
+    ASSERT_EQ(loaded.front()->getChapters().size(), 2);
+    EXPECT_EQ(loaded.front()->getChapters().front()->getNotes(), "The sheet jammed");
+    EXPECT_EQ(loaded.front()->getChapters().back()->getNotes(), "");
+}
+
 TEST(ProjectTest, ResetLeavesNothingOfTheOldProject) {
     std::list<RaceData *> races;
     Project p(races);
@@ -47,6 +72,7 @@ TEST(ProjectTest, ResetLeavesNothingOfTheOldProject) {
     p.setRoute(course());
     p.setGpxPath("file:///course.gpx");
     p.setRaceInfoPath("file:///info");
+    p.setPremiereManifest("/race/take1.sailvue-premiere.json");
     p.reset();
     EXPECT_EQ(p.projectName(), "Untitled");   // Else Save would overwrite the old project
     EXPECT_FALSE(p.isDirty());

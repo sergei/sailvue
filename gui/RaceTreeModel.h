@@ -209,6 +209,19 @@ public:
     //  "projectPath" (with .prproj added, empty if none chosen), "projectExists"}
     Q_INVOKABLE QVariantMap premiereExportInfo(const QString &prprojUrl) const;
 
+    // The crew's notes for the narration, saved with the chapters and the races.
+    // Of what is selected: {"kind": "chapter", "race" or "" (nothing), "name", "uuid" and "notes" of a chapter,
+    // "beforeStart" and "afterFinish" of a race}
+    Q_INVOKABLE [[nodiscard]] QVariantMap selectedNotes() const;
+    Q_INVOKABLE void setChapterNotes(const QString &uuid, const QString &notes);
+    // Of the current race: {"beforeStart", "afterFinish", "chapterNotes" (how many chapters have some)}
+    Q_INVOKABLE [[nodiscard]] QVariantMap raceNotes() const;
+    Q_INVOKABLE void setRaceNotes(const QString &beforeStart, const QString &afterFinish);
+    // Puts the current notes into the race facts of an export. Returns an error, empty on success.
+    Q_INVOKABLE QString updateExportNotes(const QString &factsFile) const;
+    // The manifest of this project's last export to Premiere, as a path; empty if none
+    Q_INVOKABLE [[nodiscard]] QString premiereManifest() const { return m_project.premiereManifest(); }
+
     // Route animation
     // Reads a GPX file: {"error": "", "routes": [{"name", "points"}], "waypoints": [names]}
     Q_INVOKABLE QVariantMap readGpx(const QString &url);
@@ -277,7 +290,7 @@ public slots:
 
 
     void handleExportPremiereStarted();
-    void handleExportPremiereFinished(const QString &moviePathUrl, const QString &message);
+    void handleExportPremiereFinished(const QString &moviePathUrl, const QString &message, const QString &manifestPath);
 
 
 signals:
@@ -293,6 +306,7 @@ signals:
     void twaOffsetChanged();
     void cameraUtcOffsetMsChanged();
     void routeChanged();
+    void notesChanged();
     void routePreviewReady(const QString &pngUrl, const QString &message);
     void currentsDownloaded(const QString &message);
     void downloadCurrentsSignal(const QJsonObject &route);
@@ -334,7 +348,8 @@ signals:
     void exportFinished(const QString &message);
 
     void exportPremiereStarted();
-    void exportPremiereFinished(const QString &message);
+    // manifestPath: empty if the export failed
+    void exportPremiereFinished(const QString &message, const QString &manifestPath = "");
 
     void exportStats(const QString &polarUrl, const QString &path);
     void exportGpx(const QString &path);

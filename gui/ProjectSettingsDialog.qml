@@ -272,7 +272,8 @@ Dialog {
 
         Label {
             Layout.columnSpan: 2
-            text: "The footage and logs are read again. If the data differs, the races and chapters are made anew."
+            text: "The footage and logs are read again. If the data differs, the races and chapters are "
+                  + "made anew,\nand their notes for the narration are lost."
             font.italic: true
             visible: {
                 if ( newProject || !settingsDialog.opened )

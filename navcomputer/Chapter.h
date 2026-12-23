@@ -20,6 +20,10 @@ public:
     [[nodiscard]] ChapterTypes::ChapterType getChapterType() const { return m_chapterType; }
     [[nodiscard]] const std::string &getChapterClipFileName() const;
 
+    // What happened, in the crew's words, for the narration; may be empty
+    [[nodiscard]] const std::string &getNotes() const { return m_notes; }
+    void setNotes(const std::string &notes) { m_notes = notes; }
+
     void SetName(std::string name);
     void setEndIdx(u_int64_t endIdx) { m_endIdx = endIdx; }
     void setStartIdx(u_int64_t startIdx) { m_startIdx = startIdx; }
@@ -34,6 +38,7 @@ private:
     QUuid m_uuid;
     std::string name="Untitled Chapter";
     std::string m_chapterClipFileName;
+    std::string m_notes;
 
 private:
     u_int64_t m_startIdx=0;

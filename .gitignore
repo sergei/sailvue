@@ -11,5 +11,8 @@
 /test/overlays_route/
 /test/overlays_race/
 /keys/
+/voiceover/.venv/
 /voiceover/narrative/.venv/
+/voiceover/elevenlabs/.venv/
+/voiceover/elevenlabs/elevenlabs-key*.txt
 __pycache__/

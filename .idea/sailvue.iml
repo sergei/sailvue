@@ -2,7 +2,7 @@
 <module classpath="CIDR" type="CPP_MODULE" version="4">
   <component name="FacetManager">
     <facet type="Python" name="Python facet">
-      <configuration sdkName="~/github/sailvue/voiceover/narrative/.venv" />
+      <configuration sdkName="~/github/sailvue/voiceover/elevenlabs/.venv" />
     </facet>
   </component>
 </module>

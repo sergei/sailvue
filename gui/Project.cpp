@@ -35,6 +35,7 @@ void Project::reset() {
     m_route = SailedRoute();
     m_gpxPath = "";
     m_raceInfoPath = "";
+    m_premiereManifest = "";
     m_raceTracks = RaceTracksSettings();
     m_isDirty = false;
 }
@@ -60,6 +61,7 @@ void Project::fromJson(const QJsonObject &json){
     // Optional: projects made before the project settings dialog have neither
     setGpxPath(json["gpxPath"].toString());
     setRaceInfoPath(json["raceInfoPath"].toString());
+    setPremiereManifest(json["premiereManifest"].toString());
 
     // Optional: projects made before the race animation have no race tracks
     m_raceTracks = RaceTracksSettings();
@@ -83,6 +85,9 @@ void Project::fromJson(const QJsonObject &json){
             int endIdx = raceJson["endIdx"].toInt();
             auto raceData = new RaceData(startIdx, endIdx);
             raceData->SetName(raceName.toStdString());
+            // Optional: races without notes, and projects made before the notes, have none
+            raceData->setNotes(raceJson["notesBeforeStart"].toString().toStdString(),
+                               raceJson["notesAfterFinish"].toString().toStdString());
 
             if(  QJsonValue c = raceJson["chapters"]; c.isArray()){
                 QJsonArray chaptersArray = c.toArray();
@@ -100,6 +105,7 @@ void Project::fromJson(const QJsonObject &json){
                     chapter->SetGunIdx(chapterGunIdx);
                     chapter->setChapterType(ChapterTypes::ChapterType(chapterType));
                     chapter->setChapterClipFileName(clipPath.toStdString());
+                    chapter->setNotes(chapterJson["notes"].toString().toStdString());
 
                     raceData->insertChapter(chapter);
                 }
@@ -129,6 +135,9 @@ QJsonObject Project::toJson() const {
     if ( !m_raceInfoPath.isEmpty() ){
         json["raceInfoPath"] = m_raceInfoPath;
     }
+    if ( !m_premiereManifest.isEmpty() ){
+        json["premiereManifest"] = m_premiereManifest;
+    }
     if ( !(m_raceTracks == RaceTracksSettings()) ){
         json["raceTracks"] = m_raceTracks.toJson();
     }
@@ -140,6 +149,10 @@ QJsonObject Project::toJson() const {
         raceJson["name"] = QString::fromStdString(raceData->getName());
         raceJson["startIdx"] = qint64(raceData->getStartIdx());
         raceJson["endIdx"] = qint64(raceData->getEndIdx());
+        if ( !raceData->getNotesBeforeStart().empty() )
+            raceJson["notesBeforeStart"] = QString::fromStdString(raceData->getNotesBeforeStart());
+        if ( !raceData->getNotesAfterFinish().empty() )
+            raceJson["notesAfterFinish"] = QString::fromStdString(raceData->getNotesAfterFinish());
 
         QJsonArray chaptersArray;
         for(auto chapter: raceData->getChapters()){
@@ -151,6 +164,8 @@ QJsonObject Project::toJson() const {
             chapterJson["gunIdx"] = qint64(chapter->getGunIdx());
             chapterJson["uuid"] = chapter->getUuid();
             chapterJson["clipPath"] = QString::fromStdString(chapter->getChapterClipFileName());
+            if ( !chapter->getNotes().empty() )
+                chapterJson["notes"] = QString::fromStdString(chapter->getNotes());
 
             chaptersArray.append(chapterJson);
         }

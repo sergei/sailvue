@@ -35,6 +35,8 @@ execute_process(
         OUTPUT_STRIP_TRAILING_WHITESPACE
 )
 add_definitions("-DGIT_HASH=\"${GIT_HASH}\"")
+# The narration scripts are used from the repo, see gui/NarrationRunner.h
+add_definitions("-DSAILVUE_SOURCE_DIR=\"${CMAKE_SOURCE_DIR}\"")
 
 
 find_package(Qt6 COMPONENTS Core)
@@ -227,6 +229,10 @@ set(qml_resource_files
         "gui/SvFileDialog.qml"
         "gui/SvFolderDialog.qml"
         "gui/ExportPremiereDialog.qml"
+        "gui/NarrationDialog.qml"
+        "gui/NarrationSettings.qml"
+        "gui/NotesEditor.qml"
+        "gui/NotesField.qml"
 )
 
 qt6_add_resources(sailvue "qml"
@@ -268,6 +274,10 @@ qt_add_qml_module(sailvue
         SOURCES gui/ChapterTypes.h
         SOURCES gui/DialogFolders.h
         SOURCES gui/DialogFolders.cpp
+        SOURCES gui/NarrationRunner.h
+        SOURCES gui/NarrationRunner.cpp
+        SOURCES gui/SrtModel.h
+        SOURCES gui/SrtModel.cpp
 )
 
 add_executable(ffmpeg_test

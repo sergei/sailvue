@@ -145,6 +145,60 @@ namespace {
     }
 }
 
+static bool isBlank(const std::string &s) { return s.find_first_not_of(" \t\r\n") == std::string::npos; }
+
+CrewNotes CrewNotes::of(RaceData &race, const std::vector<InstrumentInput> &instruments) {
+    CrewNotes notes;
+    if (!isBlank(race.getNotesBeforeStart())) notes.beforeStart = race.getNotesBeforeStart();
+    if (!isBlank(race.getNotesAfterFinish())) notes.afterFinish = race.getNotesAfterFinish();
+    for (const Chapter *c: race.getChapters()) {
+        const size_t from = c->getStartIdx(), to = c->getEndIdx(), gun = c->getGunIdx();
+        if (isBlank(c->getNotes()) || from >= instruments.size() || to >= instruments.size()) continue;
+        auto utc = [&](size_t i) { return int64_t(instruments[i].utc.getUnixTimeMs()); };
+        // The same moment as "atUtc" of the chapter in the facts
+        notes.chapters.push_back({c->getName(), c->getNotes(),
+                                  utc(gun > 0 && gun < instruments.size() ? gun : from), utc(from), utc(to)});
+    }
+    std::sort(notes.chapters.begin(), notes.chapters.end(), [](auto &a, auto &b) { return a.atUtcMs < b.atUtcMs; });
+    return notes;
+}
+
+QJsonObject CrewNotes::toJson() const {
+    QJsonObject o;
+    if (!beforeStart.empty()) o["beforeStart"] = QString::fromStdString(beforeStart);
+    if (!afterFinish.empty()) o["afterFinish"] = QString::fromStdString(afterFinish);
+    QJsonArray a;
+    for (const auto &c: chapters) {
+        a.append(QJsonObject{{"name", QString::fromStdString(c.name)}, {"note", QString::fromStdString(c.note)},
+                             {"atUtc", iso(c.atUtcMs)}, {"startUtc", iso(c.startUtcMs)}, {"endUtc", iso(c.endUtcMs)}});
+    }
+    if (!a.isEmpty()) o["chapters"] = a;
+    return o;
+}
+
+std::string RaceFacts::updateNotes(const fs::path &file, const CrewNotes &notes, int64_t raceStartUtcMs,
+                                   int64_t raceEndUtcMs) {
+    std::ifstream in(file);
+    if (!in) return file.string() + " not found: export the race to Premiere again";
+    std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    QJsonObject facts = QJsonDocument::fromJson(QByteArray::fromStdString(text)).object();
+    if (facts.isEmpty()) return file.string() + " can't be read: export the race to Premiere again";
+    auto utcMs = [&](const char *key) {
+        return QDateTime::fromString(facts[key].toString(), Qt::ISODateWithMs).toMSecsSinceEpoch();
+    };
+    if (utcMs("raceEndUtc") < raceStartUtcMs || utcMs("raceStartUtc") > raceEndUtcMs)
+        return "This export is of another race than the one selected";
+    QJsonObject o = notes.toJson();
+    if (facts["crewNotes"].toObject() == o) return "";
+    if (o.isEmpty()) facts.remove("crewNotes"); else facts["crewNotes"] = o;
+    try {
+        write(facts, file);
+    } catch (const std::exception &e) {
+        return e.what();
+    }
+    return "";
+}
+
 double RaceFacts::trueWindDirection(const InstrumentInput &e) {
     const uint64_t t = e.utc.getUnixTimeMs();
     if (!e.mag.isValid(t) || !e.twa.isValid(t) || !e.magVar.isValid(t)) return NAN;
@@ -157,6 +211,7 @@ QJsonObject RaceFacts::build(const RaceFactsInput &in) {
     facts["project"] = QString::fromStdString(in.projectName);
     if (!in.raceInfoFolder.empty()) facts["raceInfoFolder"] = QString::fromStdString(in.raceInfoFolder);
     facts["cameraUtcOffsetMs"] = qint64(in.cameraUtcOffsetMs);
+    if (QJsonObject notes = in.notes.toJson(); !notes.isEmpty()) facts["crewNotes"] = notes;
     const auto &v = *in.instruments;
     if (v.empty() || in.raceStartIdx >= v.size() || in.raceEndIdx < in.raceStartIdx) return facts;
     Epochs ep(in);
