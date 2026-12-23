@@ -39,7 +39,10 @@ public slots:
     void readData(const QString &insta360Dir, const QString &logsType, const QString &nmeaDir, const QString &polarFile, bool bIgnoreCache);
     void stopWork() ;
     // raceJob: the race animation job (see RaceTreeModel::raceJob), empty if the project has none
-    void exportPremiere(const QString &produceFolder, const QString &prprojFile, const QString &polarFile, int cameraUtcOffsetMs, const QString &projectName, qint64 raceStartIdx, qint64 raceEndIdx, const QJsonObject &route, const QJsonObject &raceJob, const QString &raceInfoUrl);
+    void exportPremiere(const QString &produceFolder, const QString &prprojFile, const QString &polarFile, int cameraUtcOffsetMs, const QString &projectName, qint64 raceStartIdx, qint64 raceEndIdx, const QJsonObject &route, const QJsonObject &raceJob, const QString &raceInfoUrl, const QJsonObject &voiceover);
+    // Writes the manifest and the race facts as an export would, for the narration. Makes no clips. planFile: the
+    // manifest to write. The other parameters are as in exportPremiere.
+    void planCut(const QString &planFile, const QString &produceFolder, int cameraUtcOffsetMs, const QString &projectName, qint64 raceStartIdx, qint64 raceEndIdx, const QJsonObject &route, const QJsonObject &raceJob, const QString &raceInfoUrl);
     // Race animation. job: {"ydvrDir", "route", "gunUtcMs", "raceEndUtcMs", "raceStartIdx", "raceEndIdx", "settings"}
     void findRaceTracks(const QJsonObject &job, bool ignoreCache);
     void previewRaceAnimation(const QJsonObject &job, const QString &pngPath, double atFraction);
@@ -62,6 +65,7 @@ signals:
     void exportPremiereStarted();
     // manifestPath: what the narration is made from; empty if the export failed
     void exportPremiereFinished(const QString &moviePathUrl, const QString &message, const QString &manifestPath = "");
+    void cutPlanned(const QString &error, const QStringList &warnings);
 
     // pngUrl is empty if the preview failed
     void routePreviewReady(const QString &pngUrl, const QString &message);
@@ -93,6 +97,14 @@ private:
         int64_t ownFinishUtcMs = -1;
         std::vector<BoatRaceResult> fleet;   // The picked boats and ours
     };
+    // Writes the manifest and the race facts beside the Premiere project, which need not exist: the first cut, the
+    // same for the narration's plan and for the export. Returns how many camera clips it has; throws if not written.
+    size_t writeCut(const std::filesystem::path &prprojFile, const std::filesystem::path &produceFolder,
+                    const std::list<CameraClipInfo *> &clips, int cameraUtcOffsetMs, const QString &projectName,
+                    qint64 raceStartIdx, qint64 raceEndIdx, const QJsonObject &route, const QJsonObject &raceJob,
+                    const QString &raceInfoUrl, const std::optional<std::string> &routeClip,
+                    const std::optional<std::string> &raceClip, const QJsonObject &extra,
+                    std::vector<std::string> &warnings);
     // The first cut with the race animation leg by leg between the start and our mark roundings
     std::vector<CutEntry> raceCut(const QJsonObject &raceJob, const std::list<Chapter *> &chapters,
                                   std::vector<ManifestClip> &clips, int64_t timeAdjustmentMs,

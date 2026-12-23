@@ -32,13 +32,13 @@ When the user selects this menu entry, the application will create the clip that
 - The route is saved in the project JSON under an optional `route` key (points plus the animation's duration and rotation). Old projects open without it.
 - The map shows the route as a yellow line with labelled marks.
 
-**Make route animation** (File menu, enabled once the project has a route)
-- `RouteAnimationDialog.qml`: duration (default 15 s), "up is" bearing, a preview of the first frame that updates as the values change, then Render… to a produce folder.
+**Route animation** (a step of [Make video](feature-make-video.md), once the project has a route)
+- `RouteAnimationPage.qml`: duration (default 15 s), "up is" bearing, a preview of the first frame that updates as the values change, then Render to the project's folder.
 - `movie/MapSource`: Web Mercator tile maths, tiles cached in the app's cache folder (`~/Library/Caches/.../map-tiles`), downloaded 6 at a time. Missing tiles (offline, outside the US) are drawn as plain water and reported.
 - `movie/RouteAnimationMaker`: one mosaic is fetched for the whole clip, at about one map pixel per output pixel in the close-up. The imagery is darkened and desaturated a little, with a vignette. Timeline: whole course (10%), zoom to the start (12%), fly along the legs at constant speed with the camera following the boat (63%), zoom out (10%), hold on the whole course (5%).
 - Overlay: dashed course, sailed part in yellow, marks (yellow once rounded), boat triangle pointing along its leg, route name with leg count and total distance, current leg "Leg n/N A → B" with distance (nm) and magnetic bearing (WMM).
 - 1920×1080, 30 fps, ProRes 4444 like the other clips, written to `<produce>/30-ROUTE/route.mov` (through a `.part` file, so a stopped render never leaves a clip that looks complete). Rendering again replaces the clip.
-- Export to Adobe Premiere Pro makes the route clip if it is missing, and lists it in the manifest as `route`. Build First Cut puts it on V1 after the template's intro, before the camera clips, in bin `10-FOOTAGE/30-ROUTE`.
+- Export to Adobe Premiere Pro makes the route clip if it is missing or out of date, and lists it in the manifest as `route`. Build First Cut puts it on V1 after the template's intro, before the camera clips, in bin `10-FOOTAGE/30-ROUTE`.
 
 **Tests** (`test_gpx_route.cpp`, `test_route_animation.cpp`)
 - GPX parsing, start handling, JSON round trip, distance and bearing; tile maths; missing tiles; frames, a full render and a stopped render.

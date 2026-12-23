@@ -94,9 +94,11 @@ add_executable (TestPolars
         test_dialog_folders.cpp
         test_project.cpp
         ../gui/Project.cpp
+        ../gui/Workflow.cpp
         ../gui/DialogFolders.cpp
         ../gui/DialogFolders.h
         test_narration.cpp
+        test_workflow.cpp
         ../gui/NarrationRunner.cpp
         ../gui/NarrationRunner.h
         ../gui/SrtModel.cpp

@@ -19,7 +19,7 @@ The work is split between the two existing parts of sailvue:
 
 | Step | Where | What |
 |------|-------|------|
-| 1 | **sailvue** (C++/Qt), File → `Export to Adobe Premiere Pro…` | Make any missing instrument overlays and pilot clips, copy the SAILVUE-V3 template to the chosen `.prproj`, and write a JSON manifest next to it. |
+| 1 | **sailvue** (C++/Qt), File → `Make video…`, step Premiere export | Make any missing instrument overlays and pilot clips, copy the SAILVUE-V3 template to the chosen `.prproj`, and write a JSON manifest next to it. |
 | 2 | **User** | Open the new `.prproj` in Premiere. Premiere enables extension panels only once a project is open, so the project has to exist before the panel can run. |
 | 3 | **SailvuePanel** (CEP extension in Premiere), button `Build First Cut from sailvue…` | Fill `01-FIRST-CUT` of the open project according to the manifest, then save. |
 | 4 | **User**, in Premiere | Turn on Direction Lock in the Source Settings of each Insta360 clip, one clip at a time. |
@@ -43,14 +43,14 @@ Why the work is split this way:
 ## Usage
 
 ### In sailvue
-1. File → `Export to Adobe Premiere Pro…`. This item is enabled only when the project is saved, like the other export actions.
-2. One dialog, "Export to Adobe Premiere Pro", shows the race being exported (the selected race) and asks for:
-   - **Produce folder**, which holds `40-PILOTS/` and `50-INSTR-OVERLAYS/`. It is filled in with the last one used;
-   - **Premiere Pro project to create**, e.g. `00-PROJECTS/RACE2.prproj`. It must not already exist.
-   The dialog explains each choice and keeps Export disabled until both are chosen. It also says why, if no race is selected, the project already exists, or the SAILVUE-V3 template is missing. sailvue checks the project and template again before generating anything.
+1. File → `Make video…`, step Premiere export ([feature-make-video.md](feature-make-video.md)). It needs a saved project.
+2. It shows the race being exported (the selected race) and asks for:
+   - **Produce folder**, which holds `40-PILOTS/` and `50-INSTR-OVERLAYS/`. It is the project's own, `20-OVERLAYS/<project>` at first;
+   - **Premiere Pro project to create**, filled in as `00-PROJECTS/<project>.prproj`. It must not already exist.
+   The page explains each choice and keeps Export disabled until both are chosen. It also says why, if no race is selected, the project already exists, or the SAILVUE-V3 template is missing. sailvue checks the project and template again before generating anything.
 3. sailvue then:
    - makes the instrument overlays (`50-INSTR-OVERLAYS/<clip>.overlay.mov`) and pilot clips (`40-PILOTS/<clip>.pilot.mov`) for every camera clip of the current race **whose file doesn't exist yet**. This is the existing skip-if-exists rule. To regenerate a clip, delete its file;
-   - if the project has a route (see [feature-add-route-animation.md](feature-add-route-animation.md)), makes the route animation `30-ROUTE/route.mov` if it doesn't exist yet;
+   - if the project has a route (see [feature-add-route-animation.md](feature-add-route-animation.md)), makes the route animation `30-ROUTE/route.mov` if it doesn't exist yet or is out of date, and the same for the race animation;
    - writes the manifest next to the project: `RACE2.prproj` → `RACE2.sailvue-premiere.json`;
    - copies SAILVUE-V3 to `RACE2.prproj`, the same as Premiere's *New Project from template*. The template itself is never modified.
 

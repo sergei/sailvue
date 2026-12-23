@@ -7,6 +7,7 @@
 #include <optional>
 #include <string>
 #include <vector>
+#include <QJsonObject>
 #include "navcomputer/Chapter.h"
 #include "navcomputer/InstrumentInput.h"
 #include "cameras/CameraBase.h"
@@ -63,14 +64,17 @@ public:
     // raceClip: the race animation; null if there is none
     // cut: the first cut, live coverage with the maps of the race animation as recaps (PremiereCut::build); each
     // piece has its role and the moments it runs between;
-    // empty: the race animation whole after the route animation, then the camera clips whole
+    // extra: more keys for the top level: "voiceover" (Workflow::voiceover) of an export; "routeSec" and "raceSec" of a
+    // plan, the lengths of map clips that are still to be made
+    // cut empty: the race animation whole after the route animation, then the camera clips whole
     static void write(const std::vector<ManifestClip> &clips,
                       const std::filesystem::path &jsonFile,
                       const std::string &sailvueProject,
                       const std::filesystem::path &produceFolder,
                       const std::optional<std::string> &routeClip = std::nullopt,
                       const std::optional<std::string> &raceClip = std::nullopt,
-                      const std::vector<CutEntry> &cut = {});
+                      const std::vector<CutEntry> &cut = {},
+                      const QJsonObject &extra = {});
 
     // Adds a chapter marker to the clips it overlaps, as build does for each chapter: one part per clip,
     // named "name (n/N)" when there are several. Times in camera UTC.

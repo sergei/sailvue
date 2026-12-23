@@ -14,8 +14,9 @@ class SrtModel : public QAbstractListModel {
     Q_PROPERTY(bool dirty READ dirty NOTIFY dirtyChanged)
     Q_PROPERTY(int count READ count NOTIFY countChanged)
 public:
-    enum Roles { NumberRole = Qt::UserRole + 1, TimeRole, SpeakerRole, LineRole,
-                 TooLongRole };   // Takes longer to say than there is until the next line
+    enum Roles { NumberRole = Qt::UserRole + 1, TimeRole, StartSecRole, SpeakerRole, LineRole,
+                 JoinedRole,      // Starts as the line before ends: "[+Joe]: ..." in the file
+                 TooLongRole };   // With the lines joined to it, takes longer to say than there is until the next one
 
     using QAbstractListModel::QAbstractListModel;
 
@@ -31,6 +32,7 @@ public:
     Q_INVOKABLE QString save();   // Leaves out the lines without text
 
     Q_INVOKABLE void setLine(int row, const QString &text);
+    Q_INVOKABLE void setJoined(int row, bool joined);
     Q_INVOKABLE void removeLine(int row);
 
 signals:
@@ -43,9 +45,11 @@ private:
         QString times;     // As in the file: 00:00:08,500 --> 00:00:19,500
         double startSec = 0, endSec = 0;
         QString speaker;   // May be empty
+        bool joined = false;
         QString text;
     };
     [[nodiscard]] bool tooLong(int row) const;
+    void tooLongChanged();   // Of any line: joined lines share their time
     void setDirty(bool dirty);
 
     QString m_path;

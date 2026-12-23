@@ -10,6 +10,7 @@
 #include <QItemSelection>
 #include "navcomputer/RaceData.h"
 #include "Project.h"
+#include "navcomputer/CourseEvents.h"
 #include "navcomputer/NavStatsEventsListener.h"
 #include "navcomputer/Performance.h"
 #include "cameras/CameraBase.h"
@@ -64,6 +65,8 @@ class RaceTreeModel  : public QAbstractItemModel {
     Q_PROPERTY(int cameraUtcOffsetMs READ cameraUtcOffsetMs WRITE setCameraUtcOffsetMs NOTIFY cameraUtcOffsetMsChanged)
     Q_PROPERTY(QString gitHash READ gitHash )
     Q_PROPERTY(QVariantMap route READ route NOTIFY routeChanged)
+    // Where this project's clips go, as a URL; empty if not known
+    Q_PROPERTY(QString produceFolder READ produceFolder WRITE setProduceFolder NOTIFY produceFolderChanged)
 
 
 public:
@@ -206,10 +209,13 @@ public:
     Q_INVOKABLE [[nodiscard]] qint64 gunUtcMs() const;
     Q_INVOKABLE [[nodiscard]] qint64 getIdxOffsetByMs(qint64 ms) const;
     Q_INVOKABLE [[nodiscard]] qint64 moveIdxByMs(qint64 idx, qint64 ms) const;
-    Q_INVOKABLE void exportToPremiere(const QString &produceFolder, const QString &prprojFile);
+    Q_INVOKABLE void exportToPremiere(const QString &produceFolder, const QString &prprojFile, bool withNarration);
     // What the Premiere export would do, for its dialog:
     // {"raceName" (empty if no race is selected), "chapters", "hasRoute", "templatePath", "templateExists",
-    //  "projectPath" (with .prproj added, empty if none chosen), "projectExists"}
+    //  "projectPath" (with .prproj added, empty if none chosen), "projectExists",
+    //  "suggestedProject" (a new one of this project's name, as a URL; may be empty),
+    //  "otherOwners" (projects that have clips in the produce folder), "remade" (outdated clips it makes again),
+    //  "narrationLines" (with a voice, to place in the first cut), "narrationNote" (what is wrong with it, or why none)}
     Q_INVOKABLE QVariantMap premiereExportInfo(const QString &prprojUrl) const;
 
     // The crew's notes for the narration, saved with the chapters and the races.
@@ -220,10 +226,29 @@ public:
     // Of the current race: {"beforeStart", "afterFinish", "chapterNotes" (how many chapters have some)}
     Q_INVOKABLE [[nodiscard]] QVariantMap raceNotes() const;
     Q_INVOKABLE void setRaceNotes(const QString &beforeStart, const QString &afterFinish);
-    // Puts the current notes into the race facts of an export. Returns an error, empty on success.
-    Q_INVOKABLE QString updateExportNotes(const QString &factsFile) const;
-    // The manifest of this project's last export to Premiere, as a path; empty if none
-    Q_INVOKABLE [[nodiscard]] QString premiereManifest() const { return m_project.premiereManifest(); }
+    // The narration of this project: {"srt", "srtExists", "newSrt" (where writing it puts it), "planFile", "notesFile"
+    // (notes on the whole race), "error" (why it can't be written, empty if it can)}
+    Q_INVOKABLE [[nodiscard]] QVariantMap narration() const;
+    // Plans the cut to write a narration for, into its planFile; ends with narrationPlanned
+    Q_INVOKABLE void planNarration();
+    // The manifest of this project's export to Premiere, as a path; empty if none. Never another project's.
+    Q_INVOKABLE [[nodiscard]] QString premiereManifest() const;
+
+    // The steps of making the video, see Workflow: [{"key", "state", "reason"}]
+    Q_INVOKABLE [[nodiscard]] QVariantList workflow() const;
+    // The state of the project that the steps depend on. Take it when a long step starts, for stepDone.
+    Q_INVOKABLE [[nodiscard]] QVariantMap stepInputs() const;
+    // A step was done, from these inputs. srt: the narration, for the steps "narration" and "voices"; introSec: the
+    // length of the template's intro it was written with
+    Q_INVOKABLE void stepDone(const QString &step, const QVariantMap &inputs, const QString &srt = "", double introSec = -1);
+    // The user keeps what an outdated step made: it counts as made from what there is now
+    Q_INVOKABLE void keepStep(const QString &step);
+    [[nodiscard]] QString produceFolder() const;
+    void setProduceFolder(const QString &url);
+    // What to do before the chapters are found: [{"step", "text"}], empty if nothing
+    Q_INVOKABLE [[nodiscard]] QVariantList beforeAutoChapters() const;
+    // Of the current race: [{"name", "time", "auto"}]
+    Q_INVOKABLE [[nodiscard]] QVariantList chapterList() const;
 
     // Route animation
     // Reads a GPX file: {"error": "", "routes": [{"name", "points"}], "waypoints": [names]}
@@ -309,6 +334,7 @@ signals:
     void twaOffsetChanged();
     void cameraUtcOffsetMsChanged();
     void routeChanged();
+    void produceFolderChanged();
     void notesChanged();
     void routePreviewReady(const QString &pngUrl, const QString &message);
     void currentsDownloaded(const QString &message);
@@ -345,7 +371,9 @@ signals:
     void raceUnSelected();
 
     // Production related signals
-    void exportPremiere(const QString &produceFolder, const QString &prprojFile, const QString &polarFile, int cameraUtcOffsetMs, const QString &projectName, qint64 raceStartIdx, qint64 raceEndIdx, const QJsonObject &route, const QJsonObject &raceJob, const QString &raceInfoUrl);
+    void exportPremiere(const QString &produceFolder, const QString &prprojFile, const QString &polarFile, int cameraUtcOffsetMs, const QString &projectName, qint64 raceStartIdx, qint64 raceEndIdx, const QJsonObject &route, const QJsonObject &raceJob, const QString &raceInfoUrl, const QJsonObject &voiceover);
+    void planCut(const QString &planFile, const QString &produceFolder, int cameraUtcOffsetMs, const QString &projectName, qint64 raceStartIdx, qint64 raceEndIdx, const QJsonObject &route, const QJsonObject &raceJob, const QString &raceInfoUrl);
+    void narrationPlanned(const QString &error, const QStringList &warnings);
 
     void exportStarted();
     void exportFinished(const QString &message);
@@ -371,8 +399,15 @@ private:
     [[nodiscard]] bool racesFitData() const;
     // The race animation job for the worker; empty, with the reason, if it can't be made
     [[nodiscard]] QJsonObject raceJob(QString *reason = nullptr) const;
+    [[nodiscard]] QJsonObject exportRaceJob() const;   // Empty if the user picked no boats
+    [[nodiscard]] QJsonObject inputsNow() const;       // For Workflow, with the voices
     // The route animation job: the route and the gun of the current race, if known
     [[nodiscard]] QJsonObject routeJob() const;
+    // What is known of the current race for finding its gun, marks and finish
+    [[nodiscard]] CourseEventsInput courseEventsInput() const;
+    // The gun of the Start chapter, else the one Auto chapters would find: the boats and the marks come before the
+    // chapters. -1 if unknown.
+    [[nodiscard]] qint64 gunOrFoundUtcMs() const;
     // The start line the instruments had at the gun, if it was pinged near the start mark; else {}
     [[nodiscard]] StartLine pingedStartLine() const;
 
@@ -380,6 +415,9 @@ private:
     Project m_project;
     GpxFile m_gpxFile;  // Last GPX file read, for importRoute
     int m_previewCount = 0;
+    QJsonObject m_exportInputs;   // Of the export under way
+    mutable QString m_foundGunKey;  // What m_foundGunUtcMs was found from
+    mutable qint64 m_foundGunUtcMs = -1;
     // The instrument data before readKeepingRaces: the races are index ranges into it
     struct DataSpan {
         size_t count = 0;

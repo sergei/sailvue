@@ -4,30 +4,17 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Controls.Fusion
 
-// Create race tracks: read the AIS from the YDVR files, keep the boats that sailed the course,
-// let the user fine tune the selection, group the boats and pick colors, then render the race animation.
-Dialog {
-    id: raceTracksDialog
-    title: "Race tracks"
-    modal: true
-    anchors.centerIn: Overlay.overlay
-    closePolicy: Dialog.NoAutoClose
+// Two steps of Make video on the same boats. "boats": read the AIS from the YDVR files, keep the boats that sailed the
+// course, let the user fine tune the selection and group the boats. "race": the same boats and groups with a preview,
+// the start line and the currents, then render the race animation.
+Item {
+    id: raceTracksPage
+
+    property string part: "boats"
+    property bool active: false      // Shown: the model's answers are for this page
+    readonly property bool canRun: !busy && allBoats.length > 0
 
     required property var raceModel
-
-    // Render in the footer, so it shows however tall the content is
-    footer: DialogButtonBox {
-        Button {
-            text: "Render..."
-            enabled: !busy && allBoats.length > 0
-            DialogButtonBox.buttonRole: DialogButtonBox.ActionRole
-            onClicked: produceFolderDialog.open()
-        }
-        Button {
-            text: "Close"
-            DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
-        }
-    }
 
     // RaceTracksSettings as JSON, saved in the project on every change
     property var settings: ({})
@@ -40,7 +27,30 @@ Dialog {
 
     readonly property var groupPalette: ["#4FC3F7", "#F06292", "#AED581", "#BA68C8", "#FFF176", "#4DB6AC", "#E0E0E0"]
 
-    onOpened: {
+    // The clip goes to 35-RACE/race.mov in the project's produce folder
+    function run() {
+        previewTimer.stop()
+        saveSettings()
+        raceModel.makeRaceAnimation(raceModel.produceFolder)
+    }
+
+    function leave() {
+        active = false
+        previewTimer.stop()
+        findTimer.stop()
+        saveOwnName()
+        return true
+    }
+
+    function saveOwnName() {
+        if ( settings.ownName === undefined || settings.ownName === ownName.text.trim() ) return
+        settings.ownName = ownName.text.trim()
+        saveSettings()
+        previewTimer.restart()
+    }
+
+    function activate() {
+        active = true
         let info = raceModel.raceTracksInfo()
         settings = info.settings
         allBoats = []
@@ -51,12 +61,14 @@ Dialog {
         startAfter.value = Math.round(settings.startAfterMin)
         duration.value = Math.round(settings.durationSec)
         tail.value = Math.round(settings.tailMin !== undefined ? settings.tailMin : 5)
-        ownName.text = settings.ownName
+        ownName.text = settings.ownName !== "" ? settings.ownName : info.lastBoatName
+        saveOwnName()
         lineWidth.value = Math.round(settings.startLine.widthPx)
         lineInfo = raceModel.startLineInfo()
         currents.load(settings.currents)
         groupsChanged()
         if ( !info.canCreate ) {
+            busy = false
             status.text = info.reason
             return
         }
@@ -85,7 +97,7 @@ Dialog {
     }
 
     function requestPreview() {
-        if ( busy || allBoats.length === 0 )
+        if ( part !== "race" || busy || allBoats.length === 0 )
             return
         previewStatus.text = "Rendering preview..."
         raceModel.previewRaceAnimation(previewAt.value)
@@ -151,6 +163,7 @@ Dialog {
 
     Connections {
         target: raceModel
+        enabled: raceTracksPage.active
         function onRaceTracksFound(boats, message) {
             busy = false
             status.text = message
@@ -170,6 +183,10 @@ Dialog {
             list.sort((a, b) => (b.own - a.own) || (b.selected - a.selected) || (b.marksRounded - a.marksRounded)
                       || a.name.localeCompare(b.name))
             allBoats = list
+            if ( ownName.text.trim() === "" && ownAisName !== "" ) {
+                ownName.text = ownAisName
+                saveOwnName()
+            }
             fillModel()
             if ( !settings.selectionMade && list.length > 0 )
                 selectionChanged()
@@ -218,47 +235,42 @@ Dialog {
         }
     }
 
-    SvFolderDialog {
-        id: produceFolderDialog
-        settingsKey: "raceProduceFolder"
-        title: "Select produce folder: the clip goes to 35-RACE/race.mov"
-        onAccepted: {
-            saveSettings()
-            raceModel.makeRaceAnimation(selectedFolder)
-            raceTracksDialog.close()
-        }
-    }
-
     ListModel { id: boatsModel }
 
-    // Moving the marks changes which boats sailed the course
-    MarksDialog {
-        id: marksDialog
-        raceModel: raceTracksDialog.raceModel
-        onClosed: {
-            lineInfo = raceModel.startLineInfo()
-            find(false)
-        }
-    }
-
-    // Scrolls when the window is too short for it
+    // Scrolls when the window is too small for it
     ScrollView {
         id: scroll
         clip: true
         contentWidth: content.implicitWidth
         contentHeight: content.implicitHeight
-        implicitWidth: content.implicitWidth + 16   // Room for the scroll bar
-        implicitHeight: Math.min(content.implicitHeight, Overlay.overlay ? Overlay.overlay.height - 160 : 800)
+        anchors.fill: parent
 
-    RowLayout {
+    // boats: the list, and the groups beside it. race: the groups under the list, and the preview beside them.
+    GridLayout {
         id: content
-        spacing: 16
+        columnSpacing: 16
+        rowSpacing: 8
 
         // ---- Boats ----
         ColumnLayout {
+            Layout.row: 0
+            Layout.column: 0
             Layout.alignment: Qt.AlignTop
 
+            RowLayout {
+                visible: part === "boats"
+                Label { text: "Our boat" }
+                TextField {
+                    id: ownName
+                    Layout.preferredWidth: 240
+                    placeholderText: ownAisName !== "" ? ownAisName : "As in the race results"
+                    onEditingFinished: saveOwnName()
+                }
+                Label { text: "its name in the race results and on the map"; color: "#a0a0a0" }
+            }
+
             GridLayout {
+                visible: part === "boats"
                 columns: 4
                 Label { text: "Start window: from" }
                 SpinBox {
@@ -281,13 +293,6 @@ Dialog {
                 Label { id: status; color: "#F2C356"; Layout.fillWidth: true; elide: Text.ElideRight }
                 BusyIndicator { running: busy; visible: busy; implicitHeight: 24; implicitWidth: 24 }
                 Button { text: "Read again"; enabled: !busy; onClicked: find(true) }
-                Button {
-                    text: "Adjust marks..."
-                    enabled: !busy && allBoats.length > 0
-                    ToolTip.visible: hovered
-                    ToolTip.text: "The GPX positions of the marks may be off: move them to where the boats rounded them"
-                    onClicked: marksDialog.open()
-                }
             }
 
             RowLayout {
@@ -301,7 +306,7 @@ Dialog {
             ListView {
                 id: boatsView
                 Layout.preferredWidth: 640
-                Layout.preferredHeight: 420
+                Layout.preferredHeight: part === "boats" ? 420 : 270
                 clip: true
                 model: boatsModel
                 ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
@@ -360,22 +365,15 @@ Dialog {
             }
         }
 
-        // ---- Groups, colors and preview ----
+        // ---- Groups and colors, for both ----
         ColumnLayout {
+            Layout.row: part === "boats" ? 0 : 1
+            Layout.column: part === "boats" ? 1 : 0
             Layout.alignment: Qt.AlignTop
 
             Label { text: "Our boat"; font.bold: true }
             RowLayout {
-                TextField {
-                    id: ownName
-                    Layout.preferredWidth: 240
-                    placeholderText: ownAisName !== "" ? ownAisName : "Our boat"
-                    onEditingFinished: {
-                        settings.ownName = text
-                        saveSettings()
-                        previewTimer.restart()
-                    }
-                }
+                Label { text: ownName.text; Layout.preferredWidth: 240; elide: Text.ElideRight }
                 Button {
                     implicitWidth: 40
                     background: Rectangle { color: settings.ownColor || "#FF8C00"; radius: 4; border.color: "#5b5a5a" }
@@ -455,6 +453,63 @@ Dialog {
                     saveSettings()
                 }
             }
+        }
+
+        // ---- Preview, start line and currents ----
+        ColumnLayout {
+            visible: part === "race"
+            Layout.row: 0
+            Layout.column: 1
+            Layout.rowSpan: 2
+            Layout.alignment: Qt.AlignTop
+
+            Image {
+                id: preview
+                // Smaller in a narrow window, so that nothing needs scrolling sideways
+                Layout.preferredWidth: Math.max(550, Math.min(640, scroll.width - boatsView.width - 32))
+                Layout.preferredHeight: Layout.preferredWidth * 9 / 16
+                fillMode: Image.PreserveAspectFit
+                cache: false
+                Rectangle {
+                    anchors.fill: parent
+                    color: "transparent"
+                    border.color: "#5b5a5a"
+                }
+            }
+            RowLayout {
+                Label { text: "Preview at" }
+                Slider {
+                    id: previewAt
+                    Layout.fillWidth: true
+                    from: 0; to: 1; value: 1
+                    onMoved: previewTimer.restart()
+                }
+            }
+            Label { id: previewStatus; color: "#F2C356" }
+
+            RowLayout {
+                Label { text: "Duration (s)" }
+                SpinBox {
+                    id: duration
+                    from: 10; to: 1800; editable: true
+                    onValueModified: {
+                        settings.durationSec = value
+                        saveSettings()
+                    }
+                }
+                Label { text: "Tail (min)" }
+                SpinBox {
+                    id: tail
+                    from: 0; to: 120; editable: true
+                    ToolTip.visible: hovered
+                    ToolTip.text: "Bright tail behind each boat, in minutes of race time; 0 for none"
+                    onValueModified: {
+                        settings.tailMin = value
+                        saveSettings()
+                        previewTimer.restart()
+                    }
+                }
+            }
 
             Label { text: "Start line"; font.bold: true }
             RowLayout {
@@ -499,8 +554,8 @@ Dialog {
                     }
                 }
                 Label {
-                    text: !lineInfo.valid ? (lineInfo.userPlaced ? "one end placed: place the other in Adjust marks"
-                                                                  : "not pinged on the boat: place it in Adjust marks")
+                    text: !lineInfo.valid ? (lineInfo.userPlaced ? "one end placed: place the other in Marks"
+                                                                  : "not pinged on the boat: place it in Marks")
                           : Math.round(lineInfo.lengthM) + " m, " + (lineInfo.userPlaced ? "adjusted" : "as pinged")
                     color: lineInfo.valid ? "#a0a0a0" : "#F2C356"
                 }
@@ -508,61 +563,13 @@ Dialog {
 
             CurrentsSettings {
                 id: currents
-                raceModel: raceTracksDialog.raceModel
+                raceModel: raceTracksPage.raceModel
                 onEdited: function (style) {
                     settings.currents = style
                     saveSettings()
                     previewTimer.restart()
                 }
                 onDownloaded: previewTimer.restart()
-            }
-
-            Image {
-                id: preview
-                Layout.topMargin: 8
-                Layout.preferredWidth: 640
-                Layout.preferredHeight: 360
-                fillMode: Image.PreserveAspectFit
-                cache: false
-                Rectangle {
-                    anchors.fill: parent
-                    color: "transparent"
-                    border.color: "#5b5a5a"
-                }
-            }
-            RowLayout {
-                Label { text: "Preview at" }
-                Slider {
-                    id: previewAt
-                    Layout.fillWidth: true
-                    from: 0; to: 1; value: 1
-                    onMoved: previewTimer.restart()
-                }
-            }
-            Label { id: previewStatus; color: "#F2C356" }
-
-            RowLayout {
-                Label { text: "Duration (s)" }
-                SpinBox {
-                    id: duration
-                    from: 10; to: 1800; editable: true
-                    onValueModified: {
-                        settings.durationSec = value
-                        saveSettings()
-                    }
-                }
-                Label { text: "Tail (min)" }
-                SpinBox {
-                    id: tail
-                    from: 0; to: 120; editable: true
-                    ToolTip.visible: hovered
-                    ToolTip.text: "Bright tail behind each boat, in minutes of race time; 0 for none"
-                    onValueModified: {
-                        settings.tailMin = value
-                        saveSettings()
-                        previewTimer.restart()
-                    }
-                }
             }
         }
     }

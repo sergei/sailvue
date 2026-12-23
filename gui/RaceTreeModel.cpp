@@ -6,6 +6,9 @@
 #include <QDir>
 #include <QFileInfo>
 #include "adobe_premiere/PremiereManifest.h"
+#include "Workflow.h"
+#include "movie/RaceAnimationMaker.h"
+#include "movie/RouteAnimationMaker.h"
 #include "adobe_premiere/RaceFacts.h"
 #include "movie/MarkCloseUpMaker.h"
 #include "movie/CurrentSource.h"
@@ -176,6 +179,8 @@ RaceTreeModel::RaceTreeModel(QObject *parent)
 
 
     connect(this, &RaceTreeModel::exportPremiere, worker, &Worker::exportPremiere);
+    connect(this, &RaceTreeModel::planCut, worker, &Worker::planCut);
+    connect(worker, &Worker::cutPlanned, this, &RaceTreeModel::narrationPlanned);
     connect(worker, &Worker::exportPremiereStarted, this, &RaceTreeModel::handleExportPremiereStarted);
     connect(worker, &Worker::exportPremiereFinished, this, &RaceTreeModel::handleExportPremiereFinished);
 
@@ -388,6 +393,7 @@ void RaceTreeModel::load(const QString &path) {
         emit insta360ViewChanged();
         emit polarPathChanged();
         emit projectNameChanged();
+        emit produceFolderChanged();
         emit routeChanged();
         emit isDirtyChanged();
         emit readData(m_project.insta360Path(),
@@ -433,6 +439,9 @@ QString RaceTreeModel::applyProjectSettings(const QVariantMap &settings, bool ne
         clearSelection();
         deleteAllRaces();
         m_project.reset();
+        RaceTracksSettings tracks;
+        tracks.ownName = QSettings().value(SETTINGS_BOAT_NAME, "").toString().toStdString();
+        m_project.setRaceTracks(tracks);
     }
     if ( readNeeded ){
         m_project.setInsta360Path(insta360Path);
@@ -445,6 +454,7 @@ QString RaceTreeModel::applyProjectSettings(const QVariantMap &settings, bool ne
     m_project.setRaceInfoPath(raceInfoPath);
 
     emit projectNameChanged();
+    emit produceFolderChanged();
     emit insta360PathChanged();
     emit nmeaPathChanged();
     emit logsTypeChanged();
@@ -498,6 +508,7 @@ void RaceTreeModel::save() {
 void RaceTreeModel::saveAs(const QString &path) {
     if ( m_project.saveAs(path) ) {
         emit projectNameChanged();
+        emit produceFolderChanged();
         emit isDirtyChanged();
     }
 }
@@ -1036,16 +1047,50 @@ qint64 RaceTreeModel::gunUtcMs() const {
     return -1;
 }
 
-void RaceTreeModel::exportToPremiere(const QString &produceFolder, const QString &prprojFile) {
+void RaceTreeModel::exportToPremiere(const QString &produceFolder, const QString &prprojFile, bool withNarration) {
     if ( m_pCurrentRace == nullptr ){
         emit exportPremiereFinished("Select a race first");
         return;
     }
+    m_exportInputs = inputsNow();
+    QJsonObject voiceover;
+    if ( withNarration ){
+        voiceover = Workflow::voiceover(Workflow::adjustedFile(Workflow::narrationFile(m_project, premiereManifest())),
+                                        m_project.madeFrom("narration")["introSec"].toDouble(-1));
+        if ( voiceover["lines"].toArray().isEmpty() ) voiceover = {};
+    }
     emit exportPremiere(produceFolder, prprojFile, polarPath(), cameraUtcOffsetMs(), projectName(),
                         qint64(m_pCurrentRace->getStartIdx()), qint64(m_pCurrentRace->getEndIdx()),
-                        routeJob(),
-                        m_project.raceTracks().boats.empty() ? QJsonObject() : raceJob(),
-                        m_project.raceInfoPath());
+                        routeJob(), exportRaceJob(), m_project.raceInfoPath(), voiceover);
+}
+
+QJsonObject RaceTreeModel::exportRaceJob() const {
+    return m_project.raceTracks().selectionMade && !m_project.raceTracks().boats.empty() ? raceJob() : QJsonObject();
+}
+
+QVariantMap RaceTreeModel::narration() const {
+    const QString manifest = premiereManifest();
+    const QString srt = Workflow::narrationFile(m_project, manifest);
+    const QString plan = Workflow::planFile(m_project, manifest);
+    QString error;
+    if ( projectName() == "Untitled" ) error = "Save the project first: the narration gets its name";
+    else if ( plan.isEmpty() ) error = "The project is not in a race folder: save it in <race>/80-SAILVUE/10-PROJECTS";
+    else if ( m_pCurrentRace == nullptr ) error = "Select a race in the main window first";
+    // <race>/60-VOICEOVER/<project>/<file> -> <race>
+    const QString root = QDir::cleanPath(QFileInfo(plan).path() + "/../..");
+    return {{"srt", srt}, {"srtExists", QFileInfo::exists(srt)}, {"newSrt", Workflow::newNarrationFile(m_project, manifest)},
+            {"planFile", plan}, {"notesFile", plan.isEmpty() ? QString() : root + "/20-DATA/narrative-notes.md"},
+            {"error", error}};
+}
+
+void RaceTreeModel::planNarration() {
+    if ( const QString error = narration()["error"].toString(); !error.isEmpty() ){
+        emit narrationPlanned(error, {});
+        return;
+    }
+    emit planCut(Workflow::planFile(m_project, premiereManifest()), produceFolder(), cameraUtcOffsetMs(), projectName(),
+                 qint64(m_pCurrentRace->getStartIdx()), qint64(m_pCurrentRace->getEndIdx()),
+                 routeJob(), exportRaceJob(), m_project.raceInfoPath());
 }
 
 QVariantMap RaceTreeModel::premiereExportInfo(const QString &prprojUrl) const {
@@ -1065,6 +1110,31 @@ QVariantMap RaceTreeModel::premiereExportInfo(const QString &prprojUrl) const {
         info["projectPath"] = QString::fromStdString(prproj.string());
         info["projectExists"] = std::filesystem::exists(prproj);
     }
+    const QString suggested = Workflow::newPremiereProject(projectName());
+    info["suggestedProject"] = suggested.isEmpty() ? QString() : QUrl::fromLocalFile(suggested).toString();
+    info["otherOwners"] = Workflow::otherOwners(QUrl(produceFolder()).toLocalFile(), projectName());
+    QStringList remade, notes;
+    for ( const auto &step : Workflow::steps(m_project, Workflow::inputs(m_project, m_pCurrentRace, m_InstrDataVector),
+                                             premiereManifest()) ){
+        if ( step.state == "redo" && (step.key == "route" || step.key == "race") )
+            remade << (step.key == "route" ? "Route animation: " : "Race animation: ") + step.reason;
+        if ( step.state == "redo" && step.key == "narration" )
+            notes << step.reason + ", and the narration was written before: some lines may be off their footage.";
+        if ( step.state == "redo" && step.key == "voices" )
+            notes << "The lines were changed since their voices were made. These are the earlier ones.";
+    }
+    info["remade"] = remade;
+    const QString srt = Workflow::narrationFile(m_project, premiereManifest());
+    const QJsonObject voices = Workflow::voiceover(Workflow::adjustedFile(srt), -1);
+    const int lines = int(voices["lines"].toArray().size()), missing = voices["missing"].toInt();
+    if ( !QFileInfo::exists(srt) )
+        notes = QStringList{"No narration is written yet."};
+    else if ( lines == 0 )
+        notes = QStringList{"The narration has no voices yet."};
+    else if ( missing > 0 )
+        notes.prepend(QString("%1 of its %2 lines have no MP3 beside it: they get a caption only.").arg(missing).arg(lines + missing));
+    info["narrationLines"] = lines;
+    info["narrationNote"] = notes.join("\n");
     return info;
 }
 
@@ -1114,6 +1184,7 @@ void RaceTreeModel::setRouteCurrents(const QVariantMap &style) {
 QJsonObject RaceTreeModel::routeJob() const {
     QJsonObject job = m_project.route().toJson();
     job["gunUtcMs"] = gunUtcMs();
+    job["record"] = Workflow::clipRecord(m_project, "route", Workflow::inputs(m_project, m_pCurrentRace, m_InstrDataVector));
     return job;
 }
 
@@ -1175,9 +1246,9 @@ QJsonObject RaceTreeModel::raceJob(QString *reason) const {
         return fail("The AIS is read from YDVR files: the project's logs must be a YDVR folder");
     if ( m_pCurrentRace == nullptr )
         return fail("Select a race first");
-    qint64 gun = gunUtcMs();
+    qint64 gun = gunOrFoundUtcMs();
     if ( gun < 0 )
-        return fail("Add a start chapter with the gun time to the race");
+        return fail("The gun time is not known: add a start chapter with it to the race");
     auto endIdx = std::min<qint64>(qint64(m_pCurrentRace->getEndIdx()), qint64(m_InstrDataVector.size()) - 1);
     if ( endIdx < 0 )
         return fail("Read the data first");
@@ -1190,12 +1261,13 @@ QJsonObject RaceTreeModel::raceJob(QString *reason) const {
     job["raceEndUtcMs"] = qint64(m_InstrDataVector[endIdx].utc.getUnixTimeMs());
     job["settings"] = m_project.raceTracks().toJson();
     job["pingedLine"] = pingedStartLine().toJson();
+    job["record"] = Workflow::clipRecord(m_project, "race", Workflow::inputs(m_project, m_pCurrentRace, m_InstrDataVector));
     if ( reason ) reason->clear();
     return job;
 }
 
 StartLine RaceTreeModel::pingedStartLine() const {
-    return CourseEventsFinder::pingedLine(m_InstrDataVector, m_project.route(), gunUtcMs());
+    return CourseEventsFinder::pingedLine(m_InstrDataVector, m_project.route(), gunOrFoundUtcMs());
 }
 
 QString RaceTreeModel::startLineName() const {
@@ -1241,12 +1313,15 @@ QVariantMap RaceTreeModel::raceTracksInfo() const {
     return {{"canCreate", !job.isEmpty()},
             {"reason", reason},
             {"gunUtcMs", job.isEmpty() ? QVariant() : QVariant(job["gunUtcMs"].toInteger())},
+            {"lastBoatName", QSettings().value(SETTINGS_BOAT_NAME, "").toString()},
             {"settings", m_project.raceTracks().toJson().toVariantMap()}};
 }
 
 void RaceTreeModel::setRaceTracks(const QVariantMap &settings) {
     bool wasDirty = m_project.isDirty();
     m_project.setRaceTracks(RaceTracksSettings::fromJson(QJsonObject::fromVariantMap(settings)));
+    if ( const auto &name = m_project.raceTracks().ownName; !name.empty() )
+        QSettings().setValue(SETTINGS_BOAT_NAME, QString::fromStdString(name));
     if ( m_project.isDirty() != wasDirty )
         emit isDirtyChanged();
 }
@@ -1344,6 +1419,7 @@ void RaceTreeModel::handleExportPremiereFinished(const QString &moviePathUrl, co
                                                  const QString &manifestPath) {
     if ( !manifestPath.isEmpty() ){
         m_project.setPremiereManifest(manifestPath);
+        m_project.setMadeFrom("export", Workflow::inputsOf("export", m_exportInputs));
         emit isDirtyChanged();
     }
     emit exportPremiereFinished(message, manifestPath);
@@ -1397,14 +1473,117 @@ void RaceTreeModel::setRaceNotes(const QString &beforeStart, const QString &afte
     emit isDirtyChanged();
 }
 
-QString RaceTreeModel::updateExportNotes(const QString &factsFile) const {
-    if ( m_pCurrentRace == nullptr || m_pCurrentRace->getStartIdx() >= m_InstrDataVector.size()
-         || m_pCurrentRace->getEndIdx() >= m_InstrDataVector.size() )
-        return "Select the race first";
-    auto utc = [this](uint64_t idx) { return int64_t(m_InstrDataVector[idx].utc.getUnixTimeMs()); };
-    return QString::fromStdString(RaceFacts::updateNotes(factsFile.toStdString(),
-            CrewNotes::of(*m_pCurrentRace, m_InstrDataVector),
-            utc(m_pCurrentRace->getStartIdx()), utc(m_pCurrentRace->getEndIdx())));
+CourseEventsInput RaceTreeModel::courseEventsInput() const {
+    CourseEventsInput in;
+    in.instruments = &m_InstrDataVector;
+    in.raceStartIdx = m_pCurrentRace->getStartIdx();
+    in.raceEndIdx = m_pCurrentRace->getEndIdx();
+    in.route = m_project.route();
+    in.gunUtcMs = AutoChapters::userGunUtcMs(*m_pCurrentRace, m_InstrDataVector);
+    in.startBeforeMin = m_project.raceTracks().startBeforeMin;
+    in.startAfterMin = m_project.raceTracks().startAfterMin;
+    if ( !m_project.raceInfoPath().isEmpty() ){
+        auto utc = [this](uint64_t idx) {
+            return int64_t(m_InstrDataVector[std::min<uint64_t>(idx, m_InstrDataVector.size() - 1)].utc.getUnixTimeMs());
+        };
+        auto rows = RaceResults::readFolder(QUrl(m_project.raceInfoPath()).toLocalFile().toStdString(),
+                                            QTimeZone::systemTimeZone());
+        in.official = RaceResults::find(rows, m_project.raceTracks().ownName, utc(m_pCurrentRace->getStartIdx()), utc(m_pCurrentRace->getEndIdx()));
+    }
+    return in;
+}
+
+qint64 RaceTreeModel::gunOrFoundUtcMs() const {
+    if ( const qint64 gun = gunUtcMs(); gun >= 0 ) return gun;
+    if ( m_pCurrentRace == nullptr || m_pCurrentRace->getEndIdx() >= m_InstrDataVector.size() ) return -1;
+    // Finding it goes through the whole race
+    const QString key = QString::fromUtf8(QJsonDocument(m_project.route().toJson()).toJson())
+            + QString("|%1|%2|%3|%4|%5").arg(m_pCurrentRace->getStartIdx()).arg(m_pCurrentRace->getEndIdx())
+                    .arg(m_InstrDataVector.front().utc.getUnixTimeMs())
+                    .arg(m_project.raceInfoPath(), QString::fromStdString(m_project.raceTracks().ownName));
+    if ( key != m_foundGunKey ){
+        m_foundGunKey = key;
+        m_foundGunUtcMs = CourseEventsFinder::find(courseEventsInput()).gunUtcMs;
+    }
+    return m_foundGunUtcMs;
+}
+
+QString RaceTreeModel::premiereManifest() const {
+    return Workflow::findManifest(m_project.premiereManifest(), projectName());
+}
+
+QVariantMap RaceTreeModel::stepInputs() const {
+    return inputsNow().toVariantMap();
+}
+
+QJsonObject RaceTreeModel::inputsNow() const {
+    QJsonObject inputs = Workflow::inputs(m_project, m_pCurrentRace, m_InstrDataVector);
+    inputs["voices"] = Workflow::fileStamp(Workflow::adjustedFile(Workflow::narrationFile(m_project, premiereManifest())));
+    return inputs;
+}
+
+QVariantList RaceTreeModel::workflow() const {
+    QVariantList list;
+    for ( const auto &step : Workflow::steps(m_project, Workflow::inputs(m_project, m_pCurrentRace, m_InstrDataVector),
+                                             premiereManifest()) )
+        list.append(QVariantMap{{"key", step.key}, {"state", step.state}, {"reason", step.reason}});
+    return list;
+}
+
+void RaceTreeModel::stepDone(const QString &step, const QVariantMap &inputs, const QString &srt, double introSec) {
+    QJsonObject from = Workflow::inputsOf(step, QJsonObject::fromVariantMap(inputs));
+    if ( !srt.isEmpty() ) from["srt"] = srt;
+    if ( introSec >= 0 ) from["introSec"] = introSec;
+    if ( step == "voices" ) from["stamp"] = Workflow::fileStamp(srt);
+    // Through QML 15 may have become 15.0
+    m_project.setMadeFrom(step, QJsonDocument::fromJson(QJsonDocument(from).toJson()).object());
+    emit isDirtyChanged();
+}
+
+void RaceTreeModel::keepStep(const QString &step) {
+    const QJsonObject inputs = QJsonObject::fromVariantMap(stepInputs());
+    if ( step == "route" || step == "race" ){
+        const std::filesystem::path folder = QUrl(produceFolder()).toLocalFile().toStdString();
+        const auto clip = step == "route" ? RouteAnimationMaker::clipPath(folder) : RaceAnimationMaker::clipPath(folder);
+        if ( std::filesystem::exists(clip) )
+            Workflow::writeClipRecord(clip, Workflow::clipRecord(m_project, step, inputs));
+        return;
+    }
+    const QString srt = step == "narration" || step == "voices"
+            ? Workflow::narrationFile(m_project, premiereManifest()) : QString();
+    // The narration kept was written with the intro it had
+    stepDone(step, inputs.toVariantMap(), srt, step == "narration" ? m_project.madeFrom(step)["introSec"].toDouble(-1) : -1);
+}
+
+QString RaceTreeModel::produceFolder() const {
+    const QString folder = Workflow::produceFolder(m_project, premiereManifest());
+    return folder.isEmpty() ? "" : QUrl::fromLocalFile(folder).toString();
+}
+
+void RaceTreeModel::setProduceFolder(const QString &url) {
+    m_project.setProduceFolder(QUrl(url).toLocalFile());
+    emit produceFolderChanged();
+    emit isDirtyChanged();
+}
+
+QVariantList RaceTreeModel::beforeAutoChapters() const {
+    QVariantList list;
+    for ( const auto &step : Workflow::steps(m_project, {}, "") ){
+        const bool nameMissing = step.key == "boats" && m_project.raceTracks().ownName.empty();
+        if ( step.state == "todo" && (step.key == "marks" || nameMissing) )
+            list.append(QVariantMap{{"step", step.key}, {"text", step.reason}});
+    }
+    return list;
+}
+
+QVariantList RaceTreeModel::chapterList() const {
+    QVariantList list;
+    if ( m_pCurrentRace == nullptr ) return list;
+    for ( const Chapter *c : m_pCurrentRace->getChapters() ){
+        list.append(QVariantMap{{"name", QString::fromStdString(c->getName())}, {"auto", c->isAuto()},
+                                {"time", getTimeString(c->hasGunIdx() ? c->getGunIdx() : c->getStartIdx())}});
+    }
+    return list;
 }
 
 QString RaceTreeModel::autoChapters() {
@@ -1418,22 +1597,8 @@ QString RaceTreeModel::autoChapters() {
     TreeItem *raceItem = rootItem->child(raceRow);
     RaceData &race = *m_pCurrentRace;
 
-    CourseEventsInput in;
-    in.instruments = &m_InstrDataVector;
-    in.raceStartIdx = race.getStartIdx();
-    in.raceEndIdx = race.getEndIdx();
-    in.route = m_project.route();
-    in.gunUtcMs = AutoChapters::userGunUtcMs(race, m_InstrDataVector);
-    in.startBeforeMin = m_project.raceTracks().startBeforeMin;
-    in.startAfterMin = m_project.raceTracks().startAfterMin;
-    if ( !m_project.raceInfoPath().isEmpty() ){
-        auto utc = [this](uint64_t idx) {
-            return int64_t(m_InstrDataVector[std::min<uint64_t>(idx, m_InstrDataVector.size() - 1)].utc.getUnixTimeMs());
-        };
-        auto rows = RaceResults::readFolder(QUrl(m_project.raceInfoPath()).toLocalFile().toStdString(),
-                                            QTimeZone::systemTimeZone());
-        in.official = RaceResults::find(rows, m_project.raceTracks().ownName, utc(race.getStartIdx()), utc(race.getEndIdx()));
-    }
+    const CourseEventsInput in = courseEventsInput();
+    const QJsonObject inputs = Workflow::inputs(m_project, &race, m_InstrDataVector);
 
     Polars polars;
     const bool havePolars = !m_project.polarPath().isEmpty();
@@ -1473,6 +1638,14 @@ QString RaceTreeModel::autoChapters() {
 
     QStringList notes;
     for ( const auto &note : result.notes ) notes << QString::fromStdString(note);
+    // The user's own chapters stay where they are when their mark moves
+    const QStringList moved = Workflow::movedMarks(m_project.madeFrom("chapters"), inputs);
+    for ( const Chapter *chapter : race.getChapters() ){
+        const QString name = QString::fromStdString(chapter->getName()).trimmed();
+        if ( !chapter->isAuto() && moved.contains(name) )
+            notes << name + " was moved, but you edited its chapter: check its times";
+    }
+    stepDone("chapters", inputs.toVariantMap());
     return notes.join("\n");
 }
 

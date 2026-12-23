@@ -177,29 +177,6 @@ QJsonObject CrewNotes::toJson() const {
     return o;
 }
 
-std::string RaceFacts::updateNotes(const fs::path &file, const CrewNotes &notes, int64_t raceStartUtcMs,
-                                   int64_t raceEndUtcMs) {
-    std::ifstream in(file);
-    if (!in) return file.string() + " not found: export the race to Premiere again";
-    std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-    QJsonObject facts = QJsonDocument::fromJson(QByteArray::fromStdString(text)).object();
-    if (facts.isEmpty()) return file.string() + " can't be read: export the race to Premiere again";
-    auto utcMs = [&](const char *key) {
-        return QDateTime::fromString(facts[key].toString(), Qt::ISODateWithMs).toMSecsSinceEpoch();
-    };
-    if (utcMs("raceEndUtc") < raceStartUtcMs || utcMs("raceStartUtc") > raceEndUtcMs)
-        return "This export is of another race than the one selected";
-    QJsonObject o = notes.toJson();
-    if (facts["crewNotes"].toObject() == o) return "";
-    if (o.isEmpty()) facts.remove("crewNotes"); else facts["crewNotes"] = o;
-    try {
-        write(facts, file);
-    } catch (const std::exception &e) {
-        return e.what();
-    }
-    return "";
-}
-
 double RaceFacts::trueWindDirection(const InstrumentInput &e) {
     const uint64_t t = e.utc.getUnixTimeMs();
     if (!e.mag.isValid(t) || !e.twa.isValid(t) || !e.magVar.isValid(t)) return NAN;

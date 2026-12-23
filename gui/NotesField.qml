@@ -37,6 +37,7 @@ ColumnLayout {
             id: area
             wrapMode: TextArea.Wrap
             placeholderText: field.placeholder
+            color: "#e8e8e8"    // The box is dark in a light theme too
             background: Rectangle {
                 color: "#262626"
                 border.color: area.activeFocus ? "#4F8AD1" : "#6b6b6b"

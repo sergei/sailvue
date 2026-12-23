@@ -25,6 +25,8 @@
 - They are old colleagues who like each other. She corrects or tops his joke in a few words; neither is ever mean.
 - Most lines stand alone. Keep exchanges to two to four lines, and use them where there is something to explain or
   laugh at.
+- Join a reply to the line it answers, so they talk to each other without a pause: an answer, an interruption, a quick
+  reaction. A new subject is not joined.
 - They are commentators, not crew: Sun Dragon and her crew are "they", or Sergei and Frank by name when it is known
   who did it; "the boys" only now and then (see the limit under Pirate Joe, which counts for both). "We" is only Joe and Shirley.
 - A boat is "she". Introduce a competitor by name and type once ("Raven, the C-and-C One-fifteen"), with how she

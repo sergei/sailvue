@@ -51,6 +51,12 @@ class TimelineTest(unittest.TestCase):
         self.assertIn('Start to M1', p[2]['label'])
         self.assertEqual(p[-1]['end'], 12 + 3600 + 30 + 20)
 
+    def test_map_clips_still_to_be_made(self):
+        # The plan of the cut comes before the export makes the clips
+        m = dict(manifest(), route='/x/route.mov', routeSec=22)
+        p = mn.timeline(m, facts(), intro_sec=8)
+        self.assertEqual([x['end'] - x['start'] for x in p if x['kind'] == 'route'], [22])
+
     def test_cut_with_roles(self):
         # The recap cut: live 20:00-20:35 (cut at M1's rounding 20:35-20:38), the map of it, the live rounding,
         # live to the finish chapter's end at 21:00, the final map, then after the finish
@@ -103,6 +109,34 @@ class CheckTest(unittest.TestCase):
                 {'start_sec': 3, 'end_sec': 4, 'speaker': 'Joe', 'text': 'x'}]
         _, problems = mn.check(cues, first_sec=2, last_sec=10)
         self.assertEqual(len(problems), 3)   # Unknown speaker, in the intro, too many words for the gap
+
+    @staticmethod
+    def cue(start, end, words, joined=False):
+        return {'start_sec': start, 'end_sec': end, 'speaker': 'Joe', 'text': ' '.join(['w'] * words), 'joined': joined}
+
+    def test_joined_cues_follow_on(self):
+        out, problems = mn.check([self.cue(10, 20, 10), self.cue(20.5, 22, 5, True), self.cue(22, 30, 5, True),
+                                  self.cue(40, 42, 5)], 0, 100)
+        self.assertEqual([(c['start_sec'], c['end_sec']) for c in out], [(10, 14), (14, 16), (16, 30), (40, 42)])
+        self.assertEqual(problems, [])
+
+    def test_joined_cues_share_their_room(self):
+        _, problems = mn.check([self.cue(10, 14, 10), self.cue(14, 16, 10, True), self.cue(16, 18, 5)], 0, 100)
+        self.assertEqual(len(problems), 1)
+        self.assertIn('cue 2 at 14 s', problems[0])
+
+    def test_no_join_across_an_edit_point_or_on_the_first_cue(self):
+        out, _ = mn.check([self.cue(10, 12, 5, True), self.cue(15, 17, 5, True), self.cue(18, 20, 5, True)], 0, 100,
+                          edit_points=[15])
+        self.assertEqual([c['joined'] for c in out], [False, False, True])
+        self.assertEqual([c['start_sec'] for c in out], [10, 15, 17])
+
+    def test_srt_marks_joined_cues(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, 'a.srt')
+            mn.write_srt([self.cue(1, 2, 1, True)], path)
+            with open(path, encoding='utf-8') as f:
+                self.assertIn('\n[+Joe]: w\n', f.read())
 
     def test_srt(self):
         with tempfile.TemporaryDirectory() as d:

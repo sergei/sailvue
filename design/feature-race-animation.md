@@ -57,12 +57,13 @@ recap, on its own `maps` track, and the cuts are at the start of events and the 
   finish (the recording stops), so "partial" usually means "data ends", shown as such in the dialog.
 - Our boat is the AIS track that stays within 50 m of our GPS; it is drawn from the GPS, not from the AIS.
 
-**Create race tracks… dialog** (File menu, enabled once the project has a route and YDVR logs; `RaceTracksDialog.qml`)
+**Boats and Race animation** (two steps of [Make video](feature-make-video.md), once the project has a route and YDVR
+logs; `RaceTracksPage.qml`)
 - Start window, boat list (marks reached, start time from the gun, finished / data ends, group), "Show all AIS
   targets", "Auto-select"; our boat's name (defaults to its AIS name) and color; groups with names and colors,
   and per group whether the boats' names are shown (off by default); the color picker has an alpha channel, the
   opacity (shown in % next to each color) applies to the boats, their tracks and names;
-  preview of any moment of the clip; duration (default 300 s); tail length (default 5 min of race time, 0 for none); Render… to a produce folder.
+  preview of any moment of the clip; duration (default 300 s); tail length (default 5 min of race time, 0 for none); Render to the project's folder.
 - Saved in the project JSON under an optional `raceTracks` key (start window, duration, our boat, groups, selected
   MMSIs with their group). Old projects open without it.
 
@@ -74,7 +75,7 @@ recap, on its own `maps` track, and the cuts are at the start of events and the 
   ends does it stay faded where it was last seen. Our boat on top, larger, always with its name. Race clock (time from the gun), legend of our boat
   and the groups in use, imagery credit.
 - `<produce>/35-RACE/race.mov`, ProRes 4444 through a `.part` file.
-- Export to Adobe Premiere Pro makes the race clip if boats were picked and the clip is missing, lists it in the
+- Export to Adobe Premiere Pro makes the race clip if boats were picked and the clip is missing or out of date, lists it in the
   manifest as `race`; Build First Cut puts it on V1 after the route clip, in bin `10-FOOTAGE/35-RACE`.
 
 **Tests** (`test_race_tracks.cpp`)
@@ -88,7 +89,7 @@ recap, on its own `maps` track, and the cuts are at the start of events and the 
 ### Mark positions
 
 The GPX positions of the marks are not always where the marks were: in race 2, YRA-6 was 70 m south and
-YRA-16 140 m west of where the GPX put them. "Adjust marks..." in the race tracks dialog opens `MarksDialog.qml`.
+YRA-16 140 m west of where the GPX put them. The first step of Make video, `MarksPage.qml`, moves them.
 - It shows each mark close up on the imagery (`movie/MarkCloseUpMaker`, north up, 250 m to 2 km across), with the
   picked boats' tracks and their AIS reports as dots.
 - Clicking the picture puts the mark there.
@@ -98,7 +99,7 @@ YRA-16 140 m west of where the GPX put them. "Adjust marks..." in the race track
 - "Reset to GPX" puts the mark back.
 - A mark that appears twice in the course moves everywhere it appears. The GPX position is kept in the route
   (`gpxLat`/`gpxLon`, written only for moved marks), and the moved position is used everywhere: the boat filter,
-  the route animation and the race animation. Closing the dialog re-runs the boat filter.
+  the route animation and the race animation. The Boats step runs the boat filter again.
 
 ### Start line
 
@@ -108,10 +109,10 @@ YRA-16 140 m west of where the GPX put them. "Adjust marks..." in the race track
 - The H5000 keeps the last line across power cycles: on 2026-12-13 it reported a line from an earlier session
   near the city front until the ends were pinged at 19:49 and 19:51 UTC. `RaceTrackFilter::plausibleStartLine`
   therefore keeps the line only when both ends are within 1.5 km of the start mark.
-- The user can move either end in "Adjust marks..." (the first entry, "Start line"), or place both when there
+- The user can move either end in the Marks step (the first entry, "Start line"), or place both when there
   was no ping. The placed ends are saved with the route as `startLine` and drawn over the pinged ones; "Reset
   to pinged" drops them.
-- The race tracks dialog sets whether the line is shown, its color with transparency, and its width (pixels at
+- The Race animation step sets whether the line is shown, its color with transparency, and its width (pixels at
   1080p), saved in `raceTracks.startLine`. The race animation draws the line with the pin as a round end and the
   committee boat as a square, under the boats, and frames it with the course.
 

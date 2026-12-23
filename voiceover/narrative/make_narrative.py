@@ -1,6 +1,7 @@
 """Write the Pirate Joe and Shirley narration of a race as an .srt for the first cut, with Claude.
 
-Inputs, all found from the Premiere manifest sailvue wrote (Export to Adobe Premiere Pro):
+Inputs, all found from the manifest sailvue wrote: the plan of the cut, made as the narration is written, or the one
+beside a Premiere project (an export):
   <take>.sailvue-premiere.json     the first cut: route clip, camera pieces, race animation legs
   <take>.sailvue-race-facts.json   what happened: legs, chapters, fleet, our wind every minute
   <race>/20-DATA/30-RACE-INFO/     NOR, SI and results in any format (race_info.py reads them into
@@ -13,11 +14,11 @@ Inputs, all found from the Premiere manifest sailvue wrote (Export to Adobe Prem
 
     python3 make_narrative.py MANIFEST [--intro-sec 12.5] [--out FILE.srt] [--dry-run]
 
-sailvue runs it too (File > Make narration), with --progress-json. An .srt that is already there is kept in previous/.
+sailvue runs it too (File > Make video, Narration), before the export, with --progress-json. An .srt that is already there is kept in previous/.
 
 --dry-run writes the prompt beside the output and calls nothing. Credentials: `ant auth login`, or
-ANTHROPIC_API_KEY. Then make the MP3s with ../elevenlabs/make_voiceover.py and place them with the panel's
-"Insert Voiceover".
+ANTHROPIC_API_KEY. Then make the MP3s with ../elevenlabs/make_voiceover.py. The export of sailvue has them placed
+in the first cut; the panel's "Insert Voiceover" places them in a project that is already built.
 """
 import argparse
 import datetime as dt
@@ -95,8 +96,9 @@ def timeline(manifest, facts, intro_sec):
     pieces, t = [], intro_sec
     if intro_sec > 0:
         pieces.append({'start': 0, 'end': intro_sec, 'kind': 'intro', 'label': 'Channel intro (template)'})
+    # routeSec, raceSec: the clip is still to be made, or made again, with that length
     if manifest.get('route'):
-        d = duration_sec(manifest['route']) or 15
+        d = manifest.get('routeSec') or duration_sec(manifest['route']) or 15
         pieces.append({'start': t, 'end': t + d, 'kind': 'route',
                        'label': 'Route animation: the course on the satellite map',
                        'narration': 'Course review: introduce the race, the course and the forecast'})
@@ -138,7 +140,7 @@ def timeline(manifest, facts, intro_sec):
             t += d
     else:
         if manifest.get('race'):
-            d = duration_sec(manifest['race']) or 300
+            d = manifest.get('raceSec') or duration_sec(manifest['race']) or 300
             pieces.append({'start': t, 'end': t + d, 'kind': 'race-animation', 'label': 'Race animation, whole race',
                            'utcFrom': facts['ours'].get('gunUtc'), 'utcTo': facts['ours'].get('finishUtc')})
             t += d
@@ -340,8 +342,12 @@ How the video goes: {timeline_summary}
 Timing rules:
 - Times are seconds from the start of the sequence. Each cue has a start and an end; a voice speaks about
   {wps} words a second, so a cue's text must fit: words <= {wps} x (end - start).
-- Cues must not overlap, and leave at least 0.5 s between them. Nothing before {first_sec} s (the channel intro)
+- Cues must not overlap, and leave at least 0.5 s between them, unless joined. Nothing before {first_sec} s (the channel intro)
   or after {last_sec} s.
+- A cue with "joined": true is spoken right as the cue before it ends, with no pause, whatever its start says: use it
+  for an answer, an interruption or a quick reaction to the line before, so that Joe and Shirley sound as if they talk
+  to each other. Not for a new subject, nor for a line that must wait for something on screen, nor for the first cue
+  of a piece of the timeline.
 - Speak about what is on screen at that moment (see the timeline): the route animation is the moment to introduce
   the race, the course and the forecast; the race animation legs to tell how the fleet sailed that leg; the onboard
   footage to talk about what we were doing, the maneuvers at the times listed, and the conditions. When a piece
@@ -374,9 +380,10 @@ SCHEMA = {
                     'start_sec': {'type': 'number'},
                     'end_sec': {'type': 'number'},
                     'speaker': {'type': 'string', 'enum': SPEAKERS},
+                    'joined': {'type': 'boolean'},
                     'text': {'type': 'string'},
                 },
-                'required': ['start_sec', 'end_sec', 'speaker', 'text'],
+                'required': ['start_sec', 'end_sec', 'speaker', 'joined', 'text'],
                 'additionalProperties': False,
             },
         },
@@ -486,27 +493,37 @@ def call_claude(system, messages, on_line=lambda n: None):
 
 def check(cues, first_sec, last_sec, edit_points=()):
     """Fixes what can be fixed (order, small overlaps, too-long cues stretched into the gap after them, cues
-    trimmed to end before the next edit point) and returns (cues, problems). edit_points: sequence seconds where
-    one piece of the timeline ends and the next begins."""
+    trimmed to end before the next edit point, joins across one undone, joined cues put right after the one before)
+    and returns (cues, problems). edit_points: sequence seconds where one piece of the timeline ends and the next
+    begins."""
     cues = sorted(cues, key=lambda c: c['start_sec'])
     cuts = sorted(edit_points)
     problems = []
+    for i, c in enumerate(cues):   # By the times as written, before any is moved
+        c['joined'] = bool(c.get('joined')) and i > 0 and not any(
+            cues[i - 1]['start_sec'] + 0.1 < t <= c['start_sec'] + 0.1 for t in cuts)
+    nxt, limit = last_sec, 'the next cue'
     for i, c in enumerate(cues):
-        nxt = cues[i + 1]['start_sec'] if i + 1 < len(cues) else last_sec
-        # The next edit point after the cue starts is a wall too: the footage after it may be cut away
-        wall = next((t for t in cuts if t > c['start_sec'] + 0.1), None)
-        limit = 'the next cue'
-        if wall is not None and wall + 0.3 < nxt:
-            nxt, limit = wall + 0.3, f'the edit point at {wall} s'   # Ends at least 0.2 s before it
+        followed = i + 1 < len(cues) and cues[i + 1]['joined']   # The next cue starts when this one ends
+        if c['joined']:
+            c['start_sec'] = cues[i - 1]['end_sec']
+        else:   # The room for this cue and the ones joined to it
+            after = next((n for n in cues[i + 1:] if not n['joined']), None)
+            nxt, limit = after['start_sec'] if after else last_sec, 'the next cue'
+            # The next edit point after the cue starts is a wall too: the footage after it may be cut away
+            wall = next((t for t in cuts if t > c['start_sec'] + 0.1), None)
+            if wall is not None and wall + 0.3 < nxt:
+                nxt, limit = wall + 0.3, f'the edit point at {wall} s'   # Ends at least 0.2 s before it
         if c['speaker'] not in SPEAKERS:
             problems.append(f"cue {i + 1}: unknown speaker {c['speaker']}")
         if c['start_sec'] < first_sec:
             problems.append(f'cue {i + 1}: starts at {c["start_sec"]} s, in the intro')
         need = len(c['text'].split()) / WORDS_PER_SEC
         # Long enough for its words, but not into the next cue or across the next edit point
-        c['end_sec'] = min(max(c['end_sec'], c['start_sec'] + need), nxt - 0.5)
+        end = c['start_sec'] + need if followed else max(c['end_sec'], c['start_sec'] + need)
+        c['end_sec'] = min(end, nxt - 0.5)
         if c['end_sec'] - c['start_sec'] < need - 0.5:
-            problems.append(f'cue {i + 1} at {c["start_sec"]} s: {len(c["text"].split())} words need '
+            problems.append(f'cue {i + 1} at {c["start_sec"]:g} s: {len(c["text"].split())} words need '
                             f'{need:.1f} s, only {c["end_sec"] - c["start_sec"]:.1f} s before {limit}')
         if c['end_sec'] > last_sec:
             problems.append(f'cue {i + 1}: ends after the video')
@@ -521,7 +538,8 @@ def srt_time(s):
 def write_srt(cues, path):
     with open(path, 'w', encoding='utf-8') as f:
         for i, c in enumerate(cues, 1):
-            f.write(f"{i}\n{srt_time(c['start_sec'])} --> {srt_time(c['end_sec'])}\n[{c['speaker']}]: {c['text']}\n\n")
+            f.write(f"{i}\n{srt_time(c['start_sec'])} --> {srt_time(c['end_sec'])}\n"
+                    f"[{'+' if c.get('joined') else ''}{c['speaker']}]: {c['text']}\n\n")
 
 
 def keep_previous(path):

@@ -373,6 +373,76 @@ $._PPP_={
 		return t;
 	},
 
+	// The narration of the export: the MP3s on the audio track "voiceover", and its captions. shiftSec: how much later
+	// than it was written for the cut begins, as the template's intro has another length
+	placeVoiceover : function (voiceover, seq, shiftSec, shiftedSrtPath, warn) {
+		var i, track = null;
+		for (i = 0; i < seq.audioTracks.numTracks; i++) {
+			if (seq.audioTracks[i].name === 'voiceover') { track = seq.audioTracks[i]; }
+		}
+		if (!track) { warn('No audio track "voiceover" in 01-FIRST-CUT: the narration was not placed'); return; }
+		if (Math.abs(shiftSec) < 0.05) { shiftSec = 0; }
+		var bin = $._PPP_.getOrCreateBinByPath('60-VOICEOVER');
+		if (!bin) { warn('No bin 60-VOICEOVER: the narration was not placed'); return; }
+
+		// All at once: one by one takes long
+		function imported() {
+			var byPath = {};
+			for (var c = 0; c < bin.children.numItems; c++) {
+				var child = bin.children[c];
+				if (child && typeof child.getMediaPath === 'function') { byPath[child.getMediaPath()] = child; }
+			}
+			return byPath;
+		}
+		var have = imported(), files = [];
+		for (i = 0; i < voiceover.lines.length; i++) {
+			var path = new File(voiceover.lines[i].file).fsName;
+			if (!have[path]) { files.push(path); }
+		}
+		if (files.length) { app.project.importFiles(files, true, bin, false); }
+		have = imported();
+		for (i = 0; i < voiceover.lines.length; i++) {
+			var line = voiceover.lines[i];
+			var item = have[new File(line.file).fsName];
+			if (item) { track.overwriteClip(item, Math.max(0, line.startSec + shiftSec)); }
+			else { warn('Cannot import ' + line.file); }
+		}
+		if (voiceover.missing > 0) { warn(voiceover.missing + ' lines of the narration have no voice'); }
+
+		var srtPath = voiceover.srt;
+		if (shiftSec !== 0) {
+			$._PPP_.writeShiftedSrt(srtPath, shiftedSrtPath, shiftSec);
+			srtPath = shiftedSrtPath;
+			$._PPP_.updateEventPanel('First cut: the narration was moved by ' + shiftSec.toFixed(2) + ' s, as the intro has another length');
+		}
+		var srtItem = $._PPP_.getOrImportItem(srtPath, bin);
+		if (srtItem) { seq.createCaptionTrack(srtItem, 0); }
+		else { warn('Cannot import the captions ' + srtPath); }
+	},
+
+	// Copies an .srt with all its times moved
+	writeShiftedSrt : function (fromPath, toPath, shiftSec) {
+		function pad(n, digits) { var s = String(n); while (s.length < digits) { s = '0' + s; } return s; }
+		function moved(all, h, m, s, ms) {
+			var t = Math.max(0, Math.round((Number(h) * 3600 + Number(m) * 60 + Number(s) + shiftSec) * 1000) + Number(ms));
+			return pad(Math.floor(t / 3600000), 2) + ':' + pad(Math.floor(t / 60000) % 60, 2) + ':' +
+				pad(Math.floor(t / 1000) % 60, 2) + ',' + pad(t % 1000, 3);
+		}
+		var from = new File(fromPath), to = new File(toPath);
+		from.encoding = 'UTF8';
+		to.encoding = 'UTF8';
+		to.lineFeed = 'Unix';
+		if (!from.open('r')) { throw new Error('Cannot read ' + fromPath); }
+		var lines = from.read().split('\n');
+		from.close();
+		for (var i = 0; i < lines.length; i++) {
+			if (lines[i].indexOf('-->') >= 0) { lines[i] = lines[i].replace(/(\d+):(\d+):(\d+),(\d+)/g, moved); }
+		}
+		if (!to.open('w')) { throw new Error('Cannot write ' + toPath); }
+		to.write(lines.join('\n'));
+		to.close();
+	},
+
 	buildFirstCut : function (manifestPath) {
 		var warnings = [];
 		function warn(s) { warnings.push(s); $._PPP_.updateEventPanel('First cut: ' + s); }
@@ -438,6 +508,19 @@ $._PPP_={
 				}
 			}
 			if (t > 0) { $._PPP_.updateEventPanel('First cut: template content ends at ' + t.toFixed(3) + ' s; camera clips start there'); }
+			var introSec = t;
+
+			// Last, so that no camera sound is put over the voices. The cut is good without them.
+			var finish = function () {
+				if (manifest.voiceover) {
+					try {
+						var written = manifest.voiceover.introSec;   // Not known for narrations from before
+						$._PPP_.placeVoiceover(manifest.voiceover, seq, typeof written === 'number' ? introSec - written : 0,
+							manifestPath.replace(/\.sailvue-premiere\.json$/, '') + '-narrative.srt', warn);
+					} catch (ex) { warn('The narration was not placed: ' + ex.message); }
+				}
+				return 'OK\n' + warnings.join('\n');
+			};
 
 			// Route animation, if sailvue made one: on V1 before the camera clips
 			if (manifest.route) {
@@ -452,7 +535,7 @@ $._PPP_={
 			}
 			if (manifest.cut && manifest.cut.length && manifest.race) {
 				t = $._PPP_.buildRaceCut(manifest, v1, mapsTrack, overlayTrack, pilotTrack, insvBin, pilotBin, overlayBin, t, warn);
-				return 'OK\n' + warnings.join('\n');
+				return finish();
 			}
 			// Race animation, if sailvue made one: on V1 after the route animation
 			if (manifest.race) {
@@ -496,7 +579,7 @@ $._PPP_={
 
 				t = next;
 			}
-			return 'OK\n' + warnings.join('\n');
+			return finish();
 		} catch (ex) {
 			return 'ERROR: ' + ex.message + (ex.line ? ' (line ' + ex.line + ')' : '') + '\n' + warnings.join('\n');
 		}

@@ -162,7 +162,8 @@ void PremiereManifest::write(const std::vector<ManifestClip> &clips,
                              const fs::path &produceFolder,
                              const std::optional<std::string> &routeClip,
                              const std::optional<std::string> &raceClip,
-                             const std::vector<CutEntry> &cut) {
+                             const std::vector<CutEntry> &cut,
+                             const QJsonObject &extra) {
     QJsonArray jClips;
     for (const auto &c: clips) {
         QJsonArray jMarkers;
@@ -188,7 +189,7 @@ void PremiereManifest::write(const std::vector<ManifestClip> &clips,
         jClips.append(jc);
     }
 
-    QJsonObject root;
+    QJsonObject root = extra;
     root["version"] = MANIFEST_VERSION;
     root["sailvueProject"] = QString::fromStdString(sailvueProject);
     root["produceFolder"] = QString::fromStdString(produceFolder.string());

@@ -85,18 +85,30 @@ The current and wind gribs should be obtained prior to .SRT generation.
   fit before it.
 
 **Narration from sailvue** (2026-12-22)
-- `gui/NarrationDialog.qml` (File > Make narration, and offered after an export) goes from an export to the MP3s:
+- `gui/NarrationPage.qml` (two steps of [Make video](feature-make-video.md)) goes from an export to the MP3s:
   notes, writing, correcting the lines, voices. Writing and voices are apart because each new line of voice is paid for.
 - The Python scripts stay, and are used from the repo: `gui/NarrationRunner` runs them as child processes with
   `--progress-json` (`voiceover/script_progress.py`) and gives them a `PATH` with Homebrew, which an app opened from
   the Finder lacks. The folder and Python can be changed in Tools > Options > Narration.
 - `gui/SrtModel` holds the lines to correct. Lines keep their numbers when others are deleted, so MP3 names stay.
 - Notes on chapters (`notes`), before the start and after the finish (`notesBeforeStart`, `notesAfterFinish` of the
-  race) are in the project JSON, and go to the race facts as `crewNotes` at the export and again before each writing.
+  race) are in the project JSON, and go to the race facts as `crewNotes` with each plan of the cut and each export.
   make_narrative.py says where the video shows each one, and warns about a chapter that isn't in it.
-- The project remembers its last export (`premiereManifest`); without one, the newest in `<race>/00-PROJECTS` is used.
+- It is written before the export, for the planned cut: see [Make video](feature-make-video.md).
 - The MP3s go beside the `.srt`, where the panel's Insert Voiceover looks for them.
 - make_voiceover.py: a failed line no longer stops the others, no `_adjusted.srt` is written while lines are missing,
   and a line said twice gets a file for each.
 - Tests: `test_narration.cpp` (with fake scripts), `test_project.cpp`, `test_race_facts.cpp`, `test_narrative.py`,
   `test_voiceover.py`.
+
+**Joined lines** (2026-12-23)
+- `[+Joe]: ...` in the `.srt` joins a line to the one before: it starts right as that one ends. The voices stay on v2,
+  which has no dialogue, so the pauses between separate MP3s were what made exchanges sound choppy.
+- The `+` stays in `_adjusted.srt`, as that file is corrected and voiced again. It is no part of the text an MP3 is
+  known by, so adding or removing it costs nothing.
+- One MP3 per line, placed touching, so that a voice can still be moved or replaced in Premiere. make_voiceover.py trims
+  the silence where two lines meet, leaving 0.1 s on each side; the `trimmed` tag in the MP3 says which ends are done.
+  It warns when a join moves a line by more than 10 s: replies in the YRA race 2 narrations were up to 7 s late.
+- Claude marks the replies (`joined`). `check` undoes a join across an edit point, and gives an exchange the room until
+  the next line that isn't joined, as does the "too long" mark in sailvue. There, each line has a Join box; deleting
+  the line that an exchange starts with unjoins the next.

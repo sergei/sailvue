@@ -21,9 +21,21 @@ ApplicationWindow {
     property ApplicationWindow appWindow : app
 
 
+    onClosing: function (close) { close.accepted = wizard.finishPage() }
+
     // --------------------------------------------------
     // Functions
     // --------------------------------------------------
+
+    // Make video shows what became of its own jobs
+    function jobFinished(message) {
+        if ( wizard.visible ) {
+            wizard.jobDone(message)
+        } else {
+            finishedDialogText.text = message
+            finishedDialog.open()
+        }
+    }
 
     // --------------------------------------------------
     // Models
@@ -46,6 +58,11 @@ ApplicationWindow {
             fileProgressDialog.close()
             raceTreeModel.seekToRacePathIdx(0)
             raceVideo.seekTo(0)
+            if ( projectSettingsDialog.wizardNext ) {
+                projectSettingsDialog.wizardNext = false
+                // Once the race is selected, which is next
+                Qt.callLater(() => { if ( raceTreeModel.isRaceSelected() || raceTreeModel.isChapterSelected() ) wizard.openAt("") })
+            }
         }
 
         onFullPathReady: function (raceGeoPath) {
@@ -112,8 +129,7 @@ ApplicationWindow {
 
         onExportFinished: function (message) {
             fileProgressDialog.close()
-            finishedDialogText.text = message
-            finishedDialog.open()
+            jobFinished(message)
         }
 
         onRouteChanged: function () {
@@ -126,9 +142,7 @@ ApplicationWindow {
 
         onExportPremiereFinished: function (message, manifestPath) {
             fileProgressDialog.close()
-            finishedDialogText.text = message
-            finishedDialog.manifestPath = manifestPath
-            finishedDialog.open()
+            jobFinished(message)
         }
 
     }
@@ -147,15 +161,15 @@ ApplicationWindow {
             title: qsTr("&File")
             Action {
                 text: qsTr("&New Project...")
-                onTriggered: projectSettingsDialog.openNew()
+                onTriggered: if ( wizard.finishPage() ) projectSettingsDialog.openNew()
             }
             Action {
                 text: qsTr("&Open project...")
-                onTriggered: projectOpenDialog.open()
+                onTriggered: if ( wizard.finishPage() ) projectOpenDialog.open()
             }
             Action {
                 text: qsTr("Project se&ttings...")
-                onTriggered: projectSettingsDialog.openEdit()
+                onTriggered: if ( wizard.finishPage() ) projectSettingsDialog.openEdit()
                 enabled: raceTreeModel.projectName !== "Untitled" || raceTreeModel.insta360Path !== ""
             }
             Action {
@@ -170,28 +184,11 @@ ApplicationWindow {
             }
 
             Action {
-                text: qsTr("Export to Adobe Premiere Pro...")
-                onTriggered: exportPremiereDialog.open()
-                enabled: raceTreeModel.projectName !== "Untitled"
-            }
-            Action {
-                text: qsTr("Make &narration...")
-                onTriggered: narrationDialog.openFor("")
-                enabled: raceTreeModel.projectName !== "Untitled"
+                text: qsTr("Make &video...")
+                onTriggered: wizard.openAt("")
+                enabled: raceTreeModel.projectName !== "Untitled" || raceTreeModel.insta360Path !== ""
             }
 
-
-            MenuSeparator { }
-            Action {
-                text: qsTr("Make route animation...")
-                onTriggered: routeAnimationDialog.open()
-                enabled: raceTreeModel.route.hasRoute
-            }
-            Action {
-                text: qsTr("Create race tracks...")
-                onTriggered: raceTracksDialog.open()
-                enabled: raceTreeModel.route.hasRoute && raceTreeModel.logsType !== "EXPEDITION"
-            }
             MenuSeparator { }
 
             Action {
@@ -412,24 +409,14 @@ ApplicationWindow {
         }
     }
 
-    ExportPremiereDialog {
-        id: exportPremiereDialog
+    MakeVideoWizard {
+        id: wizard
         raceModel: raceTreeModel
-    }
-
-    NarrationDialog {
-        id: narrationDialog
-        raceModel: raceTreeModel
-    }
-
-    RouteAnimationDialog {
-        id: routeAnimationDialog
-        raceModel: raceTreeModel
-    }
-
-    RaceTracksDialog {
-        id: raceTracksDialog
-        raceModel: raceTreeModel
+        runAutoChapters: () => raceTreeView.runAutoChapters()
+        working: fileProgressDialog.visible
+        workText: progressText.text
+        workPercent: progressBar.value
+        onSaveProjectWanted: projectSaveAsFileDialog.open()
     }
 
     // --------------------------------------------------
@@ -470,25 +457,12 @@ ApplicationWindow {
         anchors.centerIn: Overlay.overlay
         title: "Done"
         modal: true
-        // After an export to Premiere: the take to offer the narration for
-        property string manifestPath: ""
-        onClosed: manifestPath = ""
         contentItem: ColumnLayout {
             Text {
                 id: finishedDialogText
                 Layout.alignment: Qt.AlignCenter
                 text: "Done"
                 color: "white"
-            }
-            Button {
-                Layout.alignment: Qt.AlignCenter
-                visible: finishedDialog.manifestPath !== ""
-                text: "Make narration..."
-                onClicked: {
-                    let manifest = finishedDialog.manifestPath
-                    finishedDialog.close()
-                    narrationDialog.openFor(manifest)
-                }
             }
         }
         standardButtons: Dialog.Ok
@@ -539,6 +513,7 @@ ApplicationWindow {
                     RaceTreeView {
                         id: raceTreeView
                         raceModel: raceTreeModel
+                        onStepWanted: key => wizard.openAt(key)
                     }
 
                 }

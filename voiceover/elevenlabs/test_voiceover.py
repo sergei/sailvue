@@ -3,6 +3,8 @@ import contextlib
 import io
 import json
 import os
+import shutil
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -33,6 +35,37 @@ class Response:
         return {'detail': self._detail}
 
 
+class SilenceTest(unittest.TestCase):
+    DURATION = '  Duration: 00:00:05.00, start: 0.025057, bitrate: 192 kb/s\n'
+
+    def test_edges(self):
+        log = self.DURATION + 'silence_start: 0\nsilence_end: 0.76 | x\nsilence_start: 2\nsilence_end: 2.5 | x\n'
+        self.assertEqual(mv.edge_silence(log), (0.76, None))              # The pause between words stays
+        self.assertEqual(mv.edge_silence(log + 'silence_start: 4.7\n'), (0.76, 4.7))
+        self.assertEqual(mv.edge_silence(log + 'silence_start: 4.7\nsilence_end: 4.98 | x\n'), (0.76, 4.7))
+        self.assertEqual(mv.edge_silence(self.DURATION), (0, None))
+        self.assertEqual(mv.edge_silence(self.DURATION + 'silence_start: 0\nsilence_end: 5 | x\n'), (0, None))
+
+    @unittest.skipUnless(shutil.which('ffmpeg'), 'no ffmpeg')
+    def test_trims_once(self):
+        with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(io.StringIO()):
+            f = os.path.join(d, 'a.mp3')        # 1 s of silence, 2 s of tone, 1 s of silence
+            subprocess.run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', 'sine=frequency=300:duration=2', '-af',
+                            'adelay=1000,apad=pad_dur=1', '-c:a', 'libmp3lame', f], check=True)
+            param = mock.Mock(no_normalize=False, target_lufs=-16.0, pan=None)
+            mv.process_if_needed(param, f, 'Joe', {'end'})
+            self.assertAlmostEqual(mv.MP3(f).info.length, 3.1, delta=0.06)
+            self.assertTrue(mv.is_processed(f, -16.0, 0.3))
+            mv.process_if_needed(param, f, 'Joe', {'start', 'end'})
+            self.assertAlmostEqual(mv.MP3(f).info.length, 2.2, delta=0.06)
+            self.assertEqual(mv.read_tag(f, mv.TRIM_TAG), 'start end')
+            self.assertTrue(mv.is_processed(f, -16.0, 0.3))
+            before = Path(f).read_bytes()
+            for edges in ({'start', 'end'}, {'start'}, set()):
+                mv.process_if_needed(param, f, 'Joe', edges)
+            self.assertEqual(Path(f).read_bytes(), before)
+
+
 class VoiceoverTest(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -42,8 +75,13 @@ class VoiceoverTest(unittest.TestCase):
         self.srt.write_text(SRT, encoding='utf-8')
         self.calls = []       # (voice id, text) of each paid request
         self.answer = lambda text: Response()
+        self.trims = {}       # {number: edges} asked for
+        def process(param, file_name, speaker, edges=frozenset()):
+            if edges:
+                self.trims[mv.name_parts(file_name)[0]] = set(edges)
         for target, value in ((mv.requests, {'post': self.post}),
-                              (mv, {'MP3': lambda f: mock.Mock(info=mock.Mock(length=2.0))})):
+                              (mv, {'MP3': lambda f: mock.Mock(info=mock.Mock(length=2.0)),
+                                    'process_if_needed': process})):
             p = mock.patch.multiple(target, **value)
             p.start()
             self.addCleanup(p.stop)
@@ -85,6 +123,38 @@ class VoiceoverTest(unittest.TestCase):
         self.assertIn('00:00:03,500 --> 00:00:05,500\n[Joe]: Aye!\n', adjusted)   # As long as its audio
         self.assertEqual(events['result'][0]['newLines'], 3)
         self.assertEqual(events['progress'][-1]['percent'], 100)
+
+    def test_joined_lines_are_back_to_back(self):
+        self.run_it()
+        self.calls.clear()
+        self.srt.write_text(SRT.replace('[Joe]', '[+Joe]').replace('00:00:09', '00:00:07').replace(
+            '[Shirley]: Goodbye.', '[+Shirley]: Goodbye.') + '\n4\n00:00:20,000 --> 00:00:21,000\n[Joe]: Aye aye.\n')
+        _, events = self.run_it()
+        self.assertEqual([t for _, t in self.calls], ['Aye aye.'])     # The tag costs nothing
+        self.assertEqual(self.trims, {1: {'end'}, 2: {'start', 'end'}, 3: {'start'}})
+        self.assertNotIn('warning', events)
+        first = (self.dir / 'take1-narrative_adjusted.srt').read_text()
+        self.assertIn('00:00:01,000 --> 00:00:03,000\n[Shirley]: Hello', first)
+        self.assertIn('00:00:03,000 --> 00:00:05,000\n[+Joe]: Aye!\n', first)
+        self.assertIn('00:00:05,000 --> 00:00:07,000\n[+Shirley]: Goodbye.\n', first)
+        self.assertIn('00:00:20,000 --> 00:00:22,000\n[Joe]: Aye aye.\n', first)   # Keeps its own time
+
+        # Corrected in the adjusted file and made again: the joins and times stay
+        self.calls.clear()
+        self.srt = self.dir / 'take1-narrative_adjusted.srt'
+        self.run_it()
+        self.assertEqual(self.calls, [])
+        self.assertEqual((self.dir / 'take1-narrative_adjusted_adjusted.srt').read_text(), first)
+
+    def test_join_warnings(self):
+        self.srt.write_text(SRT.replace('[Shirley]', '[+Shirley]'))    # The first line, and one 3.5 s after the second
+        _, events = self.run_it()
+        self.assertEqual(len(events['warning']), 1)
+        self.assertIn('line 1: joined, but', events['warning'][0]['text'])
+        self.assertIn('\n[Shirley]: Hello', (self.dir / 'take1-narrative_adjusted.srt').read_text())
+        self.srt.write_text(SRT.replace('[Shirley]: Goodbye', '[+Shirley]: Goodbye').replace('00:00:09', '00:00:20'))
+        _, events = self.run_it()
+        self.assertIn('line 3: joined, so it starts 14 s earlier', events['warning'][0]['text'])
 
     def test_pays_only_for_edited_lines(self):
         self.run_it()

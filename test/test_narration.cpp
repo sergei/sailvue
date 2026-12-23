@@ -59,6 +59,43 @@ TEST(SrtModelTest, EditsAndDeletes) {
     EXPECT_EQ(m.count(), 1);
 }
 
+TEST(SrtModelTest, JoinedLines) {
+    QTemporaryDir dir;
+    const QByteArray srt =
+            "1\n00:00:10,000 --> 00:00:14,000\n[Shirley]: one two three four five six seven eight nine ten\n\n"
+            "2\n00:00:14,000 --> 00:00:16,000\n[+Joe]: one two three four five\n\n"
+            "3\n00:00:16,000 --> 00:00:17,000\n[+Shirley]: Aye.\n\n"
+            "4\n00:00:17,500 --> 00:00:19,000\n[Joe]: Aye.\n\n";
+    write(dir.filePath("a.srt"), srt);
+    SrtModel m;
+    ASSERT_EQ(m.load(dir.filePath("a.srt")), "");
+    auto get = [&m](int row, int role) { return m.data(m.index(row), role); };
+    EXPECT_EQ(get(1, SrtModel::SpeakerRole).toString(), "Joe");
+    EXPECT_FALSE(get(0, SrtModel::JoinedRole).toBool());
+    EXPECT_TRUE(get(1, SrtModel::JoinedRole).toBool());
+    ASSERT_EQ(m.save(), "");
+    EXPECT_EQ(read(dir.filePath("a.srt")), srt);
+
+    // The time is the exchange's: a longer reply makes all three too long, and not the line after them
+    EXPECT_FALSE(get(0, SrtModel::TooLongRole).toBool());
+    m.setLine(2, "one two three four five six seven");
+    for ( int row = 0; row < 3; row++ ) EXPECT_TRUE(get(row, SrtModel::TooLongRole).toBool()) << row;
+    EXPECT_FALSE(get(3, SrtModel::TooLongRole).toBool());
+
+    m.setJoined(0, true);   // There is no line before it
+    EXPECT_FALSE(get(0, SrtModel::JoinedRole).toBool());
+    m.setJoined(3, true);
+    EXPECT_TRUE(get(3, SrtModel::JoinedRole).toBool());
+    m.setJoined(3, false);
+
+    m.removeLine(1);        // Inside the exchange: the rest stays joined
+    EXPECT_TRUE(get(1, SrtModel::JoinedRole).toBool());
+    m.removeLine(0);        // What it answered is gone
+    EXPECT_FALSE(get(0, SrtModel::JoinedRole).toBool());
+    ASSERT_EQ(m.save(), "");
+    EXPECT_FALSE(read(dir.filePath("a.srt")).contains('+'));
+}
+
 TEST(SrtModelTest, KeepsWhatItHasWhenTheFileIsBad) {
     QTemporaryDir dir;
     write(dir.filePath("a.srt"), SRT);
@@ -108,33 +145,8 @@ protected:
     NarrationRunner runner;
 };
 
-TEST_F(NarrationRunnerTest, FindsTheFilesOfTheTake) {
-    QVariantMap t = NarrationRunner::take(manifest);
-    EXPECT_EQ(t["error"].toString(), "");
-    EXPECT_EQ(t["name"].toString(), "take1");
-    EXPECT_EQ(t["srt"].toString(), race + "/60-VOICEOVER/take1-AI/take1-narrative.srt");
-    EXPECT_EQ(t["notesFile"].toString(), race + "/20-DATA/narrative-notes.md");
-    EXPECT_FALSE(t["srtExists"].toBool());
-    write(t["srt"].toString(), SRT);
-    EXPECT_TRUE(NarrationRunner::take(manifest)["srtExists"].toBool());
-    EXPECT_EQ(NarrationRunner::take(manifest, "/other")["srt"].toString(), "/other/take1-narrative.srt");
-
-    EXPECT_NE(NarrationRunner::take("")["error"].toString(), "");
-    EXPECT_NE(NarrationRunner::take(race + "/none.sailvue-premiere.json")["error"].toString(), "");
-    QFile::remove(race + "/00-PROJECTS/take1.sailvue-race-facts.json");
-    EXPECT_TRUE(NarrationRunner::take(manifest)["error"].toString().contains("export the race"));
-}
-
-TEST_F(NarrationRunnerTest, FindsTheLastExport) {
-    const QString project = race + "/80-SAILVUE/10-PROJECTS/race.json";
-    EXPECT_EQ(NarrationRunner::findManifest("", project), manifest);
-    EXPECT_EQ(NarrationRunner::findManifest(manifest, "Untitled"), manifest);
-    EXPECT_EQ(NarrationRunner::findManifest(race + "/gone.json", project), manifest);
-    EXPECT_EQ(NarrationRunner::findManifest("", "Untitled"), "");
-}
-
 TEST_F(NarrationRunnerTest, RaceNotes) {
-    const QString file = NarrationRunner::take(manifest)["notesFile"].toString();
+    const QString file = race + "/20-DATA/narrative-notes.md";
     EXPECT_EQ(NarrationRunner::saveNotes(file, " "), "");
     EXPECT_FALSE(QFileInfo::exists(file));
     EXPECT_EQ(NarrationRunner::saveNotes(file, "Señor kite"), "");
