@@ -6,46 +6,52 @@ import QtQuick.Layouts
 import QtQuick.Controls.Fusion
 import sails
 
-// The narration of an export to Premiere: write it with Claude, correct the lines, make their voices with ElevenLabs.
-// The writing and the voices are apart, as every new line of voice is paid for.
-Dialog {
-    id: narrationDialog
-    title: take.name ? "Narration of " + take.name : "Narration"
-    modal: true
-    anchors.centerIn: Overlay.overlay
-    closePolicy: Dialog.NoAutoClose
-    width: 820
-    height: Math.min(680, parent ? parent.height - 40 : 680)
+// Two steps of Make video on the project's narration. "narration": write it with Claude for the first cut as it would be
+// exported now. "voices": correct the lines and make their voices with ElevenLabs. They are apart, as every new line of
+// voice is paid for.
+Item {
+    id: narrationPage
 
     required property var raceModel
 
+    property string part: "narration"
+    signal narrationWanted()
+    signal stepWanted(string step)    // Go to the other part, which is already set up
+
+    // Of the job under way: the project, and what it had when the job started
+    property string jobProject: ""
+    property var jobInputs: ({})
+    property bool planning: false
+
     property string page: "setup"     // "setup", "working", "review" or "done"
-    property var take: ({"error": "", "name": "", "srtExists": false})
-    property string outputFolder: ""  // Empty: the usual one
+    property var own: ({"error": "", "srt": "", "srtExists": false})    // RaceTreeModel::narration
+    property string otherSrt: ""      // Another narration, opened by hand. It can only be corrected and voiced.
+    readonly property string srt: otherSrt !== "" ? otherSrt : own.srt
     property string error: ""
     property var writeWarnings: []    // Of the narration under review, if it was just written
 
-    // manifest: the export just made, or empty for the project's last one
-    function openFor(manifest) {
-        outputFolder = ""
+    function activate() {
+        if ( runner.running || planning )   // It goes on while the user is elsewhere
+            return
         error = ""
         writeWarnings = []
-        page = "setup"
-        useTake(manifest !== "" ? manifest : runner.findManifest(raceModel.premiereManifest(), raceModel.projectName))
+        otherSrt = ""
+        own = raceModel.narration()
+        wholeRace.show(runner.readNotes(own.notesFile))
         let notes = raceModel.raceNotes()
         beforeStart.show(notes.beforeStart)
         afterFinish.show(notes.afterFinish)
         chapterNotesText.count = notes.chapterNotes
-        open()
+        page = "setup"
+        if ( part === "voices" && own.srtExists )
+            review([])
     }
 
-    function useTake(manifest) {
-        take = runner.take(manifest, outputFolder)
-        wholeRace.show(take.notesFile !== "" ? runner.readNotes(take.notesFile) : "")
-    }
-
-    function refreshTake() {
-        take = runner.take(take.manifest, outputFolder)
+    // Saves what the user wrote. Returns false, showing the error, if that fails.
+    function leave() {
+        if ( page === "setup" && part === "narration" )
+            return saveNotes()
+        return page === "review" ? saveLines() : true
     }
 
     function localPath(url) {
@@ -55,22 +61,51 @@ Dialog {
     // Everything the user wrote goes to its files. Returns false, showing the error, if it doesn't.
     function saveNotes() {
         raceModel.setRaceNotes(beforeStart.text, afterFinish.text)
-        error = take.notesFile !== "" ? runner.saveNotes(take.notesFile, wholeRace.text) : ""
+        error = own.notesFile !== "" ? runner.saveNotes(own.notesFile, wholeRace.text) : ""
         return error === ""
     }
 
     function write() {
         if ( !saveNotes() )
             return
-        error = raceModel.updateExportNotes(take.factsFile)
-        if ( error !== "" )
-            return
+        startJob()
+        planning = true
+        raceModel.planNarration()
+    }
+
+    Connections {
+        target: raceModel
+        function onNarrationPlanned(planError, warnings) {
+            if ( !planning ) return
+            planning = false
+            if ( planError === "" && jobProject !== raceModel.projectName )
+                planError = "Another project was opened"
+            if ( planError !== "" ) {
+                error = planError
+                page = "setup"
+                return
+            }
+            planWarnings = warnings
+            runner.writeNarration(own.planFile, own.newSrt, introSec.value / 10)
+        }
+    }
+    property var planWarnings: []     // What the export would warn about too
+
+    function startJob() {
         page = "working"
-        runner.writeNarration(take.manifest, take.srt, introSec.value / 10)
+        jobProject = raceModel.projectName
+        jobInputs = raceModel.stepInputs()
+    }
+
+    function jobDone(step) {
+        // Another project may have been opened in the meantime
+        if ( jobProject === raceModel.projectName && otherSrt === "" )
+            raceModel.stepDone(step, jobInputs, step === "narration" ? own.newSrt : own.srt,
+                               step === "narration" ? introSec.value / 10 : -1)
     }
 
     function review(warnings) {
-        error = lines.load(take.srt)
+        error = lines.load(srt)
         writeWarnings = warnings
         page = error === "" ? "review" : "setup"
     }
@@ -90,37 +125,47 @@ Dialog {
     NarrationRunner {
         id: runner
         onFinished: function (job, ok, message, result) {
-            refreshTake()
+            if ( jobProject !== raceModel.projectName ) {   // Its files are made; this page is of another project now
+                activate()
+                return
+            }
             if ( job === "write" ) {
-                if ( ok )
-                    review(warnings)
-                else
+                if ( ok ) {
+                    jobDone("narration")
+                    own = raceModel.narration()
+                    review(planWarnings.concat(warnings))
+                    stepWanted("voices")
+                } else {
                     page = "setup"
+                }
             } else {
+                if ( ok )
+                    jobDone("voices")
                 page = ok ? "done" : "review"
             }
             if ( !ok )
                 error = message
             if ( ok && job === "voices" )
                 doneText.text = result.lines + " lines, " + result.newLines + " of them new.\n\n"
-                    + "In Premiere Pro, select the 60-VOICEOVER bin, or one inside it, click Insert Voiceover in "
-                    + "SailvuePanel and choose this file. The panel imports the MP3s beside it.\n\n" + result.adjustedSrt
+                    + (otherSrt === "" ? "The next step, Premiere export, puts them in the first cut.\n\n" : "")
+                    + "For a Premiere project you already have: select the 60-VOICEOVER bin, or one inside it, click "
+                    + "Insert Voiceover in SailvuePanel and choose this file.\n\n" + result.adjustedSrt
         }
     }
 
     SvFileDialog {
-        id: manifestDialog
-        settingsKey: "narrationManifest"
-        title: "Choose an export: the .sailvue-premiere.json beside the Premiere project"
+        id: otherDialog
+        settingsKey: "narrationSrt"
+        title: "Open another narration, to correct its lines and make its voices"
         fileMode: FileDialog.OpenFile
-        nameFilters: ["Exports of sailvue (*.sailvue-premiere.json)"]
-        onAccepted: { outputFolder = ""; error = ""; useTake(localPath(selectedFile)) }
-    }
-    SvFolderDialog {
-        id: outputDialog
-        settingsKey: "narrationOutput"
-        title: "Folder for the narration and its MP3s"
-        onAccepted: { outputFolder = localPath(selectedFolder); refreshTake() }
+        nameFilters: ["Narrations (*.srt)"]
+        onAccepted: {
+            otherSrt = localPath(selectedFile)
+            if ( otherSrt === own.srt ) otherSrt = ""
+            review([])
+            if ( page === "review" ) stepWanted("voices")
+            else otherSrt = ""
+        }
     }
 
     Dialog {
@@ -131,7 +176,7 @@ Dialog {
         title: "Write it again?"
         contentItem: Label {
             wrapMode: Text.Wrap
-            text: "This take already has a narration, perhaps with your corrections. A new one takes its place; "
+            text: "This project already has a narration, perhaps with your corrections. A new one takes its place; "
                   + "the old one is kept in the folder previous beside it."
         }
         footer: DialogButtonBox {
@@ -157,33 +202,46 @@ Dialog {
         }
     }
 
-    contentItem: ColumnLayout {
+    ColumnLayout {
+        anchors.fill: parent
         spacing: 8
+
+        Label {
+            visible: otherSrt !== ""
+            Layout.fillWidth: true
+            Layout.preferredWidth: 1
+            wrapMode: Text.Wrap
+            color: "#F16704"
+            text: otherSrt.replace(/^.*\//, "") + " is not the narration of the open project "
+                  + raceModel.projectName.replace(/^.*\//, "") + ". You can correct its lines and make its voices, but "
+                  + "the Premiere export doesn't use it."
+        }
 
         // ---- What to make it from
         ColumnLayout {
-            visible: page === "setup"
+            visible: page === "setup" && part === "voices"
+            Layout.fillHeight: true
+            Button { text: "Go to Narration"; onClicked: narrationWanted() }
+            Item { Layout.fillHeight: true }
+        }
+        ColumnLayout {
+            visible: page === "setup" && part === "narration"
             Layout.fillHeight: true
             Layout.fillWidth: true
             Layout.preferredWidth: 1
 
             GridLayout {
                 columns: 3
-                Label { text: "Export" }
+                Label { text: "Narration" }
                 Label {
                     Layout.fillWidth: true
                     elide: Text.ElideMiddle
-                    text: take.manifest || "None"
+                    text: own.srtExists ? own.srt : own.newSrt || ""
                 }
-                Button { text: "Choose..."; onClicked: manifestDialog.open() }
-
-                Label { text: "Output folder" }
-                Label {
-                    Layout.fillWidth: true
-                    elide: Text.ElideMiddle
-                    text: take.outputFolder || ""
+                Button {
+                    text: "Open another..."
+                    onClicked: if ( saveNotes() ) otherDialog.open()
                 }
-                Button { text: "Choose..."; enabled: take.error === ""; onClicked: outputDialog.open() }
 
                 Label { text: "Intro length (sec)" }
                 SpinBox {
@@ -243,13 +301,13 @@ Dialog {
                 wrapMode: Text.Wrap
                 maximumLineCount: 4
                 elide: Text.ElideRight
-                text: runner.status
+                text: planning ? "Planning the cut..." : runner.status
             }
             ProgressBar {
                 Layout.fillWidth: true
                 from: 0; to: 100
                 value: Math.max(0, runner.percent)
-                indeterminate: runner.percent < 0
+                indeterminate: planning || runner.percent < 0
             }
             Warnings { Layout.fillWidth: true; texts: runner.warnings }
             Item { Layout.fillHeight: true }
@@ -309,6 +367,7 @@ Dialog {
                         id: lineText
                         Layout.fillWidth: true
                         Layout.preferredWidth: 1
+                        color: "#e8e8e8"
                         background: Rectangle {
                             color: "#262626"
                             border.color: lineText.activeFocus ? "#4F8AD1" : "#6b6b6b"
@@ -359,7 +418,7 @@ Dialog {
                 wrapMode: TextEdit.Wrap
                 readOnly: true
                 selectByMouse: true
-                color: "white"
+                color: palette.windowText
             }
             Item { Layout.fillHeight: true }
         }
@@ -370,7 +429,7 @@ Dialog {
             visible: text !== ""
             wrapMode: Text.Wrap
             color: "#F16704"
-            text: error !== "" ? error : page === "setup" ? take.error : ""
+            text: error !== "" ? error : page === "setup" ? own.error : ""
         }
 
         RowLayout {
@@ -378,42 +437,31 @@ Dialog {
             Button {
                 visible: page === "working"
                 text: "Cancel"
-                onClicked: runner.cancel()
+                onClicked: planning ? raceModel.stopDataProcessing() : runner.cancel()
             }
             Button {
-                visible: page === "review" || page === "done"
-                text: "Back"
-                onClicked: {
-                    if ( page === "done" )
-                        review([])
-                    else if ( saveLines() )
-                        page = "setup"
-                }
+                visible: page === "done"
+                text: "Back to the lines"
+                onClicked: review([])
             }
             Button {
-                visible: page !== "working"
-                text: "Close"
-                onClicked: if ( page === "setup" ? saveNotes() : saveLines() ) narrationDialog.close()
+                visible: page === "setup" && part === "narration" && own.srtExists
+                text: "Correct the lines"
+                onClicked: if ( saveNotes() ) { review([]); stepWanted("voices") }
             }
             Button {
-                visible: page === "setup" && take.srtExists
-                enabled: take.error === ""
-                text: "Review the narration"
-                onClicked: if ( saveNotes() ) review([])
-            }
-            Button {
-                visible: page === "setup"
-                enabled: take.error === ""
-                highlighted: !take.srtExists
-                text: take.srtExists ? "Write it again..." : "Write narration"
-                onClicked: take.srtExists ? overwriteDialog.open() : write()
+                visible: page === "setup" && part === "narration"
+                enabled: own.error === ""
+                highlighted: !own.srtExists
+                text: own.srtExists ? "Write it again..." : "Write narration"
+                onClicked: own.srtExists ? overwriteDialog.open() : write()
             }
             Button {
                 visible: page === "review"
                 enabled: lines.count > 0
                 highlighted: true
                 text: "Make voices"
-                onClicked: if ( saveLines() ) { page = "working"; runner.makeVoices(take.srt) }
+                onClicked: if ( saveLines() ) { startJob(); runner.makeVoices(srt) }
             }
         }
     }

@@ -51,6 +51,12 @@ class TimelineTest(unittest.TestCase):
         self.assertIn('Start to M1', p[2]['label'])
         self.assertEqual(p[-1]['end'], 12 + 3600 + 30 + 20)
 
+    def test_map_clips_still_to_be_made(self):
+        # The plan of the cut comes before the export makes the clips
+        m = dict(manifest(), route='/x/route.mov', routeSec=22)
+        p = mn.timeline(m, facts(), intro_sec=8)
+        self.assertEqual([x['end'] - x['start'] for x in p if x['kind'] == 'route'], [22])
+
     def test_cut_with_roles(self):
         # The recap cut: live 20:00-20:35 (cut at M1's rounding 20:35-20:38), the map of it, the live rounding,
         # live to the finish chapter's end at 21:00, the final map, then after the finish

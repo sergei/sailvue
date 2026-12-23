@@ -16,6 +16,7 @@ QVariant SrtModel::data(const QModelIndex &index, int role) const {
     switch ( role ){
         case NumberRole: return line.number;
         case TimeRole: return line.times.left(8);
+        case StartSecRole: return line.startSec;
         case SpeakerRole: return line.speaker;
         case LineRole: return line.text;
         case JoinedRole: return line.joined;

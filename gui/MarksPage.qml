@@ -3,20 +3,17 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Controls.Fusion
 
-// Adjust marks: the GPX positions of the marks may be off. Each mark is shown close up with the picked boats'
+// A step of Make video. The GPX positions of the marks may be off. Each mark is shown close up with the picked boats'
 // tracks; the user clicks where the boats rounded it, or fits it to the tracks, or puts it back where the GPX had it.
 // The start line is the first entry: its ends were pinged on the boat, if the instruments did, and the user can
 // move either end, or place both when there was no ping.
-Dialog {
-    id: marksDialog
-    title: "Adjust marks"
-    modal: true
-    anchors.centerIn: Overlay.overlay
-    closePolicy: Dialog.NoAutoClose
+Item {
+    id: marksPage
 
     required property var raceModel
 
-    standardButtons: Dialog.Close
+    property bool active: false      // Shown: the model's answers are for this page
+    property bool findingBoats: false
 
     property var marks: []
     property int current: 0
@@ -25,10 +22,29 @@ Dialog {
 
     readonly property var currentMark: marks.length > current ? marks[current] : null
 
-    onOpened: {
+    function activate() {
+        active = true
         reload()
         current = 0
-        requestPreview()
+        // The marks are fitted to the tracks of boats. Until the user picks some, those that sailed the course will do.
+        let info = raceModel.raceTracksInfo()
+        if ( info.canCreate && !info.settings.selectionMade && info.settings.boats.length === 0 ) {
+            findingBoats = true
+            waiting = true
+            status.text = "Reading AIS..."
+            raceModel.findRaceTracks(info.settings, false)
+        } else {
+            requestPreview()
+        }
+    }
+
+    // Looking at the marks and leaving them is a choice too
+    function leave() {
+        active = false
+        findingBoats = false
+        if ( raceModel.route.hasRoute )
+            raceModel.stepDone("marks", raceModel.stepInputs())
+        return true
     }
 
     function reload() {
@@ -60,12 +76,24 @@ Dialog {
 
     Connections {
         target: raceModel
+        enabled: marksPage.active
+        function onRaceTracksFound(boats, message) {
+            if ( !findingBoats ) return
+            findingBoats = false
+            let settings = raceModel.raceTracksInfo().settings
+            settings.boats = boats.filter(b => b.autoSelected && !b.own).map(b => ({"mmsi": b.mmsi, "group": 0}))
+            raceModel.setRaceTracks(settings)   // Not selectionMade: that is the next step
+            requestPreview()
+        }
+        function onProgressStatus(state, progress) {
+            if ( findingBoats ) status.text = state + " " + progress + "%"
+        }
         function onMarkPreviewReady(pngUrl, markName, geometry, message) {
             if ( currentMark === null || markName !== currentMark.name ) return
             waiting = false
             if ( pngUrl !== "" ) {
                 closeUp.source = pngUrl
-                marksDialog.geometry = geometry
+                marksPage.geometry = geometry
             }
             status.text = message
         }

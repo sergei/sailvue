@@ -13,6 +13,7 @@
 #include "navcomputer/Calibration.h"
 #include "n2k/ExpeditionReader.h"
 #include "adobe_premiere/PremiereManifest.h"
+#include "Workflow.h"
 #include "adobe_premiere/RaceFacts.h"
 #include "Insta360/Insta360.h"
 #include "movie/MapSource.h"
@@ -138,7 +139,7 @@ std::list<CameraClipInfo *> Worker::raceClips(qint64 raceStartIdx, qint64 raceEn
 void Worker::exportPremiere(const QString &moviePathUrl, const QString &prprojUrl, const QString &polarUrl,
                             int cameraUtcOffsetMs, const QString &projectName,
                             qint64 raceStartIdx, qint64 raceEndIdx, const QJsonObject &route,
-                            const QJsonObject &raceJob, const QString &raceInfoUrl) {
+                            const QJsonObject &raceJob, const QString &raceInfoUrl, const QJsonObject &voiceover) {
   std::cout << "exportPremiere " << moviePathUrl.toStdString() << " -> " << prprojUrl.toStdString() << std::endl;
 
   std::string moviePath = QUrl(moviePathUrl).toLocalFile().toStdString();
@@ -177,29 +178,102 @@ void Worker::exportPremiere(const QString &moviePathUrl, const QString &prprojUr
   movieProducer.makeOverlaysForAllClips(clips);
   movieProducer.makePilotClips(clips);
 
-  // The route animation is made if the project has a route and the clip doesn't exist yet
+  std::vector<std::string> warnings;
+
+  // The route animation is made if the project has a route and the clip doesn't exist, or is out of date
   std::optional<std::string> routeClip;
   if (!SailedRoute::fromJson(route).isEmpty()) {
     auto routePath = RouteAnimationMaker::clipPath(moviePath);
     QString routeMessage;
-    if (std::filesystem::exists(routePath) || renderRouteAnimation(moviePath, route, routeMessage)) {
+    if (Workflow::clipIsCurrent(routePath, route) || renderRouteAnimation(moviePath, route, routeMessage)) {
       routeClip = routePath.string();
     } else {
-      std::cerr << "exportPremiere: " << routeMessage.toStdString() << std::endl;
+      warnings.push_back(routeMessage.toStdString());
+      if (std::filesystem::exists(routePath)) routeClip = routePath.string();   // The old one, still whole
     }
   }
 
-  // The race animation is made if boats were picked for it and the clip doesn't exist yet
+  // The race animation is made if boats were picked for it and the clip doesn't exist, or is out of date
   std::optional<std::string> raceClip;
   if (!raceJob.isEmpty()) {
     auto racePath = RaceAnimationMaker::clipPath(moviePath);
     QString raceMessage;
-    if (std::filesystem::exists(racePath) || renderRaceAnimation(moviePath, raceJob, raceMessage)) {
+    if (Workflow::clipIsCurrent(racePath, raceJob) || renderRaceAnimation(moviePath, raceJob, raceMessage)) {
       raceClip = racePath.string();
     } else {
-      std::cerr << "exportPremiere: " << raceMessage.toStdString() << std::endl;
+      warnings.push_back(raceMessage.toStdString());
+      if (std::filesystem::exists(racePath)) raceClip = racePath.string();
     }
   }
+
+  QString message, madeManifest;
+  try {
+    QJsonObject extra;
+    if (!voiceover.isEmpty()) extra["voiceover"] = voiceover;
+    const size_t clipCount = writeCut(prprojFile, moviePath, clips, cameraUtcOffsetMs, projectName, raceStartIdx,
+                                      raceEndIdx, route, raceJob, raceInfoUrl, routeClip, raceClip, extra, warnings);
+    std::filesystem::copy_file(templateFile, prprojFile);
+    message = QString("Created %1 with %2 clips%3.\nOpen it in Premiere Pro and click 'Build First Cut from sailvue' in SailvuePanel.")
+        .arg(QString::fromStdString(prprojFile.string())).arg(clipCount)
+        .arg(voiceover.isEmpty() ? QString() : QString(" and %1 lines of narration").arg(voiceover["lines"].toArray().size()));
+    for (const auto &w: warnings) message += "\n" + QString::fromStdString(w);
+    madeManifest = QString::fromStdString(manifestFile.string());
+  } catch (const std::exception &e) {
+    message = QString("Export failed: ") + e.what();
+  }
+
+  emit exportPremiereFinished(moviePathUrl, message, madeManifest);
+}
+
+void Worker::planCut(const QString &planFile, const QString &moviePathUrl, int cameraUtcOffsetMs, const QString &projectName,
+                     qint64 raceStartIdx, qint64 raceEndIdx, const QJsonObject &route, const QJsonObject &raceJob,
+                     const QString &raceInfoUrl) {
+  b_keepRunning = true;
+  const std::filesystem::path moviePath = QUrl(moviePathUrl).toLocalFile().toStdString();
+  auto clips = raceClips(raceStartIdx, raceEndIdx);
+  if (clips.empty()) {
+    emit cutPlanned("There are no camera clips in the current race", {});
+    return;
+  }
+  // The export will make the map clips that are missing or out of date: with the lengths they are set to
+  QJsonObject extra;
+  std::optional<std::string> routeClip, raceClip;
+  if (auto sailedRoute = SailedRoute::fromJson(route); !sailedRoute.isEmpty()) {
+    auto path = RouteAnimationMaker::clipPath(moviePath);
+    routeClip = path.string();
+    if (!Workflow::clipIsCurrent(path, route)) extra["routeSec"] = sailedRoute.animation().durationSec;
+  }
+  if (!raceJob.isEmpty()) {
+    auto path = RaceAnimationMaker::clipPath(moviePath);
+    raceClip = path.string();
+    if (!Workflow::clipIsCurrent(path, raceJob))
+      extra["raceSec"] = RaceTracksSettings::fromJson(raceJob["settings"].toObject()).durationSec;
+  }
+  std::vector<std::string> warnings;
+  QString error;
+  const std::filesystem::path stem = QString(planFile).replace(".sailvue-premiere.json", ".prproj").toStdString();
+  try {
+    std::filesystem::remove(RaceFacts::pathFor(stem));   // Never those of an earlier plan
+    writeCut(stem, moviePath, clips, cameraUtcOffsetMs, projectName, raceStartIdx, raceEndIdx, route, raceJob,
+             raceInfoUrl, routeClip, raceClip, extra, warnings);
+    if (!std::filesystem::exists(RaceFacts::pathFor(stem)))
+      error = "The cut was not planned: " + QString::fromStdString(warnings.back());
+  } catch (const std::exception &e) {
+    error = QString("The cut was not planned: ") + e.what();
+  }
+  if (stopRequested()) error = "Cancelled";
+  QStringList texts;
+  for (const auto &w: warnings) texts << QString::fromStdString(w);
+  emit cutPlanned(error, texts);
+}
+
+size_t Worker::writeCut(const std::filesystem::path &prprojFile, const std::filesystem::path &produceFolder,
+                        const std::list<CameraClipInfo *> &clips, int cameraUtcOffsetMs, const QString &projectName,
+                        qint64 raceStartIdx, qint64 raceEndIdx, const QJsonObject &route, const QJsonObject &raceJob,
+                        const QString &raceInfoUrl, const std::optional<std::string> &routeClip,
+                        const std::optional<std::string> &raceClip, const QJsonObject &extra,
+                        std::vector<std::string> &warnings) {
+  std::filesystem::create_directories(prprojFile.parent_path());
 
   // Chapters and notes of the current race
   std::list<Chapter *> chapters;
@@ -213,8 +287,7 @@ void Worker::exportPremiere(const QString &moviePathUrl, const QString &prprojUr
     }
   }
 
-  std::vector<std::string> warnings;
-  auto manifestClips = PremiereManifest::build(chapters, m_rInstrDataVector, clips, moviePath,
+  auto manifestClips = PremiereManifest::build(chapters, m_rInstrDataVector, clips, produceFolder,
                                                cameraUtcOffsetMs, &warnings);
 
   // The race animation in pieces between our mark roundings, the camera clips split around them
@@ -226,24 +299,9 @@ void Worker::exportPremiere(const QString &moviePathUrl, const QString &prprojUr
   for (const auto &w: warnings) {
     std::cerr << "exportPremiere: " << w << std::endl;
   }
-
-  QString message, madeManifest;
-  try {
-    PremiereManifest::write(manifestClips, manifestFile, projectName.toStdString(), moviePath, routeClip, raceClip,
-                            cut);
-    std::filesystem::create_directories(prprojFile.parent_path());
-    std::filesystem::copy_file(templateFile, prprojFile);
-    message = QString("Created %1 with %2 clips.\nOpen it in Premiere Pro and click 'Build First Cut from sailvue' in SailvuePanel.")
-        .arg(QString::fromStdString(prprojFile.string())).arg(manifestClips.size());
-    if (!warnings.empty()) {
-      message += QString("\n%1 warning(s), see the log").arg(warnings.size());
-    }
-    madeManifest = QString::fromStdString(manifestFile.string());
-  } catch (const std::exception &e) {
-    message = QString("Export failed: ") + e.what();
-  }
-
-  emit exportPremiereFinished(moviePathUrl, message, madeManifest);
+  PremiereManifest::write(manifestClips, PremiereManifest::manifestPathFor(prprojFile), projectName.toStdString(),
+                          produceFolder, routeClip, raceClip, cut, extra);
+  return manifestClips.size();
 }
 
 static std::filesystem::path tileCacheDir() {
@@ -350,6 +408,7 @@ bool Worker::renderRouteAnimation(const std::filesystem::path &produceFolder, co
     return false;
   }
 
+  Workflow::writeClipRecord(movPath, route["record"].toObject());
   message = QString("Created %1").arg(QString::fromStdString(movPath.string()));
   if (maker.mosaic().missingTiles > 0) {
     message += QString("\n%1 of %2 imagery tiles were missing (offline, or outside the US) and are drawn as plain water.")
@@ -655,6 +714,7 @@ bool Worker::renderRaceAnimation(const std::filesystem::path &produceFolder, con
     message = listener.isStopRequested() ? "Race animation stopped" : "Race animation failed, see the log";
     return false;
   }
+  Workflow::writeClipRecord(movPath, job["record"].toObject());
   message = QString("Created %1").arg(QString::fromStdString(movPath.string()));
   if (maker->mosaic().missingTiles > 0) {
     message += QString("\n%1 of %2 imagery tiles were missing (offline, or outside the US) and are drawn as plain water.")

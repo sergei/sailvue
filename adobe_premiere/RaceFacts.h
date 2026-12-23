@@ -56,10 +56,6 @@ struct RaceFactsInput {
 namespace RaceFacts {
     QJsonObject build(const RaceFactsInput &in);
     void write(const QJsonObject &facts, const std::filesystem::path &file);
-    // Replaces the crew's notes in facts written earlier, so that notes added after the export count.
-    // The race [raceStartUtcMs, raceEndUtcMs] must be the one of the facts. Returns an error, empty on success.
-    std::string updateNotes(const std::filesystem::path &file, const CrewNotes &notes, int64_t raceStartUtcMs,
-                            int64_t raceEndUtcMs);
     std::filesystem::path pathFor(const std::filesystem::path &prprojFile);
 
     // True wind direction in degrees (0..360) of one epoch, from magnetic heading + TWA + variation;

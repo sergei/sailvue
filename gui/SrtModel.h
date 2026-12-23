@@ -14,7 +14,7 @@ class SrtModel : public QAbstractListModel {
     Q_PROPERTY(bool dirty READ dirty NOTIFY dirtyChanged)
     Q_PROPERTY(int count READ count NOTIFY countChanged)
 public:
-    enum Roles { NumberRole = Qt::UserRole + 1, TimeRole, SpeakerRole, LineRole,
+    enum Roles { NumberRole = Qt::UserRole + 1, TimeRole, StartSecRole, SpeakerRole, LineRole,
                  JoinedRole,      // Starts as the line before ends: "[+Joe]: ..." in the file
                  TooLongRole };   // With the lines joined to it, takes longer to say than there is until the next one
 

@@ -36,6 +36,8 @@ void Project::reset() {
     m_gpxPath = "";
     m_raceInfoPath = "";
     m_premiereManifest = "";
+    m_produceFolder = "";
+    m_madeFrom = {};
     m_raceTracks = RaceTracksSettings();
     m_isDirty = false;
 }
@@ -78,6 +80,10 @@ void Project::fromJson(const QJsonObject &json){
     setGpxPath(json["gpxPath"].toString());
     setRaceInfoPath(json["raceInfoPath"].toString());
     setPremiereManifest(json["premiereManifest"].toString());
+
+    // Optional: projects made before Make video have neither
+    setProduceFolder(json["produceFolder"].toString());
+    m_madeFrom = json["madeFrom"].toObject();
 
     // Optional: projects made before the race animation have no race tracks
     m_raceTracks = RaceTracksSettings();
@@ -157,6 +163,12 @@ QJsonObject Project::toJson() const {
     if ( !m_premiereManifest.isEmpty() ){
         json["premiereManifest"] = m_premiereManifest;
     }
+    if ( !m_produceFolder.isEmpty() ){
+        json["produceFolder"] = m_produceFolder;
+    }
+    if ( !m_madeFrom.isEmpty() ){
+        json["madeFrom"] = m_madeFrom;
+    }
     if ( !(m_raceTracks == RaceTracksSettings()) ){
         json["raceTracks"] = m_raceTracks.toJson();
     }
@@ -231,6 +243,11 @@ bool Project::save()  {
 
 bool Project::saveAs(const QString &url)  {
     QString path = QUrl(url).toLocalFile();
+    if ( m_projectName != "Untitled" && path != m_projectName ){
+        m_premiereManifest = "";
+        m_produceFolder = "";
+        for ( const char *step : {"export", "narration", "voices"} ) m_madeFrom.remove(step);
+    }
     return storeProject(path);
 }
 

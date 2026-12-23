@@ -11,8 +11,6 @@
 #include "NarrationRunner.h"
 #include "Settings.h"
 
-static const QString MANIFEST_SUFFIX = ".sailvue-premiere.json";
-
 NarrationRunner::NarrationRunner(QObject *parent) : QObject(parent) {}
 
 NarrationRunner::~NarrationRunner() {
@@ -21,60 +19,6 @@ NarrationRunner::~NarrationRunner() {
         m_process->kill();
         m_process->waitForFinished(2000);
     }
-}
-
-// The race folder, the one above 80-SAILVUE, as race_root in make_narrative.py; empty if the path isn't in one
-static QString raceRoot(const QString &path) {
-    for ( QDir dir(path); ; ){
-        if ( dir.dirName() == "80-SAILVUE" )
-            return QFileInfo(dir.absolutePath()).path();
-        const QString parent = QFileInfo(dir.absolutePath()).path();
-        if ( parent == dir.absolutePath() || parent == "." )
-            return "";
-        dir.setPath(parent);
-    }
-}
-
-QVariantMap NarrationRunner::take(const QString &manifestPath, const QString &outputFolder) {
-    QVariantMap t{{"error", ""}, {"name", ""}, {"manifest", manifestPath}, {"factsFile", ""}, {"notesFile", ""},
-                  {"outputFolder", ""}, {"srt", ""}, {"srtExists", false}, {"adjustedSrt", ""}};
-    auto error = [&t](const QString &text) { t["error"] = text; return t; };
-    if ( manifestPath.isEmpty() )
-        return error("Export the race to Adobe Premiere Pro first, or choose an earlier export");
-    if ( !manifestPath.endsWith(MANIFEST_SUFFIX) )
-        return error("Not an export of sailvue: its name ends with " + MANIFEST_SUFFIX);
-    QFile file(manifestPath);
-    if ( !file.open(QIODevice::ReadOnly) )
-        return error(manifestPath + " not found");
-    const QString produce = QJsonDocument::fromJson(file.readAll()).object()["produceFolder"].toString();
-    if ( produce.isEmpty() )
-        return error(manifestPath + " can't be read");
-
-    const QString stem = manifestPath.chopped(MANIFEST_SUFFIX.size());
-    const QString name = QFileInfo(stem).fileName();
-    QString root = raceRoot(produce);
-    if ( root.isEmpty() ) root = QFileInfo(QDir(produce).absolutePath()).path();
-    const QString out = outputFolder.isEmpty() ? root + "/60-VOICEOVER/" + name + "-AI" : outputFolder;
-    t["name"] = name;
-    t["factsFile"] = stem + ".sailvue-race-facts.json";
-    t["notesFile"] = root + "/20-DATA/narrative-notes.md";
-    t["outputFolder"] = out;
-    t["srt"] = out + "/" + name + "-narrative.srt";
-    t["srtExists"] = QFileInfo::exists(t["srt"].toString());
-    t["adjustedSrt"] = out + "/" + name + "-narrative_adjusted.srt";
-    if ( !QFileInfo::exists(t["factsFile"].toString()) )
-        return error("This export has no race facts: export the race to Premiere again");
-    return t;
-}
-
-QString NarrationRunner::findManifest(const QString &lastExport, const QString &projectFile) {
-    if ( !lastExport.isEmpty() && QFileInfo::exists(lastExport) )
-        return lastExport;
-    const QString root = raceRoot(projectFile);
-    if ( root.isEmpty() )
-        return "";
-    const auto found = QDir(root + "/00-PROJECTS").entryInfoList({"*" + MANIFEST_SUFFIX}, QDir::Files, QDir::Time);
-    return found.isEmpty() ? "" : found.first().absoluteFilePath();
 }
 
 QString NarrationRunner::readNotes(const QString &path) {

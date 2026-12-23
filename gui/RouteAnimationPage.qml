@@ -4,29 +4,27 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Controls.Fusion
 
-// Make route animation: duration and map rotation with a preview of the first frame, then render
-Dialog {
-    id: routeAnimationDialog
-    title: "Make route animation"
-    modal: true
-    anchors.centerIn: Overlay.overlay
+// A step of Make video: duration and map rotation of the route animation with a preview of the first frame, then render
+Item {
+    id: routeAnimationPage
 
     required property var raceModel
 
-    // Render in the footer, so it shows however tall the content is
-    footer: DialogButtonBox {
-        Button {
-            text: "Render..."
-            DialogButtonBox.buttonRole: DialogButtonBox.ActionRole
-            onClicked: produceFolderDialog.open()
-        }
-        Button {
-            text: "Close"
-            DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
-        }
+    function leave() {
+        previewTimer.stop()
+        return true
     }
 
-    onOpened: {
+    // The clip goes to 30-ROUTE/route.mov in the project's produce folder
+    function run() {
+        previewTimer.stop()
+        raceModel.setRouteAnimation(duration.value, rotation.value)
+        raceModel.makeRouteAnimation(raceModel.produceFolder)
+    }
+
+    function activate() {
+        if ( !raceModel.route.hasRoute )
+            return
         let route = raceModel.route
         duration.value = Math.round(route.durationSec)
         rotation.value = Math.round(route.rotationDeg)
@@ -58,25 +56,14 @@ Dialog {
         onTriggered: requestPreview()
     }
 
-    SvFolderDialog {
-        id: produceFolderDialog
-        settingsKey: "routeProduceFolder"
-        title: "Select produce folder: the clip goes to 30-ROUTE/route.mov"
-        onAccepted: {
-            raceModel.setRouteAnimation(duration.value, rotation.value)
-            raceModel.makeRouteAnimation(selectedFolder)
-            routeAnimationDialog.close()
-        }
-    }
-
-    // Scrolls when the window is too short for it
+    // Scrolls when the window is too small for it
     ScrollView {
         id: scroll
         clip: true
         contentWidth: content.implicitWidth
         contentHeight: content.implicitHeight
-        implicitWidth: content.implicitWidth + 16   // Room for the scroll bar
-        implicitHeight: Math.min(content.implicitHeight, Overlay.overlay ? Overlay.overlay.height - 160 : 800)
+        anchors.fill: parent
+        enabled: raceModel.route.hasRoute
 
     ColumnLayout {
         id: content
@@ -124,7 +111,7 @@ Dialog {
 
         CurrentsSettings {
             id: currents
-            raceModel: routeAnimationDialog.raceModel
+            raceModel: routeAnimationPage.raceModel
             onEdited: function (style) {
                 raceModel.setRouteCurrents(style)
                 previewTimer.restart()

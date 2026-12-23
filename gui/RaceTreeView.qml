@@ -207,13 +207,64 @@ Rectangle {
         anchors.right: parent.right
         anchors.bottom: addRaceButton.top
         onClicked: {
-            autoChaptersNotes.text = raceModel.autoChapters()
-            // The race is selected now: show its chapters
-            let race = racesTreeViewSelectionModel.currentIndex
-            if ( raceModel.rowCount(race) > 0 )
-                racesTreeView.expandToIndex(raceModel.index(0, 0, race))
-            autoChaptersDialog.open()
+            let first = raceModel.beforeAutoChapters()
+            if ( first.length > 0 ) {
+                beforeChaptersDialog.steps = first
+                beforeChaptersDialog.open()
+            } else {
+                showAutoChapters()
+            }
         }
+    }
+
+    function showAutoChapters() {
+        autoChaptersNotes.text = runAutoChapters()
+        autoChaptersDialog.open()
+    }
+
+    // Returns what was added, for the user
+    function runAutoChapters() {
+        let notes = raceModel.autoChapters()
+        // The race is selected now: show its chapters
+        let race = racesTreeViewSelectionModel.currentIndex
+        if ( raceModel.rowCount(race) > 0 )
+            racesTreeView.expandToIndex(raceModel.index(0, 0, race))
+        return notes
+    }
+
+    // The chapters are better with the marks in place and our boat found in the results
+    signal stepWanted(string key)
+    Dialog {
+        id: beforeChaptersDialog
+        property var steps: []
+        title: "Before the chapters"
+        modal: true
+        width: 460
+        anchors.centerIn: Overlay.overlay
+        contentItem: ColumnLayout {
+            Repeater {
+                model: beforeChaptersDialog.steps
+                delegate: RowLayout {
+                    required property var modelData
+                    Label { text: modelData.text; Layout.fillWidth: true; Layout.preferredWidth: 1; wrapMode: Text.Wrap }
+                    Button {
+                        text: modelData.step === "marks" ? "Marks..." : "Boats..."
+                        onClicked: { beforeChaptersDialog.close(); stepWanted(modelData.step) }
+                    }
+                }
+            }
+        }
+        footer: DialogButtonBox {
+            Button {
+                text: "Go on"
+                DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
+            }
+            Button {
+                text: "Cancel"
+                DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
+            }
+        }
+        onAccepted: showAutoChapters()
     }
 
     Dialog {

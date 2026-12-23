@@ -237,29 +237,4 @@ TEST(RaceFactsTest, CrewNotes) {
     QJsonObject note = notes["chapters"].toArray()[0].toObject();
     EXPECT_EQ(note["note"].toString(), "The sheet jammed");
     EXPECT_EQ(note["atUtc"], facts["chapters"].toArray()[1].toObject()["atUtc"]);
-
-    // Notes changed after the export
-    auto dir = fs::temp_directory_path() / "sailvue_crew_notes";
-    fs::create_directories(dir);
-    auto file = dir / "take1.sailvue-race-facts.json";
-    RaceFacts::write(facts, file);
-    auto read = [&file] {
-        std::ifstream f(file);
-        std::string text((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
-        return QJsonDocument::fromJson(QByteArray::fromStdString(text)).object();
-    };
-    r.setNotes("", "Beer");
-    int64_t from = GUN - 10 * MIN, to = GUN + 30 * MIN;
-    EXPECT_EQ(RaceFacts::updateNotes(file, CrewNotes::of(r, v), from, to), "");
-    QJsonObject updated = read();
-    EXPECT_FALSE(updated["crewNotes"].toObject().contains("beforeStart"));
-    EXPECT_EQ(updated["crewNotes"].toObject()["afterFinish"].toString(), "Beer");
-    EXPECT_EQ(updated["legs"], facts["legs"]);   // The rest stays
-
-    // Another race's export, or none
-    EXPECT_NE(RaceFacts::updateNotes(file, {}, to + MIN, to + 60 * MIN), "");
-    EXPECT_EQ(read(), updated);
-    EXPECT_NE(RaceFacts::updateNotes(dir / "none.json", {}, from, to), "");
-    EXPECT_EQ(RaceFacts::updateNotes(file, {}, from, to), "");
-    EXPECT_FALSE(read().contains("crewNotes"));
 }

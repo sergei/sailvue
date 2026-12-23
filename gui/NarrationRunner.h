@@ -7,7 +7,7 @@
 #include <QVariantMap>
 #include <qqml.h>
 
-// Runs the narration scripts (voiceover/) for File > Make narration: writing the narration with Claude and making
+// Runs the narration scripts (voiceover/) for File > Make video: writing the narration with Claude and making
 // its voices with ElevenLabs. They report with --progress-json, see voiceover/script_progress.py.
 class NarrationRunner : public QObject {
     Q_OBJECT
@@ -31,13 +31,6 @@ public:
     [[nodiscard]] QString status() const { return m_status; }
     [[nodiscard]] int percent() const { return m_percent; }
     [[nodiscard]] QStringList warnings() const { return m_warnings; }
-
-    // The files of one take, from the manifest of its export. The output folder is <race>/60-VOICEOVER/<take>-AI
-    // unless another is given. {"error" (empty if usable), "name", "manifest", "factsFile", "notesFile",
-    //  "outputFolder", "srt", "srtExists", "adjustedSrt"}
-    Q_INVOKABLE [[nodiscard]] static QVariantMap take(const QString &manifestPath, const QString &outputFolder = "");
-    // The manifest to start from: the project's last export, else the newest in the race's 00-PROJECTS; may be empty
-    Q_INVOKABLE [[nodiscard]] static QString findManifest(const QString &lastExport, const QString &projectFile);
 
     // Notes on the whole race, <race>/20-DATA/narrative-notes.md
     Q_INVOKABLE [[nodiscard]] static QString readNotes(const QString &file);

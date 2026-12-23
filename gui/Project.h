@@ -4,6 +4,7 @@
 
 #include <iostream>
 #include <qqml.h>
+#include <QJsonObject>
 #include <QSettings>
 #include "navcomputer/RaceData.h"
 #include "navcomputer/SurfDetector.h"
@@ -101,6 +102,24 @@ public:
     }
     [[nodiscard]] QString premiereManifest() const { return m_premiereManifest; }
 
+    // Where the clips of this project go, as a path; empty for the usual place (Workflow::produceFolder)
+    void setProduceFolder(const QString &folder){
+        if ( folder == m_produceFolder )
+            return;
+        m_produceFolder = folder;
+        m_isDirty = true;
+    }
+    [[nodiscard]] QString produceFolder() const { return m_produceFolder; }
+
+    // What a step of making the video was made from (see Workflow); empty if it isn't known
+    void setMadeFrom(const QString &step, const QJsonObject &inputs){
+        if ( m_madeFrom[step].toObject() == inputs )
+            return;
+        m_madeFrom[step] = inputs;
+        m_isDirty = true;
+    }
+    [[nodiscard]] QJsonObject madeFrom(const QString &step) const { return m_madeFrom[step].toObject(); }
+
     // Race animation: boats picked from the AIS, groups and colors
     void setRaceTracks(const RaceTracksSettings &raceTracks){
         if ( raceTracks == m_raceTracks )
@@ -139,6 +158,7 @@ public:
 
     bool load(const QString &path);
     bool save();
+    // The new project starts without the exports, clips and narration of the old one: they stay the old one's
     bool saveAs(const QString &path);
 
     void fromJson(const  QJsonObject &json);
@@ -172,6 +192,8 @@ private:
     QString m_gpxPath = "";
     QString m_raceInfoPath = "";
     QString m_premiereManifest = "";
+    QString m_produceFolder = "";
+    QJsonObject m_madeFrom;
     RaceTracksSettings m_raceTracks;
     bool m_isDirty = false;
 

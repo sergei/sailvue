@@ -102,6 +102,8 @@ set(GUI_SRC
         gui/Worker.cpp
         gui/Worker.h
         gui/Project.cpp
+        gui/Workflow.cpp
+        gui/Workflow.h
         gui/Project.h
         gui/Settings.cpp
         gui/Settings.h
@@ -238,15 +240,18 @@ set(qml_resource_files
         "gui/RaceTreeView.qml"
         "gui/SurfSettings.qml"
         "gui/RaceTimeLine.qml"
-        "gui/RouteAnimationDialog.qml"
+        "gui/RouteAnimationPage.qml"
         "gui/CurrentsSettings.qml"
-        "gui/RaceTracksDialog.qml"
-        "gui/MarksDialog.qml"
+        "gui/RaceTracksPage.qml"
+        "gui/MarksPage.qml"
         "gui/SvFileDialog.qml"
         "gui/SvFolderDialog.qml"
-        "gui/ExportPremiereDialog.qml"
-        "gui/NarrationDialog.qml"
+        "gui/ExportPremierePage.qml"
+        "gui/NarrationPage.qml"
         "gui/NarrationSettings.qml"
+        "gui/MakeVideoWizard.qml"
+        "gui/ChaptersPage.qml"
+        "gui/ProduceFolderField.qml"
         "gui/NotesEditor.qml"
         "gui/NotesField.qml"
 )

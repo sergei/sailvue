@@ -11,6 +11,7 @@ Sailvue prepares sailing race videos from Insta360 footage and boat instrument d
   - Numerical readings of some instruments
   - During the start the race timer is shown
 - Makes pilot clips, and exports an Adobe Premiere Pro project with the clips, overlays, pilot clips and chapter markers, ready to edit.
+- "Make video..." goes through all the steps in order, from the marks to the narration's voices, and says which are better done again after a change.
 
 ## Inputs
 - Insta360 360° videos (`.insv`), with the LRV proxy files the camera writes next to them.

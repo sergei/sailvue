@@ -16,6 +16,7 @@ Dialog {
     required property var raceModel
 
     property bool newProject: true
+    property bool wizardNext: false    // A new project is being read: Make video comes next
 
     // What is chosen so far, the paths as URLs
     property string insta360Path
@@ -92,6 +93,7 @@ Dialog {
 
     // Closes only if the settings were applied, otherwise shows the error
     function apply() {
+        wizardNext = newProject      // Before the reading starts
         let error = raceModel.applyProjectSettings({
             "insta360Path": insta360Path,
             "nmeaPath": nmeaPath,
@@ -105,8 +107,10 @@ Dialog {
         }, newProject)
         if ( error === "" )
             close()
-        else
+        else {
+            wizardNext = false
             errorText.text = error
+        }
     }
 
     footer: DialogButtonBox {

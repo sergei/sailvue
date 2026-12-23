@@ -1,17 +1,18 @@
 # Adobe Premiere Pro production workflow
 
 ## First cut
-1. In sailvue: File → `Export to Adobe Premiere Pro...`, select the produce folder, then where to save the `.prproj`.
-   Missing overlays and pilot clips are made, SAILVUE-V3 is copied to the `.prproj`, and the manifest
+1. In sailvue: File → `Make video...`, step Premiere export. The folder for the clips and the `.prproj` are filled in from the project's name.
+   Missing overlays and pilot clips are made, map clips that are out of date are made again, SAILVUE-V3 is copied to the `.prproj`, and the manifest
    `<project>.sailvue-premiere.json` is written next to it.
 2. Open that `.prproj` in Premiere Pro. In SailvuePanel click `Build First Cut from sailvue...`.
    The panel fills `01-FIRST-CUT`: Insta360 clips with Reframe, overlays, pilot clips, and chapter markers,
-   with the race animation cut in leg by leg if there is one (see [Race cut](#race-cut)), then saves.
+   with the race animation cut in leg by leg if there is one (see [Race cut](#race-cut)), and the narration's voices and
+   captions if it was exported with one, then saves. The voices go on the audio track `voiceover`.
 3. Turn on Direction Lock by hand, one clip at a time (Source Settings is greyed out for a multi-selection):
    for each `.insv` clip in bin `10-FOOTAGE/10-INSTA-360`, right-click → Modify → Source Settings..., tick Direction Lock, Confirm.
 
 ## Race cut
-When the produce folder has a race animation (`35-RACE/race.mov`, rendered from Race Tracks), the first cut
+When the produce folder has a race animation (`35-RACE/race.mov`, rendered in Make video), the first cut
 tells the race in time order: the live footage of a stretch of the race, then the map of the same stretch as a
 recap, then the live footage carries on from there. A mark rounding is seen live only.
 

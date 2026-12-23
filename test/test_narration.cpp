@@ -145,33 +145,8 @@ protected:
     NarrationRunner runner;
 };
 
-TEST_F(NarrationRunnerTest, FindsTheFilesOfTheTake) {
-    QVariantMap t = NarrationRunner::take(manifest);
-    EXPECT_EQ(t["error"].toString(), "");
-    EXPECT_EQ(t["name"].toString(), "take1");
-    EXPECT_EQ(t["srt"].toString(), race + "/60-VOICEOVER/take1-AI/take1-narrative.srt");
-    EXPECT_EQ(t["notesFile"].toString(), race + "/20-DATA/narrative-notes.md");
-    EXPECT_FALSE(t["srtExists"].toBool());
-    write(t["srt"].toString(), SRT);
-    EXPECT_TRUE(NarrationRunner::take(manifest)["srtExists"].toBool());
-    EXPECT_EQ(NarrationRunner::take(manifest, "/other")["srt"].toString(), "/other/take1-narrative.srt");
-
-    EXPECT_NE(NarrationRunner::take("")["error"].toString(), "");
-    EXPECT_NE(NarrationRunner::take(race + "/none.sailvue-premiere.json")["error"].toString(), "");
-    QFile::remove(race + "/00-PROJECTS/take1.sailvue-race-facts.json");
-    EXPECT_TRUE(NarrationRunner::take(manifest)["error"].toString().contains("export the race"));
-}
-
-TEST_F(NarrationRunnerTest, FindsTheLastExport) {
-    const QString project = race + "/80-SAILVUE/10-PROJECTS/race.json";
-    EXPECT_EQ(NarrationRunner::findManifest("", project), manifest);
-    EXPECT_EQ(NarrationRunner::findManifest(manifest, "Untitled"), manifest);
-    EXPECT_EQ(NarrationRunner::findManifest(race + "/gone.json", project), manifest);
-    EXPECT_EQ(NarrationRunner::findManifest("", "Untitled"), "");
-}
-
 TEST_F(NarrationRunnerTest, RaceNotes) {
-    const QString file = NarrationRunner::take(manifest)["notesFile"].toString();
+    const QString file = race + "/20-DATA/narrative-notes.md";
     EXPECT_EQ(NarrationRunner::saveNotes(file, " "), "");
     EXPECT_FALSE(QFileInfo::exists(file));
     EXPECT_EQ(NarrationRunner::saveNotes(file, "Señor kite"), "");

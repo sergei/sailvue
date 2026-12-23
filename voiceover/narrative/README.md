@@ -36,12 +36,16 @@ in two narrations, add a line. If an example contradicts it, fix the example too
 
 1. While editing, write notes for the narration: select a chapter for its own, or the race for before the start and
    after the finish. They are taken as fact, and are saved in the project.
-2. Put the NOR, SI and results in the race info folder (below), and Export to Adobe Premiere Pro.
-3. **Make narration...** when the export finishes, or later in the File menu: set the intro length, add notes on the
-   whole race, and click Write narration (paid: Claude).
-4. Correct or delete lines in the list, tick **Join** on a reply that should follow the line before with no pause, then
-   Make voices (paid: ElevenLabs, only for new and edited lines).
-5. In Premiere, select the `60-VOICEOVER` bin, Insert Voiceover, and choose `<take>-narrative_adjusted.srt`.
+2. Put the NOR, SI and results in the race info folder (below).
+3. In File > Make video..., step **Narration**: set the intro length, add notes on the whole race, and click Write
+   narration (paid: Claude). It is written for the first cut as it would be exported now.
+4. In the next step, **Voices**: correct or delete lines in the list, tick **Join** on a reply that should follow the line
+   before with no pause, then Make voices (paid: ElevenLabs, only for new and edited lines).
+5. In the next step, **Premiere export**: Build First Cut in SailvuePanel then places the voices and the captions. For a
+   Premiere project you already have, select the `60-VOICEOVER` bin, Insert Voiceover, and choose
+   `<project>-narrative_adjusted.srt`.
+
+The narration and its MP3s are in `<race>/60-VOICEOVER/<project>/`.
 
 In the `.srt`, a joined line has a `+` before its speaker: `[+Joe]: Hello Shirley.` It costs no new voice, and is kept in
 `_adjusted.srt`. You can add it by hand to any narration and make its voices again.
@@ -51,7 +55,8 @@ are kept.
 
 ## The same from the command line
 
-1. In sailvue, Export to Adobe Premiere Pro: besides the manifest it writes `<take>.sailvue-race-facts.json`.
+1. In sailvue, do the Premiere export (File > Make video...): besides the manifest it writes `<take>.sailvue-race-facts.json`.
+   (Write narration makes both too, in `<race>/60-VOICEOVER/<project>/`.)
 2. Put the NOR, SI and results in the race info folder chosen in sailvue (File > Project settings, before the
    export; without one, `<race>/20-DATA/30-RACE-INFO/`), as the organizer published them: PDF, CSV
    (jibeset.net or any other), a web page saved as HTML, or text. A results file may hold the whole series.

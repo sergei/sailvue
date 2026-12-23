@@ -1,6 +1,7 @@
 """Write the Pirate Joe and Shirley narration of a race as an .srt for the first cut, with Claude.
 
-Inputs, all found from the Premiere manifest sailvue wrote (Export to Adobe Premiere Pro):
+Inputs, all found from the manifest sailvue wrote: the plan of the cut, made as the narration is written, or the one
+beside a Premiere project (an export):
   <take>.sailvue-premiere.json     the first cut: route clip, camera pieces, race animation legs
   <take>.sailvue-race-facts.json   what happened: legs, chapters, fleet, our wind every minute
   <race>/20-DATA/30-RACE-INFO/     NOR, SI and results in any format (race_info.py reads them into
@@ -13,11 +14,11 @@ Inputs, all found from the Premiere manifest sailvue wrote (Export to Adobe Prem
 
     python3 make_narrative.py MANIFEST [--intro-sec 12.5] [--out FILE.srt] [--dry-run]
 
-sailvue runs it too (File > Make narration), with --progress-json. An .srt that is already there is kept in previous/.
+sailvue runs it too (File > Make video, Narration), before the export, with --progress-json. An .srt that is already there is kept in previous/.
 
 --dry-run writes the prompt beside the output and calls nothing. Credentials: `ant auth login`, or
-ANTHROPIC_API_KEY. Then make the MP3s with ../elevenlabs/make_voiceover.py and place them with the panel's
-"Insert Voiceover".
+ANTHROPIC_API_KEY. Then make the MP3s with ../elevenlabs/make_voiceover.py. The export of sailvue has them placed
+in the first cut; the panel's "Insert Voiceover" places them in a project that is already built.
 """
 import argparse
 import datetime as dt
@@ -95,8 +96,9 @@ def timeline(manifest, facts, intro_sec):
     pieces, t = [], intro_sec
     if intro_sec > 0:
         pieces.append({'start': 0, 'end': intro_sec, 'kind': 'intro', 'label': 'Channel intro (template)'})
+    # routeSec, raceSec: the clip is still to be made, or made again, with that length
     if manifest.get('route'):
-        d = duration_sec(manifest['route']) or 15
+        d = manifest.get('routeSec') or duration_sec(manifest['route']) or 15
         pieces.append({'start': t, 'end': t + d, 'kind': 'route',
                        'label': 'Route animation: the course on the satellite map',
                        'narration': 'Course review: introduce the race, the course and the forecast'})
@@ -138,7 +140,7 @@ def timeline(manifest, facts, intro_sec):
             t += d
     else:
         if manifest.get('race'):
-            d = duration_sec(manifest['race']) or 300
+            d = manifest.get('raceSec') or duration_sec(manifest['race']) or 300
             pieces.append({'start': t, 'end': t + d, 'kind': 'race-animation', 'label': 'Race animation, whole race',
                            'utcFrom': facts['ours'].get('gunUtc'), 'utcTo': facts['ours'].get('finishUtc')})
             t += d
