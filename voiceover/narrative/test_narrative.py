@@ -141,6 +141,59 @@ class GuidelinesTest(unittest.TestCase):
         self.assertEqual(mn.hand_written(mn.HERE / 'no-such-file.md'), '')
 
 
+class CrewNotesTest(unittest.TestCase):
+    def facts(self, **notes):
+        return {**facts(), 'crewNotes': notes}
+
+    def note(self, at, name='Tack'):
+        return {'name': name, 'atUtc': at, 'startUtc': at, 'endUtc': at, 'note': 'The sheet jammed'}
+
+    def placed(self, f, m=None):
+        return mn.notes_on_timeline(f, mn.timeline(m or manifest(), f, intro_sec=12))
+
+    def test_each_where_the_video_shows_it(self):
+        f = self.facts(beforeStart='We were late', afterFinish='Beer', chapters=[self.note('2026-12-13T20:15:00Z')])
+        placed, unseen = self.placed(f)
+        self.assertEqual([p['about'] for p in placed], ['Before the start', 'Chapter "Tack"', 'After the finish'])
+        self.assertIn('12-312 s', placed[0]['where'])            # The camera piece up to the gun
+        self.assertIn('at 942.0 s', placed[1]['where'])          # As events_on_timeline, plus the intro
+        self.assertIn('3662-3662 s', placed[2]['where'])
+        self.assertEqual(unseen, [])
+
+    def test_a_chapter_only_on_the_map_or_nowhere(self):
+        m = manifest()
+        m['cut'] = m['cut'][:2]                                  # Up to the gun, and the map of the first leg
+        placed, unseen = self.placed(self.facts(chapters=[self.note('2026-12-13T20:15:00Z')]), m)
+        self.assertIn('race animation', placed[0]['where'])
+        self.assertEqual(unseen, [])
+        placed, unseen = self.placed(self.facts(chapters=[self.note('2026-12-13T20:50:00Z', 'Broach')]), m)
+        self.assertIn('not shown', placed[0]['where'])
+        self.assertEqual(unseen, ['Broach'])
+
+    def test_go_into_the_prompt_once(self):
+        f = self.facts(beforeStart='We were late')
+        pieces = mn.timeline(manifest(), f, intro_sec=12)
+        _, messages, _, _ = mn.build_request(manifest(), f, pieces, None, [], None, info(), 'Sun Dragon', ['x'],
+                                             notes='Whole race')
+        texts = [b['text'] for b in messages[0]['content']]
+        self.assertEqual(len(texts), 3)
+        self.assertNotIn('We were late', texts[0])
+        self.assertIn('Whole race', texts[1])
+        self.assertIn('[Before the start; 12-312 s', texts[1])
+
+
+class PreviousNarrationTest(unittest.TestCase):
+    def test_is_kept(self):
+        with tempfile.TemporaryDirectory() as d:
+            srt = mn.Path(d) / 'take1-narrative.srt'
+            self.assertIsNone(mn.keep_previous(srt))
+            srt.write_text('corrected by hand')
+            kept = mn.keep_previous(srt)
+            self.assertFalse(srt.exists())
+            self.assertEqual(kept.parent.name, 'previous')
+            self.assertEqual(kept.read_text(), 'corrected by hand')
+
+
 class WeatherTest(unittest.TestCase):
     def test_rotation_at_lov_is_none(self):
         self.assertEqual(weather.to_earth(1.0, 2.0, weather.HRRR_LOV), (1.0, 2.0))

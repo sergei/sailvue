@@ -5,13 +5,18 @@ Design: `design/feature-create-narrative.md`.
 
 ## Set up once
 
+One Python environment serves this folder and `../elevenlabs`:
+
 ```bash
-cd voiceover/narrative
-python3 -m venv .venv && .venv/bin/pip install anthropic numpy
+cd voiceover
+python3.13 -m venv .venv && .venv/bin/pip install -r requirements.txt
 ant auth login        # or set ANTHROPIC_API_KEY
 ```
 
-Needs `ffprobe`, and `wgrib2` at `~/bin/wgrib/wgrib2` for HRRR.
+The ElevenLabs key goes in sailvue (Tools > Options > Narration), in `ELEVENLABS_API_KEY`, or in
+`elevenlabs/elevenlabs-key.txt`. **Check** in the same options tab (`check_setup.py`) says what is missing, free of charge.
+
+Needs `ffmpeg` and `ffprobe`, and `wgrib2` at `~/bin/wgrib/wgrib2` for HRRR.
 
 ## The style examples
 
@@ -27,7 +32,20 @@ The `.srt` and YouTube `.sbv` files it was made from are in `~/SailingVideos/NAR
 every prompt and wins over the examples where they differ. Keep it to about a page; when you correct the same thing
 in two narrations, add a line. If an example contradicts it, fix the example too.
 
-## A race
+## A race, in sailvue
+
+1. While editing, write notes for the narration: select a chapter for its own, or the race for before the start and
+   after the finish. They are taken as fact, and are saved in the project.
+2. Put the NOR, SI and results in the race info folder (below), and Export to Adobe Premiere Pro.
+3. **Make narration...** when the export finishes, or later in the File menu: set the intro length, add notes on the
+   whole race, and click Write narration (paid: Claude).
+4. Correct or delete lines in the list, then Make voices (paid: ElevenLabs, only for new and edited lines).
+5. In Premiere, select the `60-VOICEOVER` bin, Insert Voiceover, and choose `<take>-narrative_adjusted.srt`.
+
+Writing again keeps the old `.srt` in `previous/`. If some lines get no voice, make the voices again: the ones made
+are kept.
+
+## The same from the command line
 
 1. In sailvue, Export to Adobe Premiere Pro: besides the manifest it writes `<take>.sailvue-race-facts.json`.
 2. Put the NOR, SI and results in the race info folder chosen in sailvue (File > Project settings, before the
@@ -39,9 +57,9 @@ in two narrations, add a line. If an example contradicts it, fix the example too
    (`--refresh-race-info` reads the documents again). `--boat` / `--sail` if the results name us differently.
 3. Optional: write `<race>/20-DATA/narrative-notes.md`, in any form: what the instruments can't know (what broke,
    who did what, a joke to make) and what to leave out. It is taken as fact, over the other material.
-4. `.venv/bin/python make_narrative.py <race>/00-PROJECTS/<take>.sailvue-premiere.json --intro-sec <template intro>`
+4. `../.venv/bin/python make_narrative.py <race>/00-PROJECTS/<take>.sailvue-premiere.json --intro-sec <template intro>`
    (`--dry-run` writes the prompt only). It fetches the HRRR forecast (`weather.py`), reads the Tidetech
    currents from `~/currents` (`grib1.py`), and writes `<race>/60-VOICEOVER/<take>-AI/<take>-narrative.srt`.
-5. `../elevenlabs/make_voiceover.py --srt-name <that srt> --output-dir <its folder>`, then "Insert Voiceover".
+5. `../.venv/bin/python ../elevenlabs/make_voiceover.py --srt-name <that srt> --output-dir <its folder>`, then "Insert Voiceover".
 
-Tests: `.venv/bin/python -m unittest test_narrative`.
+Tests: `../.venv/bin/python -m unittest test_narrative` here, `test_voiceover` in `../elevenlabs`.

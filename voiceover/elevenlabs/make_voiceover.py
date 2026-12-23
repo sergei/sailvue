@@ -1,3 +1,10 @@
+"""Make the MP3s of a narration with ElevenLabs, one per subtitle of an .srt, and <name>_adjusted.srt timed to them.
+
+    python3 make_voiceover.py --srt-name FILE.srt --output-dir DIR      (or @args/some.txt)
+
+A line whose text already has an MP3 in the folder reuses it, so only new and edited lines are paid for. The API key
+is taken from ELEVENLABS_API_KEY, else from elevenlabs-key.txt beside this script.
+"""
 import argparse
 import hashlib
 import json
@@ -6,13 +13,22 @@ import re
 import os
 import shutil
 import subprocess
+import sys
 from datetime import datetime, timedelta
+from pathlib import Path
 
 import requests
+from mutagen import MutagenError
 from mutagen.id3 import ID3, TXXX, ID3NoHeaderError
 from mutagen.mp3 import MP3
 
-CHUNK_SIZE = 1024
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+import script_progress  # noqa: E402
+
+KEY_FILE = HERE / 'elevenlabs-key.txt'
+
+TIMEOUT_SEC = 120
 
 VOICE_IDS = {
     'Paul': 'WLKp2jV6nrS8aMkPPDRO',
@@ -31,53 +47,88 @@ SPEAKER_PAN = {
 }
 
 
+class LineError(Exception):
+    """This line has no voice; the others may still get theirs."""
+
+
+class ServiceError(Exception):
+    """ElevenLabs refuses the key or the account is out of credits: every other line would fail too."""
+
+
+def api_key(key_file=KEY_FILE):
+    key = os.environ.get('ELEVENLABS_API_KEY', '').strip()
+    if not key and key_file.exists():
+        key = key_file.read_text().strip()
+    if not key:
+        sys.exit(f'No ElevenLabs API key: set it in sailvue (Tools > Options > Narration), in ELEVENLABS_API_KEY '
+                 f'or in {key_file}')
+    return key
+
+
 def get_voice_id(require_voice_name, text, default_voice_id):
-    speaker = re.search(r'\[(.*?)]:', text)
-    if speaker:
-        speaker = speaker.group(1)
-        print(f'Speaker: {speaker}')
-        if speaker in VOICE_IDS:
-            default_voice_id = VOICE_IDS[speaker]
-        else:
-            print(f'Unknown speaker: {speaker}')
-        # Remove speaker name from the text along with the leading and training spaces
-        text = re.sub(r'\[(.*?)\]:', '', text).strip()
-    else:
+    """(text without the speaker's name, voice id, speaker or None) of a subtitle such as "[Joe]: Ahoy"."""
+    match = re.search(r'\[(.*?)]:', text)
+    if not match:
         if require_voice_name:
-            print('No speaker found in the text')
-            return text, None
+            raise LineError('no speaker, such as [Joe]:, in the text')
+        return text, default_voice_id, None
+    speaker = match.group(1)
+    if speaker not in VOICE_IDS:
+        print(f'Unknown speaker: {speaker}')
+        if require_voice_name:
+            raise LineError(f'unknown speaker {speaker}')
+    # Remove speaker name from the text along with the leading and training spaces
+    text = re.sub(r'\[(.*?)\]:', '', text).strip()
+    return text, VOICE_IDS.get(speaker, default_voice_id), speaker
 
-    return text, default_voice_id, speaker
+
+def name_parts(file_name):
+    """(number, words, text hash) of an MP3 made here, 012-Down_comes_the_kite-<hash>.mp3, or None."""
+    match = re.fullmatch(r'(\d+)-(\w*)-([0-9a-f]{32})\.mp3', os.path.basename(file_name), re.IGNORECASE)
+    return (int(match.group(1)), match.group(2), match.group(3)) if match else None
 
 
-def make_voiceover_file(number, text, api_key, voice_id, output_dir):
+def error_text(response):
+    """The message in an ElevenLabs error response, else its text."""
+    try:
+        detail = response.json().get('detail')
+        return detail.get('message') or str(detail) if isinstance(detail, dict) else str(detail)
+    except (ValueError, AttributeError):
+        return response.text[:200]
+
+
+def make_voiceover_file(number, text, key, voice_id, output_dir, speaker=None, used=None):
+    """The MP3 of a line: the one already in the folder for the same text, else a new one from ElevenLabs.
+    used: {file: speaker} of the lines before this one. A file is one line's: when a line is said twice, the
+    second gets a copy, or its own voice if somebody else says it."""
+    used = {} if used is None else used
     # Make text hash to check if we already have the voiceover
     text_hash = hashlib.md5(text.encode()).hexdigest()
     # Construct file name from first few words and a hash
-    file_name = text.split()[:4]
-    file_name = '_'.join(file_name)
     # Remove any special characters from the file name
-    file_name = re.sub(r'\W+', '', file_name)
+    words = re.sub(r'\W+', '', '_'.join(text.split()[:4]))
+    file_name = os.path.join(output_dir, f'{number:03d}-{words}-{text_hash}.mp3')
 
-    file_name += '-' + text_hash
-    file_name = output_dir + os.sep + f'{number:03d}-' + file_name + '.mp3'
-
-    # Check if MP3 file with the same hash already exists in the output directory
-    files = os.listdir(output_dir)
-    for file in files:
-        if file.lower().endswith('.mp3'):
-            t = file.split('-')
-            if len(t) > 1 and t[2] == text_hash + '.mp3':
-                current_name = output_dir + os.sep + file
-                print(f'File {current_name} for this text already exists, skipping ...')
-                return current_name
+    same_text = [os.path.join(output_dir, f) for f in sorted(os.listdir(output_dir))
+                 if name_parts(f) and name_parts(f)[2] == text_hash]
+    free = [f for f in same_text if f not in used]
+    if free:
+        found = next((f for f in free if name_parts(f)[0] == number), free[0])
+        print(f'File {found} for this text already exists, skipping ...')
+        used[found] = speaker
+        return found
+    said = next((f for f in same_text if used[f] == speaker), None)
+    if said:
+        shutil.copyfile(said, file_name)
+        used[file_name] = speaker
+        return file_name
 
     # Make the voiceover using eleven labs API
     url = f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}"
     headers = {
         "Accept": "audio/mpeg",
         "Content-Type": "application/json",
-        "xi-api-key": api_key
+        "xi-api-key": key
     }
 
     data = {
@@ -92,18 +143,22 @@ def make_voiceover_file(number, text, api_key, voice_id, output_dir):
     }
 
     print(f'Creating file {file_name} ...')
-    response = requests.post(url, json=data, headers=headers)
-    # Check if the request was successful
+    try:
+        response = requests.post(url, json=data, headers=headers, timeout=TIMEOUT_SEC)
+    except requests.RequestException as e:
+        raise LineError(f'ElevenLabs not reached: {type(e).__name__}') from e
+    if response.status_code in (401, 402, 403):
+        raise ServiceError(f'ElevenLabs refused ({response.status_code}): {error_text(response)}')
     if response.status_code != 200:
-        print(f'Error making voiceover: {response.text}')
-        return None
+        raise LineError(f'ElevenLabs error {response.status_code}: {error_text(response)}')
 
-    with open(file_name, 'wb') as f:
-        for chunk in response.iter_content(chunk_size=CHUNK_SIZE):
-            if chunk:
-                f.write(chunk)
+    # Never leave half a file under the final name: it would be taken for this line's voice next time
+    with open(file_name + '.part', 'wb') as f:
+        f.write(response.content)
+    os.replace(file_name + '.part', file_name)
 
     print(f'File name: {file_name} created')
+    used[file_name] = speaker
     return file_name
 
 
@@ -198,7 +253,7 @@ def make_chapter(number, start_time, end_time, text, file_name, speaker):
     audio = MP3(file_name)
     # Round up to whole milliseconds, so the subtitle is never shorter than the audio
     mp3_duration_sec = timedelta(milliseconds=math.ceil(audio.info.length * 1000))
-    text_hash = os.path.splitext(os.path.basename(file_name))[0].split('-')[2]
+    text_hash = name_parts(file_name)[2]
     return {
         'number': number,
         'start_time': start_time,
@@ -224,50 +279,75 @@ def adjust_time_stamps(chapters):
             chapters[i]['end_time'] = chapters[i]['start_time'] + chapters[i]['mp3_duration_sec']
 
 
-def make_voiceover(param):
-    output_dir = os.path.expanduser(param.output_dir)
-    srt_name = os.path.expanduser(param.srt_name)
-    require_voice_name = param.require_voice_name
-    default_voice_id = VOICE_IDS['Paul']
-
-    with open('elevenlabs-key.txt', 'rt') as key_file:
-        key = key_file.read().strip()
-
-    chapters = []
+def read_srt(srt_name):
+    """[(number, start, end, text)]. The text ends with a new line, as the hashes of the MP3s made so far."""
+    cues = []
     with open(srt_name, 'rt', encoding="utf-8-sig") as srt_file:
-        got_number = False
-        got_time = False
-        text = ''
-        for line in srt_file:
-            line = line.strip()
-            if not got_number:
-                if require_voice_name:
-                    voice_id = None
-                number = int(line)
-                got_number = True
-            elif not got_time:
-                start_time, end_time = decode_time(line)
-                got_time = True
-            elif line == '':
-                print(f'Chapter {number}:\n[{text}]')
-                # Find the name of the speaker denoted as [name]: in the text
-                text, voice_id, speaker = get_voice_id(require_voice_name, text, default_voice_id)
-                file_name = make_voiceover_file(number, text, key, voice_id, output_dir)
-                normalize_if_needed(param, file_name, speaker)
-                chapters.append(make_chapter(number, start_time, end_time, text, file_name, speaker))
-                got_number = False
-                got_time = False
-                text = ''
-            else:
-                text += line + '\n'
+        blocks = re.split(r'\n[ \t]*(?:\n[ \t]*)+', srt_file.read().strip())
+    for block in blocks:
+        lines = [line.strip() for line in block.split('\n')]
+        if lines == ['']:
+            continue
+        try:
+            number = int(lines[0])
+            start_time, end_time = decode_time(lines[1])
+        except (ValueError, IndexError):
+            sys.exit(f'{srt_name}: not a subtitle: {" / ".join(lines[:2])}')
+        if len(lines) > 2:
+            cues.append((number, start_time, end_time, '\n'.join(lines[2:]) + '\n'))
+    return cues
 
-        # Process the last chapter
-        if text != '':
-            print(f'Chapter {number}:\n[{text}]')
-            text, voice_id, speaker = get_voice_id(require_voice_name, text, default_voice_id)
-            file_name = make_voiceover_file(number, text, key, voice_id, output_dir)
+
+def rename_to_numbers(chapters, output_dir):
+    """Makes the number in each file name the number of its chapter, which is how the panel finds the file."""
+    moves = []
+    for chapter in chapters:
+        number, words, text_hash = name_parts(chapter['file_name'])
+        if number != chapter['number']:
+            desired = os.path.join(output_dir, f"{chapter['number']:03d}-{words}-{text_hash}.mp3")
+            print(f"Renaming {chapter['file_name']} to {desired}")
+            moves.append((chapter['file_name'] + '.moving', desired))
+            os.rename(chapter['file_name'], chapter['file_name'] + '.moving')   # The name may be another's until all moved
+            chapter['file_name'] = desired
+    for temporary, desired in moves:
+        os.replace(temporary, desired)
+
+
+def make_voiceover(param):
+    progress = script_progress.Progress(param.progress_json)
+    output_dir = os.path.abspath(os.path.expanduser(param.output_dir))
+    srt_name = os.path.expanduser(param.srt_name)
+    default_voice_id = VOICE_IDS['Paul']
+    key = api_key()
+    cues = read_srt(srt_name)
+    if len({c[0] for c in cues}) != len(cues):
+        sys.exit(f'{srt_name}: two subtitles have the same number')
+    if not cues:
+        sys.exit(f'{srt_name}: no subtitles')
+    os.makedirs(output_dir, exist_ok=True)
+
+    chapters, failed, used = [], [], {}
+    before = set(os.listdir(output_dir))
+    for i, (number, start_time, end_time, text) in enumerate(cues):
+        progress.step(f'Line {i + 1} of {len(cues)}: {" ".join(text.split())}', 100 * i / len(cues))
+        try:
+            text, voice_id, speaker = get_voice_id(param.require_voice_name, text, default_voice_id)
+            file_name = make_voiceover_file(number, text, key, voice_id, output_dir, speaker, used)
             normalize_if_needed(param, file_name, speaker)
             chapters.append(make_chapter(number, start_time, end_time, text, file_name, speaker))
+        except ServiceError as e:
+            sys.exit(f'{e}. Stopped at line {number}; the lines made so far are kept')
+        except LineError as e:
+            failed.append(number)
+            progress.warning(f'line {number}: {e}')
+        except (subprocess.CalledProcessError, OSError, MutagenError) as e:
+            failed.append(number)
+            detail = (e.stderr or '').strip().split('\n')[-1] if isinstance(e, subprocess.CalledProcessError) else e
+            progress.warning(f'line {number}: its audio was not processed: {detail}')
+    if failed:
+        # An adjusted .srt without them would look finished
+        sys.exit(f'{len(failed)} of {len(cues)} lines have no voice ({", ".join(map(str, failed))}). '
+                 f'Run it again: the lines made so far are kept')
 
     adjust_time_stamps(chapters)
 
@@ -284,38 +364,23 @@ def make_voiceover(param):
             srt_output_file.write(f"{chapter['text']}\n\n")
 
     # Make sure that chapter number in file name matches actual chapter number
-    for chapter in chapters:
-        file_name = chapter['file_name']
-        t = os.path.splitext(os.path.basename(file_name))[0].split('-')
-        file_no = int(t[0])
-        chapter_no = int(chapter['number'])
-        if file_no != chapter['number']:
-            desired_name = output_dir + os.sep + f'{chapter_no:03d}-' + t[1] + '-' + t[2] + '.mp3'
-            print(f'Renaming {file_name} to {desired_name}')
-            os.rename(file_name, desired_name)
-            chapter['file_name'] = desired_name
-
-    proper_files = set()
-    for chapter in chapters:
-        proper_files.add(chapter['file_name'])
+    rename_to_numbers(chapters, output_dir)
 
     # Move orphan MP3 files to the separate directory
-    files = os.listdir(output_dir)
-    for file in files:
-        if file.lower().endswith('.mp3'):
-            t = file.split('-')
-            if len(t) > 1:
-                file_name = output_dir + os.sep + file
-                if file_name not in proper_files:
-                    orphans_dir = output_dir + os.sep + 'orphans'
-                    print(f'Moving orphan file {file_name} to {orphans_dir}')
-                    os.makedirs(orphans_dir, exist_ok=True)
-                    shutil.move(output_dir + os.sep + file, orphans_dir)
+    proper_files = {os.path.basename(chapter['file_name']) for chapter in chapters}
+    for file in os.listdir(output_dir):
+        if name_parts(file) and file not in proper_files:
+            orphans_dir = os.path.join(output_dir, 'orphans')
+            print(f'Moving orphan file {file} to {orphans_dir}')
+            os.makedirs(orphans_dir, exist_ok=True)
+            os.replace(os.path.join(output_dir, file), os.path.join(orphans_dir, file))
 
-    print(f'{srt_output_name} created')
+    made = len({c['hash'] for c in chapters} - {name_parts(f)[2] for f in before if name_parts(f)})
+    progress.step(f'{srt_output_name} created: {len(chapters)} lines, {made} of them new', 100)
+    progress.result(adjustedSrt=srt_output_name, outputDir=output_dir, lines=len(chapters), newLines=made)
 
 
-if __name__ == '__main__':
+def main(argv):
     parser = argparse.ArgumentParser(fromfile_prefix_chars='@')  # Allow arguments to be read from file
     parser.add_argument("--srt-name", help="Name of .SRT file", required=True)
     parser.add_argument("--output-dir", help="Output directory", required=True)
@@ -324,4 +389,9 @@ if __name__ == '__main__':
     parser.add_argument("--no-normalize", help="Don't normalize loudness of the voiceover files", action='store_true')
     parser.add_argument("--pan", help="Speaker position in stereo field as NAME=VALUE, -1 is left, 1 is right",
                         action='append')
-    make_voiceover(parser.parse_args())
+    script_progress.add_argument(parser)
+    make_voiceover(parser.parse_args(argv))
+
+
+if __name__ == '__main__':
+    script_progress.run(main, sys.argv[1:])

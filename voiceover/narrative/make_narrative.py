@@ -9,8 +9,11 @@ Inputs, all found from the Premiere manifest sailvue wrote (Export to Adobe Prem
   style-examples.txt: past narrations with both Joe and Shirley
   guidelines.md: how Joe and Shirley should be, written by hand; wins over the examples
   <race>/20-DATA/narrative-notes.md   optional: what to say or leave out in this race, written by hand
+  crewNotes in the race facts      optional: the notes on chapters, before the start and after the finish, from sailvue
 
     python3 make_narrative.py MANIFEST [--intro-sec 12.5] [--out FILE.srt] [--dry-run]
+
+sailvue runs it too (File > Make narration), with --progress-json. An .srt that is already there is kept in previous/.
 
 --dry-run writes the prompt beside the output and calls nothing. Credentials: `ant auth login`, or
 ANTHROPIC_API_KEY. Then make the MP3s with ../elevenlabs/make_voiceover.py and place them with the panel's
@@ -27,9 +30,10 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))
+sys.path[:0] = [str(HERE), str(HERE.parent)]
 import grib1  # noqa: E402
 import race_info  # noqa: E402
+import script_progress  # noqa: E402
 import weather  # noqa: E402
 
 EXAMPLES = HERE / 'style-examples.txt'
@@ -206,6 +210,43 @@ def events_on_timeline(facts, pieces):
     return sorted(out, key=lambda e: e['seqSec'])
 
 
+def notes_on_timeline(facts, pieces):
+    """(the crew's notes from sailvue with where the video shows their moment, the names of the chapters with a note
+    that the video doesn't show)."""
+    crew = facts.get('crewNotes', {})
+    ours = facts.get('ours', {})
+    first = next((p['end'] for p in pieces if p['kind'] == 'intro'), 0)
+    last = pieces[-1]['end'] if pieces else 0
+    placed, unseen = [], []
+
+    def shown(when):
+        return seq_time(pieces, utc(when)) if when else None
+
+    if crew.get('beforeStart'):
+        gun = shown(ours.get('gunUtc'))
+        camera = next((p['start'] for p in pieces if p['kind'] == 'camera'), first)
+        where = (f'{camera:.0f}-{gun:.0f} s, the footage before the gun' if gun is not None and gun > camera
+                 else 'before the start, or in the opening')
+        placed.append({'about': 'Before the start', 'where': where, 'note': crew['beforeStart']})
+    for c in crew.get('chapters', []):
+        s = next((t for t in map(shown, (c.get('atUtc'), c.get('startUtc'), c.get('endUtc'))) if t is not None), None)
+        if s is not None:
+            where = f'at {s} s, on the onboard camera'
+        else:
+            s = seq_time(pieces, utc(c['atUtc']), kinds=('race-animation',))
+            where = (f'at {s} s, on the race animation' if s is not None
+                     else 'not shown in the video: use it only where it fits what is on screen')
+            if s is None:
+                unseen.append(c['name'])
+        placed.append({'about': f"Chapter \"{c['name']}\"", 'utc': c['atUtc'], 'where': where, 'note': c['note']})
+    if crew.get('afterFinish'):
+        finish = shown(ours.get('finishUtc'))
+        where = (f'{finish:.0f}-{last:.0f} s, from the finish to the end' if finish is not None
+                 else 'after the finish, or in the closing')
+        placed.append({'about': 'After the finish', 'where': where, 'note': crew['afterFinish']})
+    return placed, unseen
+
+
 # ---- Currents -------------------------------------------------------------------------------------------
 
 def currents(facts, archive=CURRENTS_ARCHIVE):
@@ -370,7 +411,7 @@ def build_request(manifest, facts, pieces, wx, cur, cur_file, info, boat, ex, gu
     summary = '; '.join(f"{p['start']:.0f}-{p['end']:.0f} s {p['label']}" for p in pieces[:6])
     if len(pieces) > 6:
         summary += f'; ... {len(pieces)} pieces in all, see the timeline'
-    facts_small = {k: v for k, v in facts.items() if k not in ('windLog', 'raceInfoFolder')}
+    facts_small = {k: v for k, v in facts.items() if k not in ('windLog', 'raceInfoFolder', 'crewNotes')}
     material = {
         'timeline': pieces,
         'eventsOnTimeline': events_on_timeline(facts, pieces),
@@ -389,7 +430,14 @@ def build_request(manifest, facts, pieces, wx, cur, cur_file, info, boat, ex, gu
     fleet_line, result_line = result_lines(info, boat)
     content = []
     content.append({'type': 'text', 'text': 'Race material:\n' + json.dumps(material, indent=1)})
-    if notes:
+    moments, _ = notes_on_timeline(facts, pieces)
+    if notes or moments:
+        parts = [notes] if notes else []
+        parts += [f"[{m['about']}; {m['where']}]\n{m['note']}" for m in moments]
+        notes = '\n\n'.join(parts)
+        if moments:
+            notes = ('A note that starts with [..] is about one moment of the race, and says where the video shows it: '
+                     'use it there.\n\n' + notes)
         content.append({'type': 'text', 'text': (
             "The crew's notes on this race. They were there: take what the notes say as fact, also where the material "
             "above says otherwise, and do what they ask to say or to leave out.\n\n" + notes)})
@@ -401,8 +449,8 @@ def build_request(manifest, facts, pieces, wx, cur, cur_file, info, boat, ex, gu
     return system, [{'role': 'user', 'content': content}], first_sec, last_sec
 
 
-def call_claude(system, messages):
-    """(cues, the assistant turn to append when asking for a revision)."""
+def call_claude(system, messages, on_line=lambda n: None):
+    """(cues, the assistant turn to append when asking for a revision). on_line(n) is called as line n is written."""
     import anthropic
     client = anthropic.Anthropic()
     with client.beta.messages.stream(
@@ -415,6 +463,12 @@ def call_claude(system, messages):
         system=system,
         messages=messages,
     ) as stream:
+        written, lines = '', 0
+        for text in stream.text_stream:
+            written += text
+            if written.count('"speaker"') > lines:
+                lines = written.count('"speaker"')
+                on_line(lines)
         response = stream.get_final_message()
     u = response.usage
     print(f'Claude: {response.model}, stop {response.stop_reason}, input {u.input_tokens} '
@@ -470,6 +524,17 @@ def write_srt(cues, path):
             f.write(f"{i}\n{srt_time(c['start_sec'])} --> {srt_time(c['end_sec'])}\n[{c['speaker']}]: {c['text']}\n\n")
 
 
+def keep_previous(path):
+    """Moves an earlier narration, which may have been corrected by hand, to previous/ with its time; returns where."""
+    if not path.exists():
+        return None
+    when = dt.datetime.fromtimestamp(path.stat().st_mtime)
+    kept = path.parent / 'previous' / f'{path.stem}-{when:%Y%m%d-%H%M%S}{path.suffix}'
+    kept.parent.mkdir(exist_ok=True)
+    os.replace(path, kept)
+    return kept
+
+
 def main(argv):
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('manifest')
@@ -484,7 +549,9 @@ def main(argv):
     ap.add_argument('--hrrr-run', help='HRRR run to use, e.g. 2026-12-13T12 (default: 6 h before the gun)')
     ap.add_argument('--out', help='The .srt (default <race>/60-VOICEOVER/<take>-AI/<take>-narrative.srt)')
     ap.add_argument('--dry-run', action='store_true', help='Write the prompt, call nothing')
+    script_progress.add_argument(ap)
     a = ap.parse_args(argv)
+    progress = script_progress.Progress(a.progress_json)
 
     manifest_path = Path(a.manifest)
     manifest = json.loads(manifest_path.read_text())
@@ -498,16 +565,20 @@ def main(argv):
     out.parent.mkdir(parents=True, exist_ok=True)
 
     pieces = timeline(manifest, facts, a.intro_sec)
-    print(f'Timeline: {len(pieces)} pieces, {pieces[-1]["end"]:.0f} s')
+    progress.step(f'Timeline: {len(pieces)} pieces, {pieces[-1]["end"]:.0f} s', 2)
+    progress.step('Getting the wind forecast', 5)
     run = dt.datetime.fromisoformat(a.hrrr_run).replace(tzinfo=dt.timezone.utc) if a.hrrr_run else None
     try:
         wx = weather.forecast_vs_actual(facts, run, str(out.parent / 'hrrr-cache'))
         print(f"Weather: HRRR run {wx['runUtc']}, {len(wx['hours'])} hours")
     except Exception as e:   # The narration can go without it
-        print(f'Weather: none ({e})')
+        progress.warning(f'no wind forecast: {e}')
         wx = None
+    progress.step('Reading the tidal currents', 20)
     cur, cur_file = currents(facts)
     print(f'Currents: {cur_file or "none"}')
+    if not cur_file:
+        progress.warning('no tidal current forecast for the race day')
     info_dir = race_info_dir(facts, root, a.race_info)
     print(f'Race info folder: {info_dir}')
     boat = race_info.our_boat(facts, a.boat)
@@ -517,18 +588,24 @@ def main(argv):
         print(f'Race documents: {", ".join(b["title"] for b in blocks) or "none"} (not read in a dry run)')
         info = race_info.empty('dry run: race documents not read')
     else:
+        progress.step('Reading the race info' if info_file.exists() and not a.refresh_race_info
+                      else 'Claude is reading the race documents', 25)
         info, fresh = race_info.load_or_extract(facts, info_dir, info_file, boat, a.sail, a.refresh_race_info)
         f, r = info['ourFleet'], info['ourResult']
         print(f"Race info ({'read from the documents' if fresh else 'from'} {info_file}): fleet {f['name'] or '?'}, "
               f"{f['boatsEntered']} boats; place {r['place'] or '?'}, corrected {r['correctedTime'] or '?'}")
     for p in race_info.problems(info):
-        print('  missing:', p)
+        progress.warning(p)
     ex = examples()
     guidelines = hand_written(GUIDELINES)
     notes_file = root / '20-DATA' / 'narrative-notes.md'
     notes = hand_written(notes_file)
     print(f'Style examples: {len(ex)} narrations; guidelines: {GUIDELINES.name if guidelines else "none"}')
     print(f'Race notes: {notes_file if notes else f"none ({notes_file})"}')
+    placed, unseen = notes_on_timeline(facts, pieces)
+    print(f'Notes from sailvue: {", ".join(n["about"] for n in placed) or "none"}')
+    for name in unseen:
+        progress.warning(f'the chapter "{name}" has a note but is not in the video')
 
     system, messages, first_sec, last_sec = build_request(manifest, facts, pieces, wx, cur, cur_file, info, boat, ex,
                                                           guidelines, notes)
@@ -541,23 +618,28 @@ def main(argv):
         dump.write_text(json.dumps({'model': MODEL, 'system': system, 'messages': slim}, indent=1))
         print(f'Prompt in {dump}')
         return
-    cues, turn = call_claude(system, messages)
+    progress.step('Claude is writing the narration')
+    cues, turn = call_claude(system, messages, lambda n: progress.step(f'Claude is writing: line {n}'))
     missing = race_info.narration_mentions(info, cues)
     if missing:   # One more turn: the fleet and the result are not optional
-        print('  revising, the narration leaves out ' + ' and '.join(missing))
+        progress.step('Claude is revising: the narration leaves out ' + ' and '.join(missing))
         messages += [turn, {'role': 'user', 'content': (
             f"The narration leaves out {' and '.join(missing)}. Give the whole narration again with that said "
             f"clearly by Joe or Shirley, keeping everything else.")}]
-        cues, turn = call_claude(system, messages)
+        cues, turn = call_claude(system, messages, lambda n: progress.step(f'Claude is revising: line {n}'))
         missing = race_info.narration_mentions(info, cues)
     edit_points = [p['end'] for p in pieces[:-1]]
     cues, problems = check(cues, first_sec, last_sec, edit_points)
     problems += [f'the narration still leaves out {m_}' for m_ in missing]
+    kept = keep_previous(out)
+    if kept:
+        print(f'The previous narration is in {kept}')
     write_srt(cues, out)
-    print(f'{len(cues)} cues in {out}')
+    progress.step(f'{len(cues)} lines in {out}', 100)
     for p in problems:
-        print('  check:', p)
+        progress.warning(p)
+    progress.result(srt=str(out), lines=len(cues), previous=str(kept) if kept else '')
 
 
 if __name__ == '__main__':
-    main(sys.argv[1:])
+    script_progress.run(main, sys.argv[1:])

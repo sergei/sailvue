@@ -39,6 +39,9 @@ Dialog {
             TabButton {
                 text: qsTr("Calibration")
             }
+            TabButton {
+                text: qsTr("Narration")
+            }
         }
 
         StackLayout {
@@ -95,6 +98,12 @@ Dialog {
                             raceTreeModel.cameraUtcOffsetMs = parseInt(camera_time_offset_value.text)
                         }
                     }
+                }
+            }
+            Item {
+                id: narrationTab
+                NarrationSettings {
+                    width: parent.width
                 }
             }
         }

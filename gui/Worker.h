@@ -2,6 +2,7 @@
 #define SAILVUE_WORKER_H
 
 #include "adobe_premiere/PremiereManifest.h"
+#include "adobe_premiere/RaceFacts.h"
 #include <map>
 #include <QObject>
 #include <iostream>
@@ -59,7 +60,8 @@ signals:
     void pathAvailable();
 
     void exportPremiereStarted();
-    void exportPremiereFinished(const QString &moviePathUrl, const QString &message);
+    // manifestPath: what the narration is made from; empty if the export failed
+    void exportPremiereFinished(const QString &moviePathUrl, const QString &message, const QString &manifestPath = "");
 
     // pngUrl is empty if the preview failed
     void routePreviewReady(const QString &pngUrl, const QString &message);
@@ -99,7 +101,8 @@ private:
     void writeRaceFacts(const std::filesystem::path &prprojFile, const std::string &projectName,
                         qint64 raceStartIdx, qint64 raceEndIdx, const std::list<Chapter *> &chapters,
                         const QJsonObject &route, int64_t cameraUtcOffsetMs, const RaceCutInfo &info,
-                        const std::string &raceInfoFolder, std::vector<std::string> &warnings);
+                        const std::string &raceInfoFolder, const CrewNotes &notes,
+                        std::vector<std::string> &warnings);
     bool renderRaceAnimation(const std::filesystem::path &produceFolder, const QJsonObject &job, QString &message);
     // Gives the clip its tidal currents when the style shows them. note: why there are none, or other news.
     // Returns false only when stopped.

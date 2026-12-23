@@ -53,11 +53,11 @@ Rectangle {
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.bottom: addChapterButton.top
+        anchors.bottom: notesEditor.top
         anchors.margins: 8
 
         alternatingRows: false
-        clip: false
+        clip: true
         model: raceModel
         delegate: DelegateChooser {
             DelegateChoice {
@@ -177,6 +177,15 @@ Rectangle {
                 model.selectionChanged(current, previous)
             }
         }
+    }
+
+    NotesEditor {
+        id: notesEditor
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: addChapterButton.top
+        anchors.margins: 8
+        raceModel: parent.raceModel
     }
 
     Button {

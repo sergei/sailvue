@@ -124,9 +124,10 @@ ApplicationWindow {
             fileProgressDialog.open()
         }
 
-        onExportPremiereFinished: function (message) {
+        onExportPremiereFinished: function (message, manifestPath) {
             fileProgressDialog.close()
             finishedDialogText.text = message
+            finishedDialog.manifestPath = manifestPath
             finishedDialog.open()
         }
 
@@ -171,6 +172,11 @@ ApplicationWindow {
             Action {
                 text: qsTr("Export to Adobe Premiere Pro...")
                 onTriggered: exportPremiereDialog.open()
+                enabled: raceTreeModel.projectName !== "Untitled"
+            }
+            Action {
+                text: qsTr("Make &narration...")
+                onTriggered: narrationDialog.openFor("")
                 enabled: raceTreeModel.projectName !== "Untitled"
             }
 
@@ -411,6 +417,11 @@ ApplicationWindow {
         raceModel: raceTreeModel
     }
 
+    NarrationDialog {
+        id: narrationDialog
+        raceModel: raceTreeModel
+    }
+
     RouteAnimationDialog {
         id: routeAnimationDialog
         raceModel: raceTreeModel
@@ -459,12 +470,25 @@ ApplicationWindow {
         anchors.centerIn: Overlay.overlay
         title: "Done"
         modal: true
+        // After an export to Premiere: the take to offer the narration for
+        property string manifestPath: ""
+        onClosed: manifestPath = ""
         contentItem: ColumnLayout {
             Text {
                 id: finishedDialogText
                 Layout.alignment: Qt.AlignCenter
                 text: "Done"
                 color: "white"
+            }
+            Button {
+                Layout.alignment: Qt.AlignCenter
+                visible: finishedDialog.manifestPath !== ""
+                text: "Make narration..."
+                onClicked: {
+                    let manifest = finishedDialog.manifestPath
+                    finishedDialog.close()
+                    narrationDialog.openFor(manifest)
+                }
             }
         }
         standardButtons: Dialog.Ok

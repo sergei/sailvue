@@ -1,5 +1,5 @@
 <component name="ProjectRunConfigurationManager">
-  <configuration default="false" name="make_narrative take17" type="PythonConfigurationType" factoryName="Python">
+  <configuration default="false" name="make_narrative take10" type="PythonConfigurationType" factoryName="Python">
     <module name="sailvue" />
     <option name="ENV_FILES" value="" />
     <option name="INTERPRETER_OPTIONS" value="" />
@@ -17,7 +17,7 @@
     <option name="DEBUG_JUST_MY_CODE" value="true" />
     <option name="RUN_TOOL" value="" />
     <option name="SCRIPT_NAME" value="$PROJECT_DIR$/voiceover/narrative/make_narrative.py" />
-    <option name="PARAMETERS" value="$USER_HOME$/SailingVideos/2026-2027-YRA-MW-RACE-2/00-PROJECTS/take17.sailvue-premiere.json --intro-sec 8" />
+    <option name="PARAMETERS" value="$USER_HOME$/SailingVideos/2026-2027-YRA-MW-RACE-2/00-PROJECTS/take10.sailvue-premiere.json --intro-sec 8" />
     <option name="SHOW_COMMAND_LINE" value="false" />
     <option name="EMULATE_TERMINAL" value="false" />
     <option name="MODULE_MODE" value="false" />

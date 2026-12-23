@@ -1,0 +1,2 @@
+--srt-name=/Users/sergei/SailingVideos/2026-2027-YRA-MW-RACE-2/60-VOICEOVER/take10-AI/take10-narrative.srt
+--output-dir=/Users/sergei/SailingVideos/2026-2027-YRA-MW-RACE-2/60-VOICEOVER/10-TAKE-10

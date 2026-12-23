@@ -200,13 +200,15 @@ void Worker::exportPremiere(const QString &moviePathUrl, const QString &prprojUr
     }
   }
 
-  // Chapters of the current race
+  // Chapters and notes of the current race
   std::list<Chapter *> chapters;
+  CrewNotes notes;
   for (auto race: m_RaceDataList) {
     if (qint64(race->getStartIdx()) == raceStartIdx && qint64(race->getEndIdx()) == raceEndIdx) {
       for (auto chapter: race->getChapters()) {
         chapters.push_back(chapter);
       }
+      notes = CrewNotes::of(*race, m_rInstrDataVector);
     }
   }
 
@@ -219,12 +221,12 @@ void Worker::exportPremiere(const QString &moviePathUrl, const QString &prprojUr
   RaceCutInfo cutInfo;
   if (raceClip) cut = raceCut(raceJob, chapters, manifestClips, cameraUtcOffsetMs, warnings, &cutInfo);
   writeRaceFacts(prprojFile, projectName.toStdString(), raceStartIdx, raceEndIdx, chapters, route, cameraUtcOffsetMs,
-                 cutInfo, QUrl(raceInfoUrl).toLocalFile().toStdString(), warnings);
+                 cutInfo, QUrl(raceInfoUrl).toLocalFile().toStdString(), notes, warnings);
   for (const auto &w: warnings) {
     std::cerr << "exportPremiere: " << w << std::endl;
   }
 
-  QString message;
+  QString message, madeManifest;
   try {
     PremiereManifest::write(manifestClips, manifestFile, projectName.toStdString(), moviePath, routeClip, raceClip,
                             cut);
@@ -235,11 +237,12 @@ void Worker::exportPremiere(const QString &moviePathUrl, const QString &prprojUr
     if (!warnings.empty()) {
       message += QString("\n%1 warning(s), see the log").arg(warnings.size());
     }
+    madeManifest = QString::fromStdString(manifestFile.string());
   } catch (const std::exception &e) {
     message = QString("Export failed: ") + e.what();
   }
 
-  emit exportPremiereFinished(moviePathUrl, message);
+  emit exportPremiereFinished(moviePathUrl, message, madeManifest);
 }
 
 static std::filesystem::path tileCacheDir() {
@@ -594,9 +597,11 @@ std::vector<CutEntry> Worker::raceCut(const QJsonObject &raceJob, const std::lis
 void Worker::writeRaceFacts(const std::filesystem::path &prprojFile, const std::string &projectName,
                             qint64 raceStartIdx, qint64 raceEndIdx, const std::list<Chapter *> &chapters,
                             const QJsonObject &route, int64_t cameraUtcOffsetMs, const RaceCutInfo &info,
-                            const std::string &raceInfoFolder, std::vector<std::string> &warnings) {
+                            const std::string &raceInfoFolder, const CrewNotes &notes,
+                            std::vector<std::string> &warnings) {
   RaceFactsInput in;
   in.raceInfoFolder = raceInfoFolder;
+  in.notes = notes;
   in.cameraUtcOffsetMs = cameraUtcOffsetMs;
   in.projectName = projectName;
   in.instruments = &m_rInstrDataVector;
