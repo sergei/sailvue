@@ -78,3 +78,37 @@ TEST(ProjectTest, ResetLeavesNothingOfTheOldProject) {
     EXPECT_FALSE(p.isDirty());
     EXPECT_EQ(p.toJson(), untouched);
 }
+
+TEST(ProjectTest, OldFinishChapterGetsItsType) {
+    std::list<RaceData *> races;
+    Project p(races);
+    RaceData race(0, 100);
+    Chapter tack(10, 20), finish(80, 90);
+    finish.SetName("finish ");
+    finish.setChapterType(ChapterTypes::TACK_GYBE);
+    finish.SetGunIdx(85);
+    tack.setAuto(true);
+    race.insertChapter(&tack);
+    race.insertChapter(&finish);
+    races.push_back(&race);
+    QJsonObject json = p.toJson();
+
+    std::list<RaceData *> loaded;
+    Project back(loaded);
+    back.fromJson(json);
+    const auto &chapters = loaded.front()->getChapters();
+    ASSERT_EQ(chapters.size(), 2);
+    EXPECT_TRUE(chapters.front()->isAuto());
+    EXPECT_FALSE(chapters.back()->isAuto());   // Made by the user: no flag in the file
+    EXPECT_EQ(chapters.back()->getChapterType(), ChapterTypes::FINISH);
+    EXPECT_FALSE(chapters.back()->hasGunIdx());   // The old index was not the finish
+
+    // With a chapter of the type, another one named Finish stays what it is
+    finish.setChapterType(ChapterTypes::FINISH);
+    tack.SetName("Finish");
+    std::list<RaceData *> again;
+    Project third(again);
+    third.fromJson(p.toJson());
+    EXPECT_EQ(again.front()->getChapters().front()->getChapterType(), ChapterTypes::TACK_GYBE);
+    EXPECT_EQ(again.front()->getChapters().back()->getGunIdx(), 85);
+}

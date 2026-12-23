@@ -5,6 +5,7 @@
 #include <QStandardPaths>
 #include <qsettings.h>
 #include "Worker.h"
+#include "navcomputer/CourseEvents.h"
 #include "n2k/YdvrReader.h"
 #include "Settings.h"
 #include "navcomputer/TimeDeltaComputer.h"
@@ -446,16 +447,8 @@ bool Worker::loadAisTracks(const QJsonObject &job, bool ignoreCache, QString &me
 }
 
 std::vector<AisPoint> Worker::ownTrack(qint64 raceStartIdx, qint64 raceEndIdx) const {
-  std::vector<AisPoint> track;
-  auto n = qint64(m_rInstrDataVector.size());
-  for (qint64 i = std::max<qint64>(0, raceStartIdx); i <= raceEndIdx && i < n; i++) {
-    const auto &ii = m_rInstrDataVector[i];
-    uint64_t utc = ii.utc.getUnixTimeMs();
-    if (!ii.loc.isValid(utc)) continue;
-    if (!track.empty() && utc < track.back().utcMs + 2000) continue;
-    track.push_back({utc, ii.loc.getLat(), ii.loc.getLon(), -1, -1});
-  }
-  return track;
+  if (raceEndIdx < 0) return {};
+  return CourseEventsFinder::ownTrack(m_rInstrDataVector, uint64_t(std::max<qint64>(0, raceStartIdx)), uint64_t(raceEndIdx));
 }
 
 void Worker::findRaceTracks(const QJsonObject &job, bool ignoreCache) {
@@ -490,10 +483,13 @@ void Worker::findRaceTracks(const QJsonObject &job, bool ignoreCache) {
   emit raceTracksFound(boats, message);
 }
 
-// The Finish chapter: any type, named "Finish" (the final tack is often the one that finishes)
-static bool isFinishChapter(const Chapter &c) {
-  QString name = QString::fromStdString(c.getName()).trimmed();
-  return name.compare("Finish", Qt::CaseInsensitive) == 0;
+// When the Finish chapter says we finished, instrument UTC; -1 without one, or when its time is not set
+static int64_t chapterFinishUtcMs(const std::list<Chapter *> &chapters, const std::vector<InstrumentInput> &instruments) {
+  for (const auto *c: chapters) {
+    if (c->getChapterType() == ChapterTypes::FINISH && c->hasGunIdx() && c->getGunIdx() < instruments.size())
+      return int64_t(instruments[c->getGunIdx()].utc.getUnixTimeMs());
+  }
+  return -1;
 }
 
 static std::unique_ptr<RaceAnimationMaker> makeRaceMaker(const QJsonObject &job, const std::vector<AisTrack> &tracks,
@@ -538,38 +534,34 @@ std::vector<CutEntry> Worker::raceCut(const QJsonObject &raceJob, const std::lis
     passes.push_back({result.markUtcMs[i], route.points()[i + 1].name});
   }
 
-  // The user's own mark rounding chapters win over the GPS; events and the Start and Finish chapters are cut at
-  // too. The finish is the last chapter named "Finish", of any type.
+  // The first cut is made at the chapters: the start, the events, the mark roundings and the finish
   std::vector<NamedSpan> roundingChapters, eventChapters;
   CutMoments moments;
   moments.gunUtcMs = fp.gunUtcMs;
-  const Chapter *finishChapter = nullptr;
-  for (const auto *c: chapters) {
-    if (isFinishChapter(*c)) finishChapter = c;
-  }
   for (const auto *c: chapters) {
     if (c->getStartIdx() >= m_rInstrDataVector.size() || c->getEndIdx() >= m_rInstrDataVector.size()) continue;
     auto from = int64_t(m_rInstrDataVector[c->getStartIdx()].utc.getUnixTimeMs());
     auto to = int64_t(m_rInstrDataVector[c->getEndIdx()].utc.getUnixTimeMs());
-    if (c == finishChapter) {
-      moments.finish = NamedSpan{from, to, c->getName()};
-      continue;
-    }
-    if (c->getChapterType() == ChapterTypes::MARK_ROUNDING) roundingChapters.push_back({from, to, c->getName()});
-    if (c->getChapterType() == ChapterTypes::EVENT) eventChapters.push_back({from, to, c->getName()});
-    if (c->getChapterType() == ChapterTypes::START) moments.start = NamedSpan{from, to, c->getName()};
+    NamedSpan span{std::min(from, to), std::max(from, to), c->getName()};
+    if (c->getChapterType() == ChapterTypes::MARK_ROUNDING) roundingChapters.push_back(span);
+    if (c->getChapterType() == ChapterTypes::EVENT) eventChapters.push_back(span);
+    if (c->getChapterType() == ChapterTypes::START) moments.start = span;
+    if (c->getChapterType() == ChapterTypes::FINISH) moments.finish = span;
   }
   moments.events = eventChapters;
-  moments.roundings = PremiereCut::roundingSpans(passes, roundingChapters);
-
-  // The roundings only the GPS saw get markers on the clips, as the chapters do
-  for (const auto &g: PremiereCut::gpsRoundings(passes, roundingChapters)) {
-    PremiereManifest::addMarker(clips, g.name, int(ChapterTypes::MARK_ROUNDING), "gps-rounding:" + g.name, "",
-                                g.fromUtcMs - timeAdjustmentMs, g.toUtcMs - timeAdjustmentMs, &warnings);
+  moments.roundings = roundingChapters;
+  for (const auto &mark: PremiereCut::marksWithoutChapter(passes, roundingChapters)) {
+    warnings.push_back("No mark rounding chapter for " + mark + ", so no cut there: Auto chapters can add it");
   }
 
   if (info) {
-    info->legEnds = PremiereCut::roundings(passes, roundingChapters, eventChapters);
+    info->legEnds = PremiereCut::roundings(roundingChapters, eventChapters);
+    // The Finish chapter has the official time, or the one the user set
+    if (auto utc = chapterFinishUtcMs(chapters, m_rInstrDataVector); utc >= 0) {
+      if (result.finished) result.markUtcMs.back() = utc;
+      result.finished = true;
+      result.finishUtcMs = utc;
+    }
     if (result.finished) info->ownFinishUtcMs = result.finishUtcMs;
     // The picked boats, and ours from our GPS
     std::string ownAisName;
@@ -621,8 +613,8 @@ void Worker::writeRaceFacts(const std::filesystem::path &prprojFile, const std::
     if (c->getChapterType() == ChapterTypes::EVENT) eventChapters.push_back({from, to, c->getName()});
   }
   // Without the race animation the legs end at the user's rounding and event chapters only
-  in.legEnds = !info.legEnds.empty() ? info.legEnds : PremiereCut::roundings({}, roundingChapters, eventChapters);
-  in.finishUtcMs = info.ownFinishUtcMs;
+  in.legEnds = !info.legEnds.empty() ? info.legEnds : PremiereCut::roundings(roundingChapters, eventChapters);
+  in.finishUtcMs = info.ownFinishUtcMs >= 0 ? info.ownFinishUtcMs : chapterFinishUtcMs(chapters, m_rInstrDataVector);
   in.fleet = info.fleet;
   auto file = RaceFacts::pathFor(prprojFile);
   try {

@@ -180,8 +180,11 @@ public:
 
     Q_INVOKABLE void splitRace();
     Q_INVOKABLE void addChapter();
-    Q_INVOKABLE void detectManeuvers();
-    Q_INVOKABLE void detectSurfing(const QVariantMap &params);
+    // Finds the start, the mark roundings, the finish, the maneuvers and the surfs of the current race. Replaces what
+    // the last run found, but not what the user edited (see AutoChapters). Returns what was added, for the user.
+    Q_INVOKABLE QString autoChapters();
+    // How surfs are found, app settings; durations in seconds
+    Q_INVOKABLE void setSurfParams(const QVariantMap &params);
     Q_INVOKABLE [[nodiscard]] QVariantMap surfParams() const;
     Q_INVOKABLE [[nodiscard]] QVariantMap defaultSurfParams() const;
     Q_INVOKABLE void updateChapter(const QString &uuid, const QString &chapterName, ChapterTypes::ChapterType chapterType,

@@ -103,7 +103,6 @@ set(GUI_SRC
         gui/Worker.h
         gui/Project.cpp
         gui/Project.h
-        gui/ChapterMaker.cpp
         gui/Settings.cpp
         gui/Settings.h
 )
@@ -150,6 +149,12 @@ set (NAV_SRC
         navcomputer/Polars.h
         navcomputer/SurfDetector.cpp
         navcomputer/SurfDetector.h
+        navcomputer/RaceResults.cpp
+        navcomputer/RaceResults.h
+        navcomputer/CourseEvents.cpp
+        navcomputer/CourseEvents.h
+        navcomputer/AutoChapters.cpp
+        navcomputer/AutoChapters.h
         navcomputer/TimeDeltaComputer.cpp
         navcomputer/TimeDeltaComputer.h
         navcomputer/Performance.h
@@ -231,7 +236,7 @@ set(qml_resource_files
         "gui/RaceVideo.qml"
         "gui/RaceMap.qml"
         "gui/RaceTreeView.qml"
-        "gui/SurfParamsDialog.qml"
+        "gui/SurfSettings.qml"
         "gui/RaceTimeLine.qml"
         "gui/RouteAnimationDialog.qml"
         "gui/CurrentsSettings.qml"

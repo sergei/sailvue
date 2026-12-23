@@ -136,6 +136,7 @@ Rectangle {
                         {text: "Performance", value: ChapterTypes.SPEED_PERFORMANCE},
                         {text: "Start", value: ChapterTypes.START},
                         {text: "Mark rounding", value: ChapterTypes.MARK_ROUNDING},
+                        {text: "Finish", value: ChapterTypes.FINISH},
                         {text: "Event", value: ChapterTypes.EVENT},
                         {text: "Surf", value: ChapterTypes.SURF}
                     ]
@@ -193,37 +194,37 @@ Rectangle {
         text: "Add chapter"
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.bottom: detectManeuvers.top
+        anchors.bottom: autoChaptersButton.top
         onClicked: {
             raceModel.addChapter()
         }
     }
 
     Button {
-        id: detectManeuvers
-        text: "Detect maneuvers"
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.bottom: detectSurfing.top
-        onClicked: {
-            raceModel.detectManeuvers()
-        }
-    }
-
-    Button {
-        id: detectSurfing
-        text: "Detect surfing"
+        id: autoChaptersButton
+        text: "Auto chapters"
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: addRaceButton.top
         onClicked: {
-            surfParamsDialog.open()
+            autoChaptersNotes.text = raceModel.autoChapters()
+            // The race is selected now: show its chapters
+            let race = racesTreeViewSelectionModel.currentIndex
+            if ( raceModel.rowCount(race) > 0 )
+                racesTreeView.expandToIndex(raceModel.index(0, 0, race))
+            autoChaptersDialog.open()
         }
     }
 
-    SurfParamsDialog {
-        id: surfParamsDialog
-        raceModel: parent.raceModel
+    Dialog {
+        id: autoChaptersDialog
+        title: "Auto chapters"
+        modal: true
+        anchors.centerIn: Overlay.overlay
+        standardButtons: Dialog.Ok
+        Label {
+            id: autoChaptersNotes
+        }
     }
 
     Button {

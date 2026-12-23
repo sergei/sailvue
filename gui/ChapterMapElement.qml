@@ -29,11 +29,13 @@ MapItemGroup {
                 return  "deepskyblue"
             case ChapterTypes.EVENT:
                 return  "#e91e63"
+            case ChapterTypes.FINISH:
+                return  "red"
         }
     }
 
     function eventMarkIsVisible(){
-        return chapterType === ChapterTypes.START || chapterType === ChapterTypes.MARK_ROUNDING
+        return chapterType === ChapterTypes.START || chapterType === ChapterTypes.MARK_ROUNDING || chapterType === ChapterTypes.FINISH
     }
 
     onPathChanged: {

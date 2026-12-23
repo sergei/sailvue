@@ -17,13 +17,6 @@ static RaceClipTiming raceClip() {
     return {T0 - 5 * MIN, T0 + 25 * MIN, 180.0, [](int64_t utc) { return double(utc - (T0 - 5 * MIN)) / 10000.0; }};
 }
 
-// Leg ends or GPS passes, unnamed
-static std::vector<NamedTime> at(std::initializer_list<int64_t> times) {
-    std::vector<NamedTime> v;
-    for (auto t: times) v.push_back({t, ""});
-    return v;
-}
-
 static std::vector<int64_t> times(const std::vector<NamedTime> &v) {
     std::vector<int64_t> t;
     for (const auto &e: v) t.push_back(e.utcMs);
@@ -80,26 +73,12 @@ static void expectClipsWhole(const std::vector<CutEntry> &cut, const std::vector
     for (size_t c = 0; c < clips.size(); c++) EXPECT_EQ(reached[c], clips[c].durationMs) << "clip " << c;
 }
 
-TEST(PremiereCutTest, RoundingsEndWithTheChapterElseAfterThePass) {
-    // The pass at 16 min is during the chapter 15..17: the chapter's end is the rounding's. The pass at 30 has no
-    // chapter: its rounding ends 2 min after it. The chapter at 40 has no pass: a rounding of its own.
-    auto r = PremiereCut::roundings(at({T0 + 16 * MIN, T0 + 30 * MIN}),
-                                    {{T0 + 15 * MIN, T0 + 17 * MIN}, {T0 + 40 * MIN, T0 + 41 * MIN}});
-    std::vector<int64_t> expected{T0 + 17 * MIN, T0 + 32 * MIN, T0 + 41 * MIN};
-    EXPECT_EQ(times(r), expected);
-}
-
-TEST(PremiereCutTest, PassJustAfterTheChapterIsItsRounding) {
-    auto r = PremiereCut::roundings(at({T0 + 18 * MIN}), {{T0 + 15 * MIN, T0 + 17 * MIN}});
-    std::vector<int64_t> expected{T0 + 17 * MIN};
-    EXPECT_EQ(times(r), expected);
-}
-
 TEST(PremiereCutTest, EventsAndMarksEndLegs) {
     // The MW-13 race of 2026-12-13: the code 0 is deployed on the way to YRA-6 and dropped after YRA-16, two
-    // EVENT chapters, and the GPS passes YRA-6 at 976 s and YRA-16 at 2815 s. Four legs after the start.
+    // EVENT chapters, and the roundings of YRA-6 and YRA-16 end at 1096 s and 2935 s. Four legs after the start.
     const int64_t S = 1000;
-    auto r = PremiereCut::roundings({{T0 + 976 * S, "YRA-6"}, {T0 + 2815 * S, "YRA-16"}}, {},
+    const std::vector<NamedSpan> marks{{T0 + 856 * S, T0 + 1096 * S, "YRA-6"}, {T0 + 2695 * S, T0 + 2935 * S, "YRA-16"}};
+    auto r = PremiereCut::roundings(marks,
                                     {{T0 + 424 * S, T0 + 524 * S, "Deploy code 0"}, {T0 + 3146 * S, T0 + 3246 * S, "Drop code 0"}});
     std::vector<int64_t> expected{T0 + 524 * S, T0 + 1096 * S, T0 + 2935 * S, T0 + 3246 * S};
     EXPECT_EQ(times(r), expected);
@@ -114,7 +93,7 @@ TEST(PremiereCutTest, EventsAndMarksEndLegs) {
     m.gunUtcMs = T0;
     m.start = NamedSpan{T0 - 60 * S, T0 + 60 * S, "Start"};
     m.events = {{T0 + 424 * S, T0 + 524 * S, "Deploy code 0"}, {T0 + 3146 * S, T0 + 3246 * S, "Drop code 0"}};
-    m.roundings = PremiereCut::roundingSpans({{T0 + 976 * S, "YRA-6"}, {T0 + 2815 * S, "YRA-16"}}, {});
+    m.roundings = marks;
     m.finish = NamedSpan{T0 + 4380 * S, T0 + 4480 * S, "Finish"};
     std::vector<ManifestClip> clips{clip(-10, 80)};
     auto cut = PremiereCut::build(m, clips, 0,
@@ -135,24 +114,21 @@ TEST(PremiereCutTest, EventsAndMarksEndLegs) {
     EXPECT_EQ(roles, expectedRoles);
 }
 
-TEST(PremiereCutTest, RoundingsOnlyTheGpsSaw) {
-    // YRA-6 is shown by a rounding chapter, YRA-16 only by the GPS; events don't count
-    auto g = PremiereCut::gpsRoundings({{T0 + 16 * MIN, "YRA-6"}, {T0 + 47 * MIN, "YRA-16"}},
-                                       {{T0 + 15 * MIN, T0 + 17 * MIN, "Round YRA-6"}});
-    ASSERT_EQ(g.size(), 1);
-    EXPECT_EQ(g[0].name, "YRA-16");
-    EXPECT_EQ(g[0].fromUtcMs, T0 + 45 * MIN);
-    EXPECT_EQ(g[0].toUtcMs, T0 + 49 * MIN);
-    // Its leg ends where its span does
-    auto r = PremiereCut::roundings({{T0 + 47 * MIN, "YRA-16"}}, {});
-    EXPECT_EQ(r[0].utcMs, g[0].toUtcMs);
+TEST(PremiereCutTest, MarksWithoutARoundingChapter) {
+    // M1 is passed during a chapter, M2 just after the chapter named after it, M3 has none. M1 again has none
+    // either: its chapter shows the first pass.
+    std::vector<NamedTime> passes{{T0 + 5 * MIN, "M1"}, {T0 + 18 * MIN, "M2"}, {T0 + 30 * MIN, "M3"}, {T0 + 40 * MIN, "M1"}};
+    std::vector<NamedSpan> chapters{{T0 + 4 * MIN, T0 + 6 * MIN, "M1"}, {T0 + 15 * MIN, T0 + 17 * MIN, "M2"}};
+    std::vector<std::string> expected{"M3", "M1"};
+    EXPECT_EQ(PremiereCut::marksWithoutChapter(passes, chapters), expected);
+    EXPECT_TRUE(PremiereCut::marksWithoutChapter({}, chapters).empty());
 }
 
-TEST(PremiereCutTest, GpsRoundingMarkedLikeAChapter) {
+TEST(PremiereCutTest, RoundingAcrossTwoClipsMarkedOnBoth) {
     // A rounding across two clips: one marker on each, named as chapters are, in time order
     std::vector<ManifestClip> clips{clip(0, 10), clip(10, 20)};
     clips[1].markers.push_back({"Tack", uint64_t(5 * MIN), uint64_t(6 * MIN), 0, "t", "", 1, 1});
-    PremiereManifest::addMarker(clips, "YRA-16", int(3), "gps-rounding:YRA-16", "", T0 + 8 * MIN, T0 + 12 * MIN);
+    PremiereManifest::addMarker(clips, "YRA-16", int(3), "r", "", T0 + 8 * MIN, T0 + 12 * MIN);
     ASSERT_EQ(clips[0].markers.size(), 1);
     EXPECT_EQ(clips[0].markers[0].name, "YRA-16 (1/2)");
     EXPECT_EQ(clips[0].markers[0].inMs, uint64_t(8 * MIN));
@@ -184,15 +160,14 @@ TEST(PremiereCutTest, ShortGapBetweenClipsNotWarned) {
 }
 
 TEST(PremiereCutTest, EndsAMomentApartAreOne) {
-    auto r = PremiereCut::roundings({{T0 + 16 * MIN, "YRA-6"}}, {}, {{T0 + 15 * MIN, T0 + 18 * MIN, "Hoist"}});
-    // The pass ends its rounding 2 min after it, at 18 min, where the event ends too
+    auto r = PremiereCut::roundings({{T0 + 14 * MIN, T0 + 18 * MIN, "YRA-6"}}, {{T0 + 15 * MIN, T0 + 18 * MIN, "Hoist"}});
     ASSERT_EQ(r.size(), 1);
-    EXPECT_EQ(r[0].name, "Hoist + YRA-6");
+    EXPECT_EQ(r[0].name, "YRA-6 + Hoist");
 }
 
 TEST(PremiereCutTest, EventAtTheMarkKeepsTheRounding) {
     // A sail change while rounding: the event and the rounding both end a leg
-    auto r = PremiereCut::roundings(at({T0 + 16 * MIN}), {}, {{T0 + 15 * MIN, T0 + 17 * MIN}});
+    auto r = PremiereCut::roundings({{T0 + 14 * MIN, T0 + 18 * MIN, ""}}, {{T0 + 15 * MIN, T0 + 17 * MIN, ""}});
     std::vector<int64_t> expected{T0 + 17 * MIN, T0 + 18 * MIN};
     EXPECT_EQ(times(r), expected);
 }

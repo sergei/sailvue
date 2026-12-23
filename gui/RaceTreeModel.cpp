@@ -13,7 +13,7 @@
 #include "RaceTreeModel.h"
 #include "Worker.h"
 #include "navcomputer/NavStats.h"
-#include "ChapterMaker.h"
+#include "navcomputer/AutoChapters.h"
 #include "navcomputer/TimeDeltaComputer.h"
 
 TreeItem::TreeItem(RaceData *pRaceData, Chapter *pChapter, TreeItem *parent)
@@ -106,10 +106,20 @@ QVariant TreeItem::data(int column) const
 bool TreeItem::setData(const QVariant &value, int column) {
     if ( m_pChapter != nullptr ) {  // Chapter
         if ( column == 0){
-            m_pChapter->SetName(value.toString().toStdString());
+            std::string name = value.toString().toStdString();
+            if ( name != m_pChapter->getName() ) m_pChapter->setAuto(false);
+            m_pChapter->SetName(name);
             return true;
         }else if ( column == 1){
-            m_pChapter->setChapterType(ChapterTypes::ChapterType(value.toInt()));
+            auto type = ChapterTypes::ChapterType(value.toInt());
+            if ( type == m_pChapter->getChapterType() ) return true;
+            m_pChapter->setAuto(false);
+            m_pChapter->setChapterType(type);
+            // The moment of another type is not the finish: unknown until the user sets it
+            if ( type == ChapterTypes::FINISH )
+                m_pChapter->SetGunIdx(0);
+            else if ( !m_pChapter->hasGunIdx() )
+                m_pChapter->SetGunIdx((m_pChapter->getStartIdx() + m_pChapter->getEndIdx()) / 2);
             return true;
         }else if ( column == 2){
             // Delete chapter
@@ -715,6 +725,7 @@ void RaceTreeModel::updateChapter(const QString &uuid, const QString &chapterNam
         chapter->setStartIdx(startIdx);
         chapter->setEndIdx(endIdx);
         chapter->SetGunIdx(gunIdx);
+        chapter->setAuto(false);
         m_project.raceDataChanged();
         emit isDirtyChanged();
         emit layoutChanged();
@@ -731,7 +742,10 @@ void RaceTreeModel::updateChapterStartIdx(uint64_t idx) {
         std::cerr << "No chapter selected" << std::endl;
         return;
     }
+    // The timeline also writes the times back when a chapter is selected: that is not an edit
+    if ( chapter->getStartIdx() == idx ) return;
     chapter->setStartIdx(idx);
+    chapter->setAuto(false);
     m_project.raceDataChanged();
     emit isDirtyChanged();
 }
@@ -742,7 +756,10 @@ void RaceTreeModel::updateChapterEndIdx(uint64_t idx) {
         std::cerr << "No chapter selected" << std::endl;
         return;
     }
+    // The timeline also writes the times back when a chapter is selected: that is not an edit
+    if ( chapter->getEndIdx() == idx ) return;
     chapter->setEndIdx(idx);
+    chapter->setAuto(false);
     m_project.raceDataChanged();
     emit isDirtyChanged();
 }
@@ -753,7 +770,10 @@ void RaceTreeModel::updateChapterGunIdx(uint64_t idx) {
         std::cerr << "No chapter selected" << std::endl;
         return;
     }
+    // The timeline also writes the times back when a chapter is selected: that is not an edit
+    if ( chapter->getGunIdx() == idx ) return;
     chapter->SetGunIdx(idx);
+    chapter->setAuto(false);
     m_project.raceDataChanged();
     emit isDirtyChanged();
 }
@@ -1175,30 +1195,7 @@ QJsonObject RaceTreeModel::raceJob(QString *reason) const {
 }
 
 StartLine RaceTreeModel::pingedStartLine() const {
-    const SailedRoute &route = m_project.route();
-    qint64 gun = gunUtcMs();
-    if ( route.isEmpty() || gun < 0 || m_InstrDataVector.empty() )
-        return {};
-    // The epoch at the gun, and the line the instruments had then: they repeat it in every epoch
-    auto it = std::lower_bound(m_InstrDataVector.begin(), m_InstrDataVector.end(), uint64_t(gun),
-                               [](const InstrumentInput &ii, uint64_t utc) { return ii.utc.getUnixTimeMs() < utc; });
-    size_t idx = std::min<size_t>(it - m_InstrDataVector.begin(), m_InstrDataVector.size() - 1);
-    // Look back a minute at most, for an epoch with both ends
-    for ( size_t i = idx + 1; i-- > 0; ) {
-        const InstrumentInput &ii = m_InstrDataVector[i];
-        uint64_t utc = ii.utc.getUnixTimeMs();
-        if ( utc + 60000 < uint64_t(gun) ) break;
-        if ( ii.startLinePortEnd.isValid(utc) && ii.startLineStbdEnd.isValid(utc) ) {
-            StartLine line{ii.startLinePortEnd.getLat(), ii.startLinePortEnd.getLon(),
-                           ii.startLineStbdEnd.getLat(), ii.startLineStbdEnd.getLon()};
-            for ( const auto &p : route.points() ) {
-                if ( p.name == route.startName() )
-                    return RaceTrackFilter::plausibleStartLine(line, p);
-            }
-            return RaceTrackFilter::plausibleStartLine(line, route.points().front());
-        }
-    }
-    return {};
+    return CourseEventsFinder::pingedLine(m_InstrDataVector, m_project.route(), gunUtcMs());
 }
 
 QString RaceTreeModel::startLineName() const {
@@ -1372,6 +1369,7 @@ void RaceTreeModel::setChapterNotes(const QString &uuid, const QString &notes) {
             if ( chapter->getUuid() != uuid ) continue;
             if ( chapter->getNotes() == notes.toStdString() ) return;
             chapter->setNotes(notes.toStdString());
+            chapter->setAuto(false);
             m_project.raceDataChanged();
             emit notesChanged();
             emit isDirtyChanged();
@@ -1409,40 +1407,73 @@ QString RaceTreeModel::updateExportNotes(const QString &factsFile) const {
             utc(m_pCurrentRace->getStartIdx()), utc(m_pCurrentRace->getEndIdx())));
 }
 
-void RaceTreeModel::detectManeuvers() {
+QString RaceTreeModel::autoChapters() {
+    if ( m_pCurrentRace == nullptr || m_InstrDataVector.empty() )
+        return "Read the data and select a race first";
 
-    if (!m_selectedTreeIdx.isValid())
-        return ;
+    int raceRow = 0;
+    while ( raceRow < rootItem->childCount() && rootItem->child(raceRow)->getRaceData() != m_pCurrentRace ) raceRow++;
+    if ( raceRow == rootItem->childCount() )
+        return "Select a race first";
+    TreeItem *raceItem = rootItem->child(raceRow);
+    RaceData &race = *m_pCurrentRace;
 
-    // Find selected race
-    auto *item = static_cast<TreeItem*>(m_selectedTreeIdx.internalPointer());
-    if ( !item->isRace() ){
-        item = item->parentItem();
+    CourseEventsInput in;
+    in.instruments = &m_InstrDataVector;
+    in.raceStartIdx = race.getStartIdx();
+    in.raceEndIdx = race.getEndIdx();
+    in.route = m_project.route();
+    in.gunUtcMs = AutoChapters::userGunUtcMs(race, m_InstrDataVector);
+    in.startBeforeMin = m_project.raceTracks().startBeforeMin;
+    in.startAfterMin = m_project.raceTracks().startAfterMin;
+    if ( !m_project.raceInfoPath().isEmpty() ){
+        auto utc = [this](uint64_t idx) {
+            return int64_t(m_InstrDataVector[std::min<uint64_t>(idx, m_InstrDataVector.size() - 1)].utc.getUnixTimeMs());
+        };
+        auto rows = RaceResults::readFolder(QUrl(m_project.raceInfoPath()).toLocalFile().toStdString(),
+                                            QTimeZone::systemTimeZone());
+        in.official = RaceResults::find(rows, m_project.raceTracks().ownName, utc(race.getStartIdx()), utc(race.getEndIdx()));
     }
 
-    ChapterMaker chapterMaker(item, m_InstrDataVector);
-    NavStats navStats(m_InstrDataVector, chapterMaker);
-    emit layoutAboutToBeChanged();
+    Polars polars;
+    const bool havePolars = !m_project.polarPath().isEmpty();
+    if ( havePolars )
+        polars.loadPolar(QUrl(m_project.polarPath()).toLocalFile().toStdString());
 
-    for( uint64_t i = m_pCurrentRace->getStartIdx(); i < m_pCurrentRace->getEndIdx(); i++){
-        navStats.update(i, m_InstrDataVector[i]);
+    // Select the race: the selected chapter may go
+    QModelIndex raceIndex = index(raceRow, 0, QModelIndex());
+    m_selectedTreeIdx = raceIndex;
+    m_selectionModel->setCurrentIndex(raceIndex, QItemSelectionModel::SelectCurrent);
+
+    // The chapters of the race out of the list and off the map, and the new ones in
+    if ( int n = raceItem->childCount(); n > 0 ){
+        beginRemoveRows(raceIndex, 0, n - 1);
+        QList<TreeItem *> items;
+        for ( int i = 0; i < n; i++ ) items.append(raceItem->child(i));
+        raceItem->removeChildren(0, n);
+        endRemoveRows();
+        for ( TreeItem *item : items ) emit chapterDeleted(item->getChapter()->getUuid());
+        qDeleteAll(items);
     }
-
-    // Redraw the chapters on a map
-    emit raceUnSelected();
-    // All chapter map elements are removed from the map now, so we need to add them back
-    for( Chapter *chapter: m_pCurrentRace->getChapters() ){
-        emit chapterAdded(chapter->getUuid(),QString::fromStdString(chapter->getName()),
-                          chapter->getChapterType(),chapter->getStartIdx(),chapter->getEndIdx(),
-                          chapter->getGunIdx());
+    auto result = AutoChapters::update(race, m_InstrDataVector, CourseEventsFinder::find(in),
+                                       havePolars ? &polars : nullptr, Project::surfParams());
+    qDeleteAll(result.removed);
+    if ( auto n = int(race.getChapters().size()); n > 0 ){
+        beginInsertRows(raceIndex, 0, n - 1);
+        for ( Chapter *chapter : race.getChapters() ) raceItem->appendChild(new TreeItem(&race, chapter, raceItem));
+        endInsertRows();
+        for ( const Chapter *chapter : race.getChapters() ){
+            emit chapterAdded(chapter->getUuid(), QString::fromStdString(chapter->getName()), chapter->getChapterType(),
+                              chapter->getStartIdx(), chapter->getEndIdx(), chapter->getGunIdx());
+        }
     }
-    emit raceSelected(QString::fromStdString(m_pCurrentRace->getName()),
-                      m_pCurrentRace->getStartIdx(), m_pCurrentRace->getEndIdx());
-
 
     m_project.raceDataChanged();
     emit isDirtyChanged();
-    emit layoutChanged();
+
+    QStringList notes;
+    for ( const auto &note : result.notes ) notes << QString::fromStdString(note);
+    return notes.join("\n");
 }
 
 // Durations are in seconds on the QML side
@@ -1482,55 +1513,8 @@ QVariantMap RaceTreeModel::defaultSurfParams() const {
     return surfParamsToMap(SurfParams());
 }
 
-void RaceTreeModel::detectSurfing(const QVariantMap &params) {
-    SurfParams surfParams = surfParamsFromMap(params);
-    Project::setSurfParams(surfParams);
-
-    if (!m_selectedTreeIdx.isValid())
-        return ;
-
-    if (m_project.polarPath().isEmpty()) {
-        std::cerr << "No polar file is set, can't detect surfing" << std::endl;
-        return ;
-    }
-
-    // Find selected race
-    auto *raceTreeItem = static_cast<TreeItem*>(m_selectedTreeIdx.internalPointer());
-    if ( !raceTreeItem->isRace() ){
-        raceTreeItem = raceTreeItem->parentItem();
-    }
-
-    RaceData *pRaceData = raceTreeItem->getRaceData();
-
-    Polars polars;
-    polars.loadPolar(QUrl(m_project.polarPath()).toLocalFile().toStdString());
-
-    emit layoutAboutToBeChanged();
-
-    // Remove surf chapters from the previous run
-    for (int row = raceTreeItem->childCount() - 1; row >= 0; row--) {
-        TreeItem *chapterTreeItem = raceTreeItem->child(row);
-        Chapter *chapter = chapterTreeItem->getChapter();
-        if (chapter->getChapterType() == ChapterTypes::SURF) {
-            pRaceData->getChapters().remove(chapter);
-            raceTreeItem->removeChild(chapterTreeItem);
-            emit chapterDeleted(chapter->getUuid());
-        }
-    }
-
-    SurfDetector surfDetector(polars, m_InstrDataVector, surfParams);
-    auto episodes = surfDetector.detect(pRaceData->getStartIdx(), pRaceData->getEndIdx());
-
-    ChapterMaker chapterMaker(raceTreeItem, m_InstrDataVector);
-    for (const auto &episode: episodes) {
-        auto *chapter = chapterMaker.makeSurfChapter(episode);
-        emit chapterAdded(chapter->getUuid(), QString::fromStdString(chapter->getName()), chapter->getChapterType(),
-                          chapter->getStartIdx(),  chapter->getEndIdx(), chapter->getGunIdx());
-    }
-
-    m_project.raceDataChanged();
-    emit isDirtyChanged();
-    emit layoutChanged();
+void RaceTreeModel::setSurfParams(const QVariantMap &params) {
+    Project::setSurfParams(surfParamsFromMap(params));
 }
 
 qint64 RaceTreeModel::getIdxOffsetByMs(qint64 ms) const {

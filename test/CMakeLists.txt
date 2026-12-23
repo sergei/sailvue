@@ -20,6 +20,10 @@ add_executable (TestPolars
         ../navcomputer/polars.h
         ../navcomputer/polars.cpp
         ../navcomputer/SurfDetector.cpp
+        ../navcomputer/NavStats.cpp
+        ../navcomputer/RaceResults.cpp
+        ../navcomputer/CourseEvents.cpp
+        ../navcomputer/AutoChapters.cpp
         ../navcomputer/Chapter.cpp
         ../navcomputer/RaceData.cpp
         ../navcomputer/GpxRoute.cpp
@@ -80,6 +84,7 @@ add_executable (TestPolars
         test_race_facts.cpp
         test_n2k.cpp
         test_surf_detector.cpp
+        test_auto_chapters.cpp
         test_insta360.cpp
         test_gpx_route.cpp
         test_route_animation.cpp

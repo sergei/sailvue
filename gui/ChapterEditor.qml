@@ -32,13 +32,14 @@ GridLayout {
 
     Label {
         id: gun_label
-        visible: chapterType === ChapterTypes.START || chapterType === ChapterTypes.MARK_ROUNDING
-        text: chapterType === ChapterTypes.START ? "Gun at:" : "Mark at:"
+        visible: chapterType === ChapterTypes.START || chapterType === ChapterTypes.MARK_ROUNDING || chapterType === ChapterTypes.FINISH
+        text: chapterType === ChapterTypes.START ? "Gun at:" : chapterType === ChapterTypes.FINISH ? "Finish at:" : "Mark at:"
     }
 
     Label {
         id: gun_idx
-        text: model.getTimeString(gunIdx)
+        // The time of a finish may be unknown: 0
+        text: chapterType === ChapterTypes.FINISH && gunIdx < startIdx ? "not set" : model.getTimeString(gunIdx)
     }
 
     Label {

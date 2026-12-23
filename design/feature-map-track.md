@@ -81,8 +81,8 @@ finish; final map; live after the finish.
 Live to live (an edit point, no map between):
 - Prestart to start: where the Start chapter begins, not at the gun. Without a Start chapter there is no cut:
   the prestart and the start are one live piece.
-- Mark rounding: where the rounding begins and where it ends: the Mark rounding chapter's start and end, or 2 min
-  either side of the GPS pass when no chapter shows it (`gpsRoundings`, as now).
+- Mark rounding: where the rounding begins and where it ends: the Mark rounding chapter's start and end
+  (since [auto chapters](feature-auto-chapters.md) only chapters count, no longer the GPS passes).
 
 Live, then a map:
 - Event (a chapter of type Event, e.g. "Deploy code 0"): where the chapter begins, so the setup on the map comes
@@ -185,9 +185,9 @@ Not part of this feature, noted because it came up with it:
 
 **Recap cut** (`adobe_premiere/PremiereCut`, `gui/Worker.cpp`)
 - `PremiereCut::build` takes `CutMoments`: the gun, the Start chapter, the event chapters, the roundings
-  (`roundingSpans`: the chapters and the GPS-only ones) and the Finish chapter.
-- The Finish chapter is the last chapter named "Finish" (case and spaces ignored), of any type: there is no
-  Finish chapter type, and on the YRA race 2 it is the final tack. It is left out of the roundings and events.
+  and the Finish chapter, all from the chapters.
+- The Finish chapter is the one of type Finish. Older projects had none: see
+  [feature-auto-chapters.md](feature-auto-chapters.md).
 - Each piece has `role`, `from`, `to`; maps also `fromUtcMs`, `toUtcMs` (none for the final map: to the end).
 - Events and roundings outside the race after the gun are skipped with a warning; maps for moments after the
   Finish chapter too.
