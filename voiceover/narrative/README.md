@@ -39,8 +39,12 @@ in two narrations, add a line. If an example contradicts it, fix the example too
 2. Put the NOR, SI and results in the race info folder (below), and Export to Adobe Premiere Pro.
 3. **Make narration...** when the export finishes, or later in the File menu: set the intro length, add notes on the
    whole race, and click Write narration (paid: Claude).
-4. Correct or delete lines in the list, then Make voices (paid: ElevenLabs, only for new and edited lines).
+4. Correct or delete lines in the list, tick **Join** on a reply that should follow the line before with no pause, then
+   Make voices (paid: ElevenLabs, only for new and edited lines).
 5. In Premiere, select the `60-VOICEOVER` bin, Insert Voiceover, and choose `<take>-narrative_adjusted.srt`.
+
+In the `.srt`, a joined line has a `+` before its speaker: `[+Joe]: Hello Shirley.` It costs no new voice, and is kept in
+`_adjusted.srt`. You can add it by hand to any narration and make its voices again.
 
 Writing again keeps the old `.srt` in `previous/`. If some lines get no voice, make the voices again: the ones made
 are kept.

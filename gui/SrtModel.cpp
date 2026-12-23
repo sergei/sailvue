@@ -18,6 +18,7 @@ QVariant SrtModel::data(const QModelIndex &index, int role) const {
         case TimeRole: return line.times.left(8);
         case SpeakerRole: return line.speaker;
         case LineRole: return line.text;
+        case JoinedRole: return line.joined;
         case TooLongRole: return tooLong(index.row());
         default: return {};
     }
@@ -25,14 +26,18 @@ QVariant SrtModel::data(const QModelIndex &index, int role) const {
 
 QHash<int, QByteArray> SrtModel::roleNames() const {
     return {{NumberRole, "number"}, {TimeRole, "time"}, {SpeakerRole, "speaker"}, {LineRole, "line"},
-            {TooLongRole, "tooLong"}};
+            {JoinedRole, "joined"}, {TooLongRole, "tooLong"}};
 }
 
 bool SrtModel::tooLong(int row) const {
-    const Line &line = m_lines[row];
-    const auto words = line.text.split(QRegularExpression("\\s+"), Qt::SkipEmptyParts).size();
-    const double until = row + 1 < count() ? m_lines[row + 1].startSec : line.endSec;
-    return double(words) / WORDS_PER_SEC > until - line.startSec + 0.5;   // The rate is only about right
+    int first = row, next = row + 1;   // The exchange: this line and all joined together with it
+    while ( first > 0 && m_lines[first].joined ) first--;
+    while ( next < count() && m_lines[next].joined ) next++;
+    static const QRegularExpression space("\\s+");
+    qsizetype words = 0;
+    for ( int i = first; i < next; i++ ) words += m_lines[i].text.split(space, Qt::SkipEmptyParts).size();
+    const double until = next < count() ? m_lines[next].startSec : m_lines[next - 1].endSec;
+    return double(words) / WORDS_PER_SEC > until - m_lines[first].startSec + 0.5;   // The rate is only about right
 }
 
 QString SrtModel::load(const QString &path) {
@@ -43,7 +48,7 @@ QString SrtModel::load(const QString &path) {
 
     static const QRegularExpression blank("\\n[ \\t]*(?:\\n[ \\t]*)+");
     static const QRegularExpression times(R"(^(\d+):(\d+):(\d+)[,.](\d+)\s*-->\s*(\d+):(\d+):(\d+)[,.](\d+)\s*$)");
-    static const QRegularExpression speaker(R"(^\[([^\]]*)\]:\s*)");
+    static const QRegularExpression speaker(R"(^\[(\+?)\s*([^\]]*)\]:\s*)");
     std::vector<Line> lines;
     for ( const QString &block : text.trimmed().split(blank, Qt::SkipEmptyParts) ){
         QStringList parts = block.split('\n');
@@ -61,7 +66,8 @@ QString SrtModel::load(const QString &path) {
         line.endSec = seconds(5);
         line.text = parts.join('\n').trimmed();
         if ( const auto s = speaker.match(line.text); s.hasMatch() ){
-            line.speaker = s.captured(1);
+            line.joined = !s.captured(1).isEmpty();
+            line.speaker = s.captured(2);
             line.text.remove(0, s.capturedLength());
         }
         lines.push_back(line);
@@ -83,7 +89,7 @@ QString SrtModel::save() {
     QString text;
     for ( const Line &line : m_lines ){
         text += QString::number(line.number) + "\n" + line.times + "\n";
-        if ( !line.speaker.isEmpty() ) text += "[" + line.speaker + "]: ";
+        if ( !line.speaker.isEmpty() ) text += (line.joined ? "[+" : "[") + line.speaker + "]: ";
         text += line.text + "\n\n";
     }
     QSaveFile file(m_path);
@@ -101,18 +107,38 @@ void SrtModel::setLine(int row, const QString &text) {
     oneLine.replace(breaks, " ");
     if ( m_lines[row].text == text || m_lines[row].text == oneLine ) return;
     m_lines[row].text = oneLine.trimmed();
-    emit dataChanged(index(row), index(row), {LineRole, TooLongRole});
+    emit dataChanged(index(row), index(row), {LineRole});
+    tooLongChanged();
+    setDirty(true);
+}
+
+void SrtModel::setJoined(int row, bool joined) {
+    // The file has the mark with the speaker's name
+    if ( row < 1 || row >= count() || m_lines[row].joined == joined || m_lines[row].speaker.isEmpty() ) return;
+    m_lines[row].joined = joined;
+    emit dataChanged(index(row), index(row), {JoinedRole});
+    tooLongChanged();
     setDirty(true);
 }
 
 void SrtModel::removeLine(int row) {
     if ( row < 0 || row >= count() ) return;
+    // The answer to this line isn't one to the line before
+    const bool unjoin = row + 1 < count() && m_lines[row + 1].joined && !m_lines[row].joined;
     beginRemoveRows({}, row, row);
     m_lines.erase(m_lines.begin() + row);
     endRemoveRows();
-    if ( row > 0 ) emit dataChanged(index(row - 1), index(row - 1), {TooLongRole});   // It has more time now
+    if ( unjoin ){
+        m_lines[row].joined = false;
+        emit dataChanged(index(row), index(row), {JoinedRole});
+    }
+    tooLongChanged();
     emit countChanged();
     setDirty(true);
+}
+
+void SrtModel::tooLongChanged() {
+    if ( count() > 0 ) emit dataChanged(index(0), index(count() - 1), {TooLongRole});
 }
 
 void SrtModel::setDirty(bool dirty) {

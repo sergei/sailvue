@@ -2,6 +2,8 @@
 
     python3 make_voiceover.py --srt-name FILE.srt --output-dir DIR      (or @args/some.txt)
 
+A line of "[+Joe]: ..." is joined to the one before: it starts as that one ends, with the silence between them trimmed.
+
 A line whose text already has an MP3 in the folder reuses it, so only new and edited lines are paid for. The API key
 is taken from ELEVENLABS_API_KEY, else from elevenlabs-key.txt beside this script.
 """
@@ -66,13 +68,13 @@ def api_key(key_file=KEY_FILE):
 
 
 def get_voice_id(require_voice_name, text, default_voice_id):
-    """(text without the speaker's name, voice id, speaker or None) of a subtitle such as "[Joe]: Ahoy"."""
+    """(text without the speaker's name, voice id, speaker or None) of a subtitle such as "[Joe]: Ahoy" or "[+Joe]: Ahoy"."""
     match = re.search(r'\[(.*?)]:', text)
     if not match:
         if require_voice_name:
             raise LineError('no speaker, such as [Joe]:, in the text')
         return text, default_voice_id, None
-    speaker = match.group(1)
+    speaker = match.group(1).lstrip('+').strip()
     if speaker not in VOICE_IDS:
         print(f'Unknown speaker: {speaker}')
         if require_voice_name:
@@ -163,6 +165,10 @@ def make_voiceover_file(number, text, key, voice_id, output_dir, speaker=None, u
 
 
 LOUDNORM_TAG = 'loudnorm'
+TRIM_TAG = 'trimmed'       # 'start', 'end' or 'start end': where the silence is already gone
+SILENCE_DB = -45
+JOIN_PAUSE_SEC = 0.1       # Silence left on each side of a join, so that no word is clipped
+FAR_JOIN_SEC = 10          # A join that moves a line by more may take it off its footage
 TRUE_PEAK = -1.5
 LOUDNESS_RANGE = 11
 
@@ -171,49 +177,102 @@ def processing_tag(target_lufs, pan):
     return f'{target_lufs} pan={pan}'
 
 
-def is_processed(file_name, target_lufs, pan):
+def read_tag(file_name, desc):
     try:
-        tags = ID3(file_name)
+        frame = ID3(file_name).get(f'TXXX:{desc}')
     except ID3NoHeaderError:
-        return False
-    frame = tags.get(f'TXXX:{LOUDNORM_TAG}')
-    return frame is not None and frame.text and frame.text[0] == processing_tag(target_lufs, pan)
+        return ''
+    return frame.text[0] if frame is not None and frame.text else ''
 
 
-def process_audio(file_name, target_lufs, pan):
-    """ Pans the voice in the stereo field and applies two pass EBU R128 loudness normalization with ffmpeg,
-    so all voiceovers have the same perceived volume
-    """
-    print(f'Normalizing {file_name} to {target_lufs} LUFS, pan {pan} ...')
-    # Constant power pan, so the loudness doesn't depend on the position.
-    # Downmix to mono first, so already processed stereo files can be re-panned
-    theta = (pan + 1) * math.pi / 4
-    pan_filter = f'aformat=channel_layouts=mono,pan=stereo|c0={math.cos(theta):.4f}*c0|c1={math.sin(theta):.4f}*c0'
-    loudnorm = f'{pan_filter},loudnorm=I={target_lufs}:TP={TRUE_PEAK}:LRA={LOUDNESS_RANGE}'
+def is_processed(file_name, target_lufs, pan):
+    return read_tag(file_name, LOUDNORM_TAG) == processing_tag(target_lufs, pan)
 
-    # First pass: measure the loudness
+
+def edge_silence(log):
+    """(where the sound starts, where it ends or None for the end of the file) from ffmpeg's silencedetect"""
+    events = [(kind, float(sec)) for kind, sec in re.findall(r'silence_(start|end): (-?[\d.]+)', log)]
+    duration = re.search(r'Duration: (\d+):(\d+):([\d.]+)', log)
+    duration = int(duration[1]) * 3600 + int(duration[2]) * 60 + float(duration[3]) if duration else None
+    start, end = 0.0, None
+    if len(events) > 1 and events[0][0] == 'start' and events[0][1] < 0.02:
+        start = events[1][1]
+    # Some versions of ffmpeg end the last silence with the file, others leave it open
+    if events and events[-1][0] == 'start':
+        end = events[-1][1]
+    elif len(events) > 1 and duration is not None and events[-1][1] > duration - 0.06:
+        end = events[-2][1]
+    if end is not None and end <= start:   # All silent
+        return 0.0, None
+    return start, end
+
+
+def trim_filter(file_name, edges):
+    """The ffmpeg filter that cuts the silence at these edges ('start', 'end'), but for a short pause; '' if none"""
     result = subprocess.run(['ffmpeg', '-hide_banner', '-nostats', '-i', file_name,
-                             '-af', loudnorm + ':print_format=json', '-f', 'null', '-'],
+                             '-af', f'silencedetect=n={SILENCE_DB}dB:d=0.03', '-f', 'null', '-'],
                             check=True, capture_output=True, text=True)
-    stats = json.loads(result.stderr[result.stderr.rindex('{'):result.stderr.rindex('}') + 1])
+    start, end = edge_silence(result.stderr)
+    parts = []
+    if 'start' in edges and start > JOIN_PAUSE_SEC:
+        parts.append(f'start={start - JOIN_PAUSE_SEC:.3f}')
+    if 'end' in edges and end is not None:
+        parts.append(f'end={end + JOIN_PAUSE_SEC:.3f}')
+    return f'atrim={":".join(parts)},asetpts=PTS-STARTPTS' if parts else ''
 
-    # Second pass: apply a constant gain based on the measurements
-    loudnorm += (f":measured_I={stats['input_i']}:measured_TP={stats['input_tp']}"
-                 f":measured_LRA={stats['input_lra']}:measured_thresh={stats['input_thresh']}"
-                 f":offset={stats['target_offset']}:linear=true")
-    tmp_name = file_name + '.tmp.mp3'
-    subprocess.run(['ffmpeg', '-hide_banner', '-nostats', '-y', '-i', file_name, '-af', loudnorm,
-                    '-ar', '44100', '-ac', '2', '-c:a', 'libmp3lame', '-b:a', '192k', tmp_name],
-                   check=True, capture_output=True, text=True)
-    os.replace(tmp_name, file_name)
 
-    # Mark the file as processed, so we don't re-encode it on every run
+def process_audio(file_name, loudness, edges):
+    """Trims the silence at these edges ('start', 'end') and, with loudness = (target LUFS, pan), pans the voice in the
+    stereo field and applies two pass EBU R128 loudness normalization, so all voiceovers have the same perceived
+    volume. All in one encoding.
+    """
+    filters = []
+    if edges:
+        print(f'Trimming the silence of {file_name}, {" and ".join(sorted(edges))} ...')
+        trim = trim_filter(file_name, edges)
+        if trim:
+            filters.append(trim)
+    if loudness:
+        target_lufs, pan = loudness
+        print(f'Normalizing {file_name} to {target_lufs} LUFS, pan {pan} ...')
+        # Constant power pan, so the loudness doesn't depend on the position.
+        # Downmix to mono first, so already processed stereo files can be re-panned
+        theta = (pan + 1) * math.pi / 4
+        filters.append('aformat=channel_layouts=mono,'
+                       f'pan=stereo|c0={math.cos(theta):.4f}*c0|c1={math.sin(theta):.4f}*c0')
+        loudnorm = f'loudnorm=I={target_lufs}:TP={TRUE_PEAK}:LRA={LOUDNESS_RANGE}'
+
+        # First pass: measure the loudness
+        result = subprocess.run(['ffmpeg', '-hide_banner', '-nostats', '-i', file_name,
+                                 '-af', ','.join(filters + [loudnorm + ':print_format=json']), '-f', 'null', '-'],
+                                check=True, capture_output=True, text=True)
+        stats = json.loads(result.stderr[result.stderr.rindex('{'):result.stderr.rindex('}') + 1])
+
+        # Second pass: apply a constant gain based on the measurements
+        filters.append(f"{loudnorm}:measured_I={stats['input_i']}:measured_TP={stats['input_tp']}"
+                       f":measured_LRA={stats['input_lra']}:measured_thresh={stats['input_thresh']}"
+                       f":offset={stats['target_offset']}:linear=true")
+
+    done = {LOUDNORM_TAG: processing_tag(*loudness) if loudness else read_tag(file_name, LOUDNORM_TAG),
+            TRIM_TAG: ' '.join(sorted(edges | set(read_tag(file_name, TRIM_TAG).split()), reverse=True))}
+    # Mark the file as processed, so we don't re-encode it on every run. Before it gets its name: a file trimmed but
+    # not marked would be trimmed again
+    target = file_name
+    if filters:
+        target = file_name + '.tmp.mp3'
+        subprocess.run(['ffmpeg', '-hide_banner', '-nostats', '-y', '-i', file_name, '-af', ','.join(filters),
+                        '-ar', '44100', '-ac', '2', '-c:a', 'libmp3lame', '-b:a', '192k', target],
+                       check=True, capture_output=True, text=True)
     try:
-        tags = ID3(file_name)
+        tags = ID3(target)
     except ID3NoHeaderError:
         tags = ID3()
-    tags.add(TXXX(encoding=3, desc=LOUDNORM_TAG, text=[processing_tag(target_lufs, pan)]))
-    tags.save(file_name)
+    for desc, value in done.items():
+        if value:
+            tags.add(TXXX(encoding=3, desc=desc, text=[value]))
+    tags.save(target)
+    if target != file_name:
+        os.replace(target, file_name)
 
 
 def get_speaker_pans(param):
@@ -224,12 +283,13 @@ def get_speaker_pans(param):
     return pans
 
 
-def normalize_if_needed(param, file_name, speaker):
-    if param.no_normalize or file_name is None:
-        return
+def process_if_needed(param, file_name, speaker, edges=frozenset()):
+    """edges: 'start' if the line is joined to the one before, 'end' if the next one is joined to it"""
     pan = get_speaker_pans(param).get(speaker, 0.0)
-    if not is_processed(file_name, param.target_lufs, pan):
-        process_audio(file_name, param.target_lufs, pan)
+    loudness = None if param.no_normalize or is_processed(file_name, param.target_lufs, pan) else (param.target_lufs, pan)
+    edges = set(edges) - set(read_tag(file_name, TRIM_TAG).split()) if edges else set()
+    if loudness or edges:
+        process_audio(file_name, loudness, edges)
 
 
 def decode_time(line):
@@ -249,7 +309,7 @@ def encode_time(t):
     return f"{t.strftime('%H:%M:%S')},{t.microsecond // 1000:03d}"
 
 
-def make_chapter(number, start_time, end_time, text, file_name, speaker):
+def make_chapter(number, start_time, end_time, text, file_name, speaker, joined=False):
     audio = MP3(file_name)
     # Round up to whole milliseconds, so the subtitle is never shorter than the audio
     mp3_duration_sec = timedelta(milliseconds=math.ceil(audio.info.length * 1000))
@@ -262,21 +322,24 @@ def make_chapter(number, start_time, end_time, text, file_name, speaker):
         'mp3_duration_sec': mp3_duration_sec,
         'hash': text_hash,
         'file_name': file_name,
-        'speaker': speaker
+        'speaker': speaker,
+        'joined': joined
     }
 
 
 def adjust_time_stamps(chapters):
-    # For each chapter make sure that time difference between start_time and start_time is equal to duration of MP3
-    for chapter in chapters:
+    """Makes each line as long as its MP3, and start after the one before ends: right as it ends if it is joined to it.
+    Returns [(number, seconds)] of the lines that a join moved far, later if above 0."""
+    far = []
+    for i, chapter in enumerate(chapters):
+        written = chapter['start_time']
+        if i > 0 and (chapter['joined'] or written < chapters[i - 1]['end_time']):
+            chapter['start_time'] = chapters[i - 1]['end_time']
         chapter['end_time'] = chapter['start_time'] + chapter['mp3_duration_sec']
-
-    # For each chapter make sure that it's end_time is greater or equal than
-    # start_time of the previous chapter, if not adjust start and end time of the chapter
-    for i in range(1, len(chapters)):
-        if chapters[i]['start_time'] < chapters[i-1]['end_time']:
-            chapters[i]['start_time'] = chapters[i-1]['end_time']
-            chapters[i]['end_time'] = chapters[i]['start_time'] + chapters[i]['mp3_duration_sec']
+        moved = (chapter['start_time'] - written).total_seconds()
+        if chapter['joined'] and abs(moved) > FAR_JOIN_SEC:
+            far.append((chapter['number'], moved))
+    return far
 
 
 def read_srt(srt_name):
@@ -326,6 +389,12 @@ def make_voiceover(param):
         sys.exit(f'{srt_name}: no subtitles')
     os.makedirs(output_dir, exist_ok=True)
 
+    # Which lines follow straight on from the one before. The tag is no part of the text, so it costs no new voice
+    joins = [bool(re.match(r'\[\+', text)) for _, _, _, text in cues]
+    if joins[0]:
+        joins[0] = False
+        progress.warning(f'line {cues[0][0]}: joined, but there is no line before it')
+
     chapters, failed, used = [], [], {}
     before = set(os.listdir(output_dir))
     for i, (number, start_time, end_time, text) in enumerate(cues):
@@ -333,8 +402,9 @@ def make_voiceover(param):
         try:
             text, voice_id, speaker = get_voice_id(param.require_voice_name, text, default_voice_id)
             file_name = make_voiceover_file(number, text, key, voice_id, output_dir, speaker, used)
-            normalize_if_needed(param, file_name, speaker)
-            chapters.append(make_chapter(number, start_time, end_time, text, file_name, speaker))
+            edges = {edge for edge, joined in (('start', joins[i]), ('end', i + 1 < len(cues) and joins[i + 1])) if joined}
+            process_if_needed(param, file_name, speaker, edges)
+            chapters.append(make_chapter(number, start_time, end_time, text, file_name, speaker, joins[i]))
         except ServiceError as e:
             sys.exit(f'{e}. Stopped at line {number}; the lines made so far are kept')
         except LineError as e:
@@ -349,7 +419,9 @@ def make_voiceover(param):
         sys.exit(f'{len(failed)} of {len(cues)} lines have no voice ({", ".join(map(str, failed))}). '
                  f'Run it again: the lines made so far are kept')
 
-    adjust_time_stamps(chapters)
+    for number, moved in adjust_time_stamps(chapters):
+        progress.warning(f'line {number}: joined, so it starts {abs(moved):.0f} s {"later" if moved > 0 else "earlier"} '
+                         f'than written; check that it is still on its footage')
 
     # Make new .SRT file with adjusted time stamps
     # Create new .SRT file name
@@ -360,7 +432,7 @@ def make_voiceover(param):
             srt_output_file.write(
                 f"{encode_time(chapter['start_time'])} --> {encode_time(chapter['end_time'])}\n")
             if chapter['speaker'] is not None:
-                srt_output_file.write(f"[{chapter['speaker']}]: ")
+                srt_output_file.write(f"[{'+' if chapter['joined'] else ''}{chapter['speaker']}]: ")
             srt_output_file.write(f"{chapter['text']}\n\n")
 
     # Make sure that chapter number in file name matches actual chapter number

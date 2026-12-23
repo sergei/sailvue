@@ -288,11 +288,23 @@ Dialog {
                     required property string time
                     required property string speaker
                     required property string line
+                    required property bool joined
                     required property bool tooLong
                     width: ListView.view.width - 20
 
                     Label { text: time; Layout.alignment: Qt.AlignTop; topPadding: 6; Layout.preferredWidth: 64 }
                     Label { text: speaker; Layout.alignment: Qt.AlignTop; topPadding: 6; Layout.preferredWidth: 56 }
+                    CheckBox {
+                        text: "Join"
+                        Layout.alignment: Qt.AlignTop
+                        opacity: lineRow.index > 0 && speaker !== "" ? 1 : 0
+                        enabled: opacity > 0
+                        checked: joined
+                        onToggled: lines.setJoined(lineRow.index, checked)
+                        ToolTip.visible: hovered
+                        ToolTip.delay: 500
+                        ToolTip.text: "Starts right as the line before ends, with no pause: for a reply"
+                    }
                     TextArea {
                         id: lineText
                         Layout.fillWidth: true
@@ -314,7 +326,7 @@ Dialog {
                         color: "#F2C356"
                         opacity: tooLong ? 1 : 0
                         ToolTip.visible: tooLong && longHover.hovered
-                        ToolTip.text: "Takes longer to say than there is until the next line, which would start later"
+                        ToolTip.text: "With the lines joined to it, takes longer to say than there is until the next one, which would start later"
                         HoverHandler { id: longHover }
                     }
                     Button {

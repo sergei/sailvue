@@ -59,6 +59,43 @@ TEST(SrtModelTest, EditsAndDeletes) {
     EXPECT_EQ(m.count(), 1);
 }
 
+TEST(SrtModelTest, JoinedLines) {
+    QTemporaryDir dir;
+    const QByteArray srt =
+            "1\n00:00:10,000 --> 00:00:14,000\n[Shirley]: one two three four five six seven eight nine ten\n\n"
+            "2\n00:00:14,000 --> 00:00:16,000\n[+Joe]: one two three four five\n\n"
+            "3\n00:00:16,000 --> 00:00:17,000\n[+Shirley]: Aye.\n\n"
+            "4\n00:00:17,500 --> 00:00:19,000\n[Joe]: Aye.\n\n";
+    write(dir.filePath("a.srt"), srt);
+    SrtModel m;
+    ASSERT_EQ(m.load(dir.filePath("a.srt")), "");
+    auto get = [&m](int row, int role) { return m.data(m.index(row), role); };
+    EXPECT_EQ(get(1, SrtModel::SpeakerRole).toString(), "Joe");
+    EXPECT_FALSE(get(0, SrtModel::JoinedRole).toBool());
+    EXPECT_TRUE(get(1, SrtModel::JoinedRole).toBool());
+    ASSERT_EQ(m.save(), "");
+    EXPECT_EQ(read(dir.filePath("a.srt")), srt);
+
+    // The time is the exchange's: a longer reply makes all three too long, and not the line after them
+    EXPECT_FALSE(get(0, SrtModel::TooLongRole).toBool());
+    m.setLine(2, "one two three four five six seven");
+    for ( int row = 0; row < 3; row++ ) EXPECT_TRUE(get(row, SrtModel::TooLongRole).toBool()) << row;
+    EXPECT_FALSE(get(3, SrtModel::TooLongRole).toBool());
+
+    m.setJoined(0, true);   // There is no line before it
+    EXPECT_FALSE(get(0, SrtModel::JoinedRole).toBool());
+    m.setJoined(3, true);
+    EXPECT_TRUE(get(3, SrtModel::JoinedRole).toBool());
+    m.setJoined(3, false);
+
+    m.removeLine(1);        // Inside the exchange: the rest stays joined
+    EXPECT_TRUE(get(1, SrtModel::JoinedRole).toBool());
+    m.removeLine(0);        // What it answered is gone
+    EXPECT_FALSE(get(0, SrtModel::JoinedRole).toBool());
+    ASSERT_EQ(m.save(), "");
+    EXPECT_FALSE(read(dir.filePath("a.srt")).contains('+'));
+}
+
 TEST(SrtModelTest, KeepsWhatItHasWhenTheFileIsBad) {
     QTemporaryDir dir;
     write(dir.filePath("a.srt"), SRT);
