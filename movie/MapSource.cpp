@@ -115,7 +115,9 @@ void MapSource::download(const std::vector<std::tuple<int, int, int>> &tiles,
 
     std::function<void()> startMore = [&]() {
         while (!stop && inFlight < MAX_IN_FLIGHT && next < tiles.size()) {
-            auto [z, x, y] = tiles[next++];
+            // Not a structured binding: C++17 lambdas can't capture those
+            const auto &tile = tiles[next++];
+            const int z = std::get<0>(tile), x = std::get<1>(tile), y = std::get<2>(tile);
             QNetworkRequest req(QUrl(QString::fromStdString(tileUrl(z, x, y))));
             req.setHeader(QNetworkRequest::UserAgentHeader, "sailvue");
             req.setTransferTimeout(30000);

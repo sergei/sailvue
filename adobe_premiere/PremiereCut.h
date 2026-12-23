@@ -52,8 +52,7 @@ struct CutMoments {
     int64_t gunUtcMs = 0;
     std::optional<NamedSpan> start;       // The Start chapter: the prestart ends where it begins
     std::vector<NamedSpan> events;        // Event chapters: a map before each, where it begins
-    std::vector<NamedSpan> roundings;     // Mark roundings, chapters or GPS (gpsRoundings): a map before each, and
-                                          // the rounding live on its own
+    std::vector<NamedSpan> roundings;     // Mark rounding chapters: a map before each, and the rounding live on its own
     std::optional<NamedSpan> finish;      // The Finish chapter: the final map where it ends
 };
 
@@ -65,28 +64,17 @@ struct CutMoments {
 //   the last clip without one), from the previous map's end to the end of race.mov.
 // No race after the gun is left out of the maps but the roundings, which are seen live only.
 namespace PremiereCut {
-    constexpr int64_t AFTER_PASS_MS = 2 * 60000;      // A rounding seen only by the GPS: this long either side of the pass
-    constexpr int64_t CHAPTER_MATCH_MS = 2 * 60000;   // A GPS pass this close to a chapter's span is its rounding
     constexpr int64_t MIN_LEG_MS = 1000;              // Roundings closer than this are one
     constexpr double MIN_RACE_SEC = 0.5;              // Shorter race pieces are left out
 
-    // The mark roundings only the GPS saw: each pass that no rounding chapter shows (see roundings), as a span of
-    // AFTER_PASS_MS either side of it, named by the mark. The export marks them on the clips like chapters.
-    std::vector<NamedSpan> gpsRoundings(const std::vector<NamedTime> &passes,
-                                        const std::vector<NamedSpan> &roundingChapters);
-
-    // Where the legs end, in instrument UTC and time order, named by the chapter or the mark.
-    // - A mark rounding ends at the end of the user's MARK_ROUNDING chapter, else AFTER_PASS_MS after our GPS
-    //   pass by the mark. A rounding chapter replaces the passes during it, give or take CHAPTER_MATCH_MS; any
-    //   other rounding chapter, and any other pass, is a rounding of its own.
-    // - An EVENT chapter ends a leg at its end, and replaces no pass.
-    std::vector<NamedTime> roundings(const std::vector<NamedTime> &passes,
-                                     const std::vector<NamedSpan> &roundingChapters,
+    // Where the legs end, in instrument UTC and time order, named by the chapter: at the end of each mark rounding
+    // chapter and each event chapter.
+    std::vector<NamedTime> roundings(const std::vector<NamedSpan> &roundingChapters,
                                      const std::vector<NamedSpan> &eventChapters = {});
 
-    // The roundings for CutMoments: the user's rounding chapters and the ones only the GPS saw, in time order
-    std::vector<NamedSpan> roundingSpans(const std::vector<NamedTime> &passes,
-                                         const std::vector<NamedSpan> &roundingChapters);
+    // The marks we passed that no rounding chapter shows, neither at the pass nor by its name
+    std::vector<std::string> marksWithoutChapter(const std::vector<NamedTime> &passes,
+                                                 const std::vector<NamedSpan> &roundingChapters);
 
     // The cut. Moments in instrument UTC; timeAdjustmentMs is subtracted from them to get camera UTC, as in
     // PremiereManifest::build. Events and roundings outside the race after the gun are skipped with a warning.

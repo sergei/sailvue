@@ -140,7 +140,7 @@ Rectangle {
             let chapterMapElement = co.createObject(appWindow)
             chapterMapElement.path = fullMapPath.slice(startIdx, endIdx)
             chapterMapElement.chapterType = chapterType
-            chapterMapElement.evt_coord = fullMapPath[gunIdx]
+            chapterMapElement.evt_coord = fullMapPath[gunIdx > 0 ? gunIdx : endIdx]
 
             chapterMapElements[uuid] = chapterMapElement
             mapView.map.addMapItemGroup(chapterMapElement)

@@ -47,8 +47,10 @@ Rectangle {
         chapterSlider.x = idxToX(chapterStartIdx) + videoSliderX
         chapterSlider.width = idxToX(chapterEndIdx) - idxToX(chapterStartIdx)
 
-        gunIndicator.x = idxToX(chapterGunIdx) - chapterSlider.x - gunIndicator.width/2
-        gunIndicator.visible = chapterType === ChapterTypes.START || chapterType === ChapterTypes.MARK_ROUNDING
+        // A finish whose time is not set (0) is at the end of the chapter, to be dragged to its place
+        let gunIdx = chapterGunIdx > 0 ? chapterGunIdx : chapterEndIdx
+        gunIndicator.x = idxToX(gunIdx) - chapterSlider.x - gunIndicator.width/2
+        gunIndicator.visible = chapterType === ChapterTypes.START || chapterType === ChapterTypes.MARK_ROUNDING || chapterType === ChapterTypes.FINISH
     }
 
     function onRacePathIdxChanged(idx) {
@@ -264,7 +266,7 @@ Rectangle {
                         // Update dependencies
                         chapterStartIdx = xToIdx(chapterSlider.x)
                         // Keep gun inside of the chapter
-                        if (chapterGunIdx < chapterStartIdx) {
+                        if (chapterGunIdx > 0 && chapterGunIdx < chapterStartIdx) {
                             chapterGunIdx = chapterStartIdx
                         }
                     }

@@ -14,7 +14,8 @@ public:
         START,
         MARK_ROUNDING,
         SURF,
-        EVENT    // Something that happened on board, like a sail change: not a maneuver, not a mark
+        EVENT,   // Something that happened on board, like a sail change: not a maneuver, not a mark
+        FINISH   // Projects save the number: new types go last
     };
     Q_ENUM(ChapterType)
 };

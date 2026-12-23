@@ -79,7 +79,7 @@ ApplicationWindow {
             // Update time after race map, since race map depends on race timeline
             raceTimeLine.onChapterSelected(uuid, chapterName, chapterType, startIdx, endIdx, gunIdx)
 
-            if ( chapterType === ChapterTypes.START || chapterType === ChapterTypes.MARK_ROUNDING) {
+            if ( (chapterType === ChapterTypes.START || chapterType === ChapterTypes.MARK_ROUNDING || chapterType === ChapterTypes.FINISH) && gunIdx > 0 ) {
                 raceVideo.seekTo(gunIdx)
                 raceTreeModel.seekToRacePathIdx(gunIdx)
             } else{
@@ -608,7 +608,8 @@ ApplicationWindow {
         raceTimeLine.chapterEndIdx = raceTreeModel.moveIdxByMs(raceTimeLine.chapterEndIdx, ms)
     }
     function moveChapterGunIdx(ms) {
-        raceTimeLine.chapterGunIdx = raceTreeModel.moveIdxByMs(raceTimeLine.chapterGunIdx, ms)
+        let gunIdx = raceTimeLine.chapterGunIdx > 0 ? raceTimeLine.chapterGunIdx : raceTimeLine.chapterEndIdx
+        raceTimeLine.chapterGunIdx = raceTreeModel.moveIdxByMs(gunIdx, ms)
     }
 
     function broadcastChapterStartIdx(idx) {
@@ -625,6 +626,9 @@ ApplicationWindow {
         raceVideo.seekTo(idx)
     }
     function broadcastChapterGunIdx(idx) {
+        // A finish whose time is not set
+        if ( idx <= 0 )
+            return
         raceMap.onSelectedChapterGunIdxChanged(idx)
         raceTreeModel.seekToRacePathIdx(idx)
         raceTreeModel.updateChapterGunIdx(idx)

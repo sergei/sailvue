@@ -4,7 +4,7 @@
 Sailvue prepares sailing race videos from Insta360 footage and boat instrument data:
 - Plays the Insta360 360° video next to the race map, reprojected to a flat view, in sync with the GPS track.
 - Syncs the camera clock to the instruments, by the start gun or by a tack.
-- Finds the time intervals containing maneuvers like tacks, gybes and mark roundings. The GUI allows the user to edit them, delete them and add new ones.
+- Finds the start, the mark roundings, the finish, the tacks and gybes and the surfs ("Auto chapters"), from the race results, the course GPX and the instruments. The GUI allows the user to edit them, delete them and add new ones.
 - Renders the instrument data as graphic overlays for every clip of the race:
   - Polar diagram overlay
   - Rudder angle and autopilot control overlay

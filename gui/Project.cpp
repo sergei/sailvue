@@ -40,6 +40,22 @@ void Project::reset() {
     m_isDirty = false;
 }
 
+// Before there was a type for it, the finish was the last chapter named "Finish", of any type. Its gun index was not
+// the finish, so the time is left unknown.
+static void upgradeFinishChapter(RaceData &race) {
+    Chapter *finish = nullptr;
+    for( Chapter *chapter: race.getChapters() ){
+        if( chapter->getChapterType() == ChapterTypes::FINISH )
+            return;
+        if( QString::fromStdString(chapter->getName()).trimmed().compare("Finish", Qt::CaseInsensitive) == 0 )
+            finish = chapter;
+    }
+    if( finish != nullptr ){
+        finish->setChapterType(ChapterTypes::FINISH);
+        finish->SetGunIdx(0);
+    }
+}
+
 void Project::fromJson(const QJsonObject &json){
 
     if(  QJsonValue v = json["insta360Path"]; v.isString()){
@@ -106,10 +122,13 @@ void Project::fromJson(const QJsonObject &json){
                     chapter->setChapterType(ChapterTypes::ChapterType(chapterType));
                     chapter->setChapterClipFileName(clipPath.toStdString());
                     chapter->setNotes(chapterJson["notes"].toString().toStdString());
+                    // Optional: chapters made before Auto chapters count as the user's
+                    chapter->setAuto(chapterJson["auto"].toBool());
 
                     raceData->insertChapter(chapter);
                 }
             }
+            upgradeFinishChapter(*raceData);
             m_RaceDataList.push_back(raceData);
         }
     }
@@ -166,6 +185,9 @@ QJsonObject Project::toJson() const {
             chapterJson["clipPath"] = QString::fromStdString(chapter->getChapterClipFileName());
             if ( !chapter->getNotes().empty() )
                 chapterJson["notes"] = QString::fromStdString(chapter->getNotes());
+
+            if ( chapter->isAuto() )
+                chapterJson["auto"] = true;
 
             chaptersArray.append(chapterJson);
         }

@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cmath>
 #include <fstream>
+#include <iterator>
 #include <QDateTime>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -12,7 +13,7 @@ namespace fs = std::filesystem;
 namespace {
     constexpr double NM_M = 1852.0;
     // ChapterTypes::ChapterType, without pulling the QML type in
-    const char *const CHAPTER_TYPES[] = {"tack_gybe", "speed_performance", "start", "mark_rounding", "surf", "event"};
+    const char *const CHAPTER_TYPES[] = {"tack_gybe", "speed_performance", "start", "mark_rounding", "surf", "event", "finish"};
 
     QString iso(int64_t utcMs) {
         return QDateTime::fromMSecsSinceEpoch(utcMs, QTimeZone::UTC).toString(Qt::ISODateWithMs);
@@ -269,7 +270,7 @@ QJsonObject RaceFacts::build(const RaceFactsInput &in) {
         if (c.startIdx >= v.size() || c.endIdx >= v.size()) continue;
         QJsonObject o;
         o["name"] = QString::fromStdString(c.name);
-        o["type"] = c.type >= 0 && c.type < 6 ? CHAPTER_TYPES[c.type] : "other";
+        o["type"] = c.type >= 0 && c.type < int(std::size(CHAPTER_TYPES)) ? CHAPTER_TYPES[c.type] : "other";
         o["startUtc"] = iso(ep.utc(c.startIdx));
         o["endUtc"] = iso(ep.utc(c.endIdx));
         size_t key = c.gunIdx > 0 && c.gunIdx < v.size() ? c.gunIdx : c.startIdx;

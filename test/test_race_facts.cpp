@@ -145,6 +145,16 @@ TEST(RaceFactsTest, LegsChaptersFleetAndWind) {
     EXPECT_NEAR(wind[0].toObject()["twdDeg"].toDouble(), 270, 1);
 }
 
+TEST(RaceFactsTest, FinishChapterHasItsType) {
+    auto v = race();
+    auto in = input(v);
+    in.chapters = {{"Finish", 6, idx(GUN + 26 * MIN), idx(GUN + 28 * MIN), idx(GUN + 29 * MIN)},
+                   {"New", 7, idx(GUN + 27 * MIN), idx(GUN + 28 * MIN), idx(GUN + 29 * MIN)}};
+    QJsonArray chapters = RaceFacts::build(in)["chapters"].toArray();
+    EXPECT_EQ(chapters[0].toObject()["type"].toString(), "finish");
+    EXPECT_EQ(chapters[1].toObject()["type"].toString(), "other");
+}
+
 TEST(RaceFactsTest, StandingsAtTheMarks) {
     auto v = race();
     auto in = input(v);

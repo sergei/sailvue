@@ -7,16 +7,23 @@ find_package(Qt6 COMPONENTS Location)
 FetchContent_Declare(
         googletest
         GIT_REPOSITORY https://github.com/google/googletest.git
-        GIT_TAG        release-1.11.0
+        GIT_TAG        v1.17.0
 )
+set(BUILD_GMOCK OFF CACHE BOOL "" FORCE)
+set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(googletest)
-add_library(GTest::GTest INTERFACE IMPORTED)
-target_link_libraries(GTest::GTest INTERFACE gtest_main)
+# Its headers with -I, not -isystem: Apple's compiler looks in /usr/local/include before the latter, and there may be
+# another gtest there
+set_target_properties(gtest gtest_main PROPERTIES INTERFACE_SYSTEM_INCLUDE_DIRECTORIES "")
 
 add_executable (TestPolars
         ../navcomputer/polars.h
         ../navcomputer/polars.cpp
         ../navcomputer/SurfDetector.cpp
+        ../navcomputer/NavStats.cpp
+        ../navcomputer/RaceResults.cpp
+        ../navcomputer/CourseEvents.cpp
+        ../navcomputer/AutoChapters.cpp
         ../navcomputer/Chapter.cpp
         ../navcomputer/RaceData.cpp
         ../navcomputer/GpxRoute.cpp
@@ -77,6 +84,7 @@ add_executable (TestPolars
         test_race_facts.cpp
         test_n2k.cpp
         test_surf_detector.cpp
+        test_auto_chapters.cpp
         test_insta360.cpp
         test_gpx_route.cpp
         test_route_animation.cpp
@@ -105,7 +113,7 @@ target_include_directories(TestPolars PUBLIC
 
 target_link_libraries(TestPolars
         PRIVATE
-        GTest::GTest
+        gtest_main
         Qt::Gui
         Qt::Network
         Qt::Qml

@@ -42,6 +42,9 @@ Dialog {
             TabButton {
                 text: qsTr("Narration")
             }
+            TabButton {
+                text: qsTr("Surfing")
+            }
         }
 
         StackLayout {
@@ -104,6 +107,12 @@ Dialog {
                 id: narrationTab
                 NarrationSettings {
                     width: parent.width
+                }
+            }
+            Item {
+                id: surfingTab
+                SurfSettings {
+                    raceModel: raceTreeModel
                 }
             }
         }

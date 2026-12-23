@@ -8,25 +8,34 @@
 
 namespace PremiereCut {
 
-std::vector<NamedSpan> gpsRoundings(const std::vector<NamedTime> &passes, const std::vector<NamedSpan> &chapters) {
-    std::vector<NamedSpan> spans;
-    // A pass during a chapter is the rounding that chapter shows: the chapter replaces it
-    for (const auto &pass: passes) {
-        bool shown = std::any_of(chapters.begin(), chapters.end(), [&pass](const NamedSpan &c) {
-            return pass.utcMs >= std::min(c.fromUtcMs, c.toUtcMs) - CHAPTER_MATCH_MS &&
-                   pass.utcMs <= std::max(c.fromUtcMs, c.toUtcMs) + CHAPTER_MATCH_MS;
-        });
-        if (!shown) spans.push_back({pass.utcMs - AFTER_PASS_MS, pass.utcMs + AFTER_PASS_MS, pass.name});
+std::vector<std::string> marksWithoutChapter(const std::vector<NamedTime> &passes, const std::vector<NamedSpan> &chapters) {
+    std::vector<std::string> names;
+    std::vector<bool> used(chapters.size(), false);
+    // Each chapter shows one pass: the one during it, else one of the mark it is named after
+    auto take = [&](auto &&matches) {
+        for (size_t i = 0; i < chapters.size(); i++) {
+            if (used[i] || !matches(chapters[i])) continue;
+            used[i] = true;
+            return true;
+        }
+        return false;
+    };
+    std::vector<const NamedTime *> left;
+    for (const auto &p: passes) {
+        if (!take([&p](const NamedSpan &c) {
+            return p.utcMs >= std::min(c.fromUtcMs, c.toUtcMs) && p.utcMs <= std::max(c.fromUtcMs, c.toUtcMs);
+        })) left.push_back(&p);
     }
-    return spans;
+    for (const auto *p: left) {
+        if (!take([p](const NamedSpan &c) { return c.name == p->name; })) names.push_back(p->name);
+    }
+    return names;
 }
 
-std::vector<NamedTime> roundings(const std::vector<NamedTime> &passes, const std::vector<NamedSpan> &chapters,
-                                 const std::vector<NamedSpan> &eventChapters) {
+std::vector<NamedTime> roundings(const std::vector<NamedSpan> &chapters, const std::vector<NamedSpan> &eventChapters) {
     std::vector<NamedTime> ends;
     for (const auto &c: chapters) ends.push_back({std::max(c.fromUtcMs, c.toUtcMs), c.name});
     for (const auto &c: eventChapters) ends.push_back({std::max(c.fromUtcMs, c.toUtcMs), c.name});
-    for (const auto &g: gpsRoundings(passes, chapters)) ends.push_back({g.toUtcMs, g.name});
     std::stable_sort(ends.begin(), ends.end(),
                      [](const NamedTime &a, const NamedTime &b) { return a.utcMs < b.utcMs; });
     // Ends a moment apart are one, with both names
@@ -39,17 +48,6 @@ std::vector<NamedTime> roundings(const std::vector<NamedTime> &passes, const std
         }
     }
     return merged;
-}
-
-std::vector<NamedSpan> roundingSpans(const std::vector<NamedTime> &passes,
-                                     const std::vector<NamedSpan> &roundingChapters) {
-    std::vector<NamedSpan> spans;
-    for (const auto &c: roundingChapters)
-        spans.push_back({std::min(c.fromUtcMs, c.toUtcMs), std::max(c.fromUtcMs, c.toUtcMs), c.name});
-    for (const auto &g: gpsRoundings(passes, roundingChapters)) spans.push_back(g);
-    std::stable_sort(spans.begin(), spans.end(),
-                     [](const NamedSpan &a, const NamedSpan &b) { return a.fromUtcMs < b.fromUtcMs; });
-    return spans;
 }
 
 namespace {
