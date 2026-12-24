@@ -4,12 +4,18 @@
 1. In sailvue: File → `Make video...`, step Premiere export. The folder for the clips and the `.prproj` are filled in from the project's name.
    Missing overlays and pilot clips are made, map clips that are out of date are made again, SAILVUE-V3 is copied to the `.prproj`, and the manifest
    `<project>.sailvue-premiere.json` is written next to it.
-2. Open that `.prproj` in Premiere Pro. In SailvuePanel click `Build First Cut from sailvue...`.
+2. Open that `.prproj` in Premiere Pro. In SailvuePanel click `Build First Cut`.
    The panel fills `01-FIRST-CUT`: Insta360 clips with Reframe, overlays, pilot clips, and chapter markers,
    with the race animation cut in leg by leg if there is one (see [Race cut](#race-cut)), and the narration's voices and
    captions if it was exported with one, then saves. The voices go on the audio track `voiceover`.
+   The captions are read from `<project>-narrative.srt`, written with the times of the placed voices to the frame, so
+   that removing the footage between two lines leaves no gap.
+   Lines that are not joined are at least 2 s apart (set in the panel): those after a shorter pause begin later.
    All footage (video tracks and camera sound) is cut where each line begins and ends, for editing. Lines joined with
-   `[+Joe]` count as one, and lines less than 0.25 s apart get one cut, where the next one begins.
+   `[+Joe]` count as one. There are no cuts within a chapter, only at its ends.
+   With a narration it also makes `02-SECOND-CUT` in the bin `30-SEQUENCES`, with its own captions (`<project>-narrative-second-cut.srt`): a copy
+   with all before the first voice, the voices, and every chapter whole. Other pauses over 2 s (set in the panel) are
+   shortened to 2 s, half after the one line and half before the next. `01-FIRST-CUT` still has everything.
 3. Turn on Direction Lock by hand, one clip at a time (Source Settings is greyed out for a multi-selection):
    for each `.insv` clip in bin `10-FOOTAGE/10-INSTA-360`, right-click → Modify → Source Settings..., tick Direction Lock, Confirm.
 

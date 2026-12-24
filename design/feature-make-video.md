@@ -52,8 +52,12 @@ really were.
 - `Workflow::narrationFile` never gives another project's: a recorded narration counts only if the plan beside it is of
   this project. A project from before uses the narration of its own export (`<take>-AI`) until it is written again.
 - The export lists the voices in the manifest (`voiceover`: the adjusted `.srt`, each line's MP3 and start), and Build
-  First Cut places them on the audio track `voiceover` with captions, and cuts the footage where each line begins and
-  ends, but not between joined lines (`joined` in the manifest). `introSec` is the intro the narration was written
+  First Cut places them on the audio track `voiceover` with captions timed to the frame by the placed voices
+  (`writeFittedSrt`), and cuts the footage where each line begins and ends, but not between joined lines (`joined` in
+  the manifest). Lines that are not joined are kept at least 2 s apart, and chapters are not cut. It then makes
+  `02-SECOND-CUT` (`buildSecondCut`): the voices, the chapters whole, and short pauses (`secondCutPieces`). It is a
+  clone made before the captions, as scripts can neither move nor remove captions. `introSec` is the intro the narration was
+  written
   with: if the template's is another, everything is moved by the difference (with a shifted copy of the `.srt` beside the
   Premiere project). Not known for narrations from before, which are not moved;
   the export page says so.

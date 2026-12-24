@@ -270,7 +270,9 @@ $._PPP_={
 		}
 	},
 
-	buildFirstCutInActiveProject : function () {
+	// options, sec. pauseSec: the least between two lines that are not joined. keepPauseSec: 02-SECOND-CUT keeps the
+	// footage between two voices whole if it is no longer than this
+	buildFirstCutInActiveProject : function (options) {
 		if (!app.project || !app.project.path) {
 			alert('Open the .prproj created by sailvue first.');
 			return;
@@ -282,7 +284,7 @@ $._PPP_={
 			manifestPath = picked.fsName;
 		}
 		$._PPP_.updateEventPanel('First cut: using manifest ' + manifestPath);
-		var res = $._PPP_.buildFirstCut(manifestPath).split('\n');
+		var res = $._PPP_.buildFirstCut(manifestPath, options).split('\n');
 		var warnings = [];
 		for (var i = 1; i < res.length; i++) { if (res[i].length > 0) { warnings.push(res[i]); } }
 		if (res[0] !== 'OK') {
@@ -350,10 +352,21 @@ $._PPP_={
 		return exact;
 	},
 
+	// Adds the chapters in a span of a camera clip placed at t to "chapters": [{start, end}], sec in the sequence
+	addChapters : function (chapters, clip, inSec, t, end) {
+		for (var m = 0; m < clip.markers.length; m++) {
+			var from = Math.max(t, t + clip.markers[m].inMs / 1000 - inSec), to = Math.min(end, t + clip.markers[m].outMs / 1000 - inSec);
+			// Not a frame away from where the piece itself begins or ends
+			if (from < t + 0.1) { from = t; }
+			if (to > end - 0.1) { to = end; }
+			if (to - from > 0.1) { chapters.push({start: from, end: to}); }
+		}
+	},
+
 	// The first cut of manifest version 2: the pieces of "cut" one after another from t. Race pieces are spans
 	// of race.mov, on the maps track; camera pieces are spans of a camera clip on V1, with the same span of its
 	// overlay and pilot clip. Returns where the cut ends.
-	buildRaceCut : function (manifest, seq, v1, mapsTrack, overlayTrack, pilotTrack, insvBin, pilotBin, overlayBin, t, warn) {
+	buildRaceCut : function (manifest, seq, v1, mapsTrack, overlayTrack, pilotTrack, insvBin, pilotBin, overlayBin, t, chapters, warn) {
 		var raceBin = $._PPP_.getOrCreateBinByPath('10-FOOTAGE/35-RACE');
 		var raceItem = $._PPP_.getOrImportItem(manifest.race, raceBin);
 		if (!raceItem) { warn('Cannot import ' + manifest.race); }
@@ -431,6 +444,7 @@ $._PPP_={
 				placeRun();
 				run = {clip: cam.clip, items: it, inMs: cam.inMs, t: t, splits: []};
 			}
+			$._PPP_.addChapters(chapters, clip, inSec, t, next);
 			run.outMs = cam.outMs;
 			run.end = next;
 			t = next;
@@ -442,7 +456,7 @@ $._PPP_={
 
 	// The narration of the export: the MP3s on the audio track "voiceover", and its captions. shiftSec: how much later
 	// than it was written for the cut begins, as the template's intro has another length
-	placeVoiceover : function (voiceover, seq, shiftSec, shiftedSrtPath, warn) {
+	placeVoiceover : function (voiceover, seq, shiftSec, fittedSrtPath, chapters, options, warn) {
 		var i, track = null;
 		for (i = 0; i < seq.audioTracks.numTracks; i++) {
 			if (seq.audioTracks[i].name === 'voiceover') { track = seq.audioTracks[i]; }
@@ -468,50 +482,96 @@ $._PPP_={
 		}
 		if (files.length) { app.project.importFiles(files, true, bin, false); }
 		have = imported();
+		var lines = [], delayed = 0, mostSec = 0, pauseSec = options.pauseSec || 0;   // The lines as placed, on whole frames
 		for (i = 0; i < voiceover.lines.length; i++) {
 			var line = voiceover.lines[i];
 			var item = have[new File(line.file).fsName];
-			if (item) { track.overwriteClip(item, Math.max(0, line.startSec + shiftSec)); }
-			else { warn('Cannot import ' + line.file); }
+			if (!item) { warn('Cannot import ' + line.file); continue; }
+			var at = Math.max(0, line.startSec + shiftSec), last = lines[lines.length - 1];
+			if (last && line.joined) { at = last.end + Math.max(0, at - last.wantedEnd); }
+			else if (last && at < last.end + pauseSec) { at = last.end + pauseSec; }
+			var late = at - (line.startSec + shiftSec);
+			if (late > 0.05) { delayed++; mostSec = Math.max(mostSec, late); }
+			track.overwriteClip(item, at);
+			var clip = track.clips[track.clips.numItems - 1];
+			if (Math.abs(clip.start.seconds - at) > 0.05) { warn('Cannot find ' + line.file + ' on voiceover after insert'); continue; }
+			lines.push({number: line.number, start: clip.start.seconds, end: clip.end.seconds, joined: !!line.joined,
+				wantedEnd: clip.end.seconds - late});
+		}
+		if (delayed) {
+			$._PPP_.updateEventPanel('First cut: ' + delayed + ' lines begin up to ' + mostSec.toFixed(1) + ' s later, for the pauses');
 		}
 		if (voiceover.missing > 0) { warn(voiceover.missing + ' lines of the narration have no voice'); }
 
-		var srtPath = voiceover.srt;
+		$._PPP_.writeFittedSrt(voiceover.srt, fittedSrtPath, shiftSec, lines, Number(seq.timebase) / 254016000000);
 		if (shiftSec !== 0) {
-			$._PPP_.writeShiftedSrt(srtPath, shiftedSrtPath, shiftSec);
-			srtPath = shiftedSrtPath;
 			$._PPP_.updateEventPanel('First cut: the narration was moved by ' + shiftSec.toFixed(2) + ' s, as the intro has another length');
 		}
-		var srtItem = $._PPP_.getOrImportItem(srtPath, bin);
-		if (srtItem) { seq.createCaptionTrack(srtItem, 0); }
-		else { warn('Cannot import the captions ' + srtPath); }
-
-		try { $._PPP_.cutFootageAt(seq, $._PPP_.voiceoverCuts(voiceover, track, shiftSec), warn); }
+		try { $._PPP_.cutFootageAt(seq, $._PPP_.voiceoverCuts(lines, chapters, $._PPP_.footageJoints(seq)), warn); }
 		catch (ex) { warn('The footage was not cut at the voices: ' + ex.message); }
+
+		// Before the captions: scripts can neither move nor remove those, so the second cut gets its own
+		try {
+			$._PPP_.buildSecondCut(seq, voiceover, lines, chapters, options, fittedSrtPath.replace(/\.srt$/, '-second-cut.srt'), bin, warn);
+		} catch (ex) { warn(ex.message + ' 01-FIRST-CUT is not affected.'); }
+
+		var srtItem = $._PPP_.getOrImportItem(fittedSrtPath, bin);
+		if (srtItem) { seq.createCaptionTrack(srtItem, 0); }
+		else { warn('Cannot import the captions ' + fittedSrtPath); }
 	},
 
-	// Where to cut the footage for the voices, sec: where each line begins and ends. Joined lines are one. When the next
-	// line begins right after, the cut is there only, instead of leaving a sliver of a few frames.
-	voiceoverCuts : function (voiceover, track, shiftSec) {
-		var MIN_PIECE_SEC = 0.25;
-		var placed = [], spans = [], i;
-		for (i = 0; i < track.clips.numItems; i++) {
-			placed.push({start: track.clips[i].start.seconds, end: track.clips[i].end.seconds});
+	// When the next line begins this soon after one ends, sec, there is one cut, and no gap in the captions, instead of a
+	// sliver of a few frames
+	MIN_PIECE_SEC : 0.25,
+
+	// The voices as [{start, end}], sec. Joined lines are one.
+	voiceSpans : function (lines) {
+		var spans = [], i;
+		for (i = 0; i < lines.length; i++) {
+			if (lines[i].joined && spans.length) { spans[spans.length - 1].end = lines[i].end; }
+			else { spans.push({start: lines[i].start, end: lines[i].end}); }
 		}
-		for (i = 0; i < voiceover.lines.length; i++) {
-			var line = voiceover.lines[i], at = Math.max(0, line.startSec + shiftSec), clip = null;
-			for (var p = 0; p < placed.length; p++) {
-				if (Math.abs(placed[p].start - at) < 0.05) { clip = placed[p]; }
+		return spans;
+	},
+
+	// Where the footage changes between camera and map, or to another clip, sec
+	footageJoints : function (seq) {
+		var footage = [], joints = [], i;
+		for (var t = 0; t < seq.videoTracks.numTracks; t++) {
+			if (t > 0 && seq.videoTracks[t].name !== 'maps') { continue; }
+			for (i = 0; i < seq.videoTracks[t].clips.numItems; i++) {
+				var shot = seq.videoTracks[t].clips[i];
+				footage.push({at: shot.start.seconds, item: shot.projectItem ? shot.projectItem.nodeId : ''});
 			}
-			if (!clip) { continue; }
-			if (line.joined && spans.length) { spans[spans.length - 1].end = clip.end; }
-			else { spans.push({start: clip.start, end: clip.end}); }
 		}
-		var cuts = [];
+		footage.sort(function (x, y) { return x.at - y.at; });
+		for (i = 1; i < footage.length; i++) { if (footage[i].item !== footage[i - 1].item) { joints.push(footage[i].at); } }
+		return joints;
+	},
+
+	// Where to cut the footage, sec: where each line begins and ends, but not in a chapter, which is shown whole and cut
+	// at its own ends instead, unless there is a voice. Nor right beside a joint, which would leave a sliver.
+	voiceoverCuts : function (lines, chapters, joints) {
+		var MIN = $._PPP_.MIN_PIECE_SEC, spans = $._PPP_.voiceSpans(lines), all = [], cuts = [], i, k;
 		for (i = 0; i < spans.length; i++) {
-			cuts.push(spans[i].start);
-			if (i + 1 >= spans.length || spans[i + 1].start - spans[i].end >= MIN_PIECE_SEC) { cuts.push(spans[i].end); }
+			all.push(spans[i].start);
+			if (i + 1 >= spans.length || spans[i + 1].start - spans[i].end >= MIN) { all.push(spans[i].end); }
 		}
+		for (i = 0; i < all.length; i++) {
+			for (k = 0; k < chapters.length; k++) { if (all[i] > chapters[k].start - MIN && all[i] < chapters[k].end + MIN) { break; } }
+			for (var j = 0; j < joints.length; j++) { if (Math.abs(all[i] - joints[j]) < MIN) { break; } }
+			if (k === chapters.length && j === joints.length) { cuts.push(all[i]); }
+		}
+		function free(sec) {
+			for (var n = 0; n < spans.length; n++) { if (sec > spans[n].start && sec < spans[n].end) { return false; } }
+			for (n = 0; n < chapters.length; n++) { if (sec > chapters[n].start + MIN && sec < chapters[n].end - MIN) { return false; } }
+			return true;
+		}
+		for (k = 0; k < chapters.length; k++) {
+			if (free(chapters[k].start)) { cuts.push(chapters[k].start); }
+			if (free(chapters[k].end)) { cuts.push(chapters[k].end); }
+		}
+		cuts.sort(function (x, y) { return x - y; });
 		return cuts;
 	},
 
@@ -547,11 +607,179 @@ $._PPP_={
 			if (seq.audioTracks[t].name !== 'voiceover') { cutTrack(seq.audioTracks[t], qeSeq.getAudioTrackAt(t)); }
 		}
 		if (made !== wanted) {
-			warn('The footage was to be cut at the voices in ' + wanted + ' places, but Premiere made ' + made + ' cuts');
+			warn('The footage of ' + seq.name + ' was to be cut in ' + wanted + ' places, but Premiere made ' + made + ' cuts');
 		} else {
-			$._PPP_.updateEventPanel('First cut: ' + made + ' cuts in the footage, at ' + times.length + ' starts and ends of voices');
+			$._PPP_.updateEventPanel(seq.name + ': ' + made + ' cuts in the footage, at ' + times.length + ' times');
 		}
 		if (made > 0) { $._PPP_.linkCutClips(seq, times, frameSec); }
+	},
+
+	// What 02-SECOND-CUT keeps, in frames: [{from, to, by}], "by" being how far it moves. All before the first voice, the
+	// voices, the chapters whole, and the footage between them if it is no longer than keepPauseSec. Else so much of it that
+	// the voices are pauseSec apart: half after the one and half before the next, but none beyond a change between camera
+	// and map (joints), which would flash.
+	secondCutPieces : function (lines, chapters, joints, options, frameSec) {
+		function frame(sec) { return Math.round(sec / frameSec); }
+		var pause = frame(options.pauseSec || 0), keepPause = Math.max(options.keepPauseSec || 0, $._PPP_.MIN_PIECE_SEC) / frameSec;
+		var spans = $._PPP_.voiceSpans(lines), blocks = [], i, j;
+		for (i = 0; i < spans.length; i++) {
+			var f = frame(spans[i].start), e = frame(spans[i].end);
+			blocks.push({from: f, to: e, first: f, last: e});   // first, last: where its voices begin and end
+		}
+		for (i = 0; i < chapters.length; i++) { blocks.push({from: frame(chapters[i].start), to: frame(chapters[i].end), first: null, last: null}); }
+		blocks.sort(function (x, y) { return x.from - y.from; });
+		var keep = [];
+		function join(a, b) {
+			a.to = Math.max(a.to, b.to);
+			if (b.first !== null) {
+				if (a.first === null) { a.first = b.first; }
+				a.last = a.last === null ? b.last : Math.max(a.last, b.last);
+			}
+		}
+		for (i = 0; i < blocks.length; i++) {
+			var prev = keep[keep.length - 1];
+			if (prev && blocks[i].from - prev.to <= keepPause) { join(prev, blocks[i]); }
+			else { keep.push(blocks[i]); }
+		}
+		for (i = 0; i + 1 < keep.length; i++) {
+			var a = keep[i], b = keep[i + 1], need = 0;
+			if (a.last !== null && b.first !== null) { need = Math.max(0, pause - (a.to - a.last) - (b.first - b.from)); }
+			var tailMax = b.from - a.to, leadMax = tailMax;
+			for (j = 0; j < joints.length; j++) {
+				if (joints[j] >= a.to && joints[j] <= b.from) {
+					tailMax = Math.min(tailMax, joints[j] - a.to);
+					leadMax = Math.min(leadMax, b.from - joints[j]);
+				}
+			}
+			var lead = Math.min(Math.floor(need / 2), leadMax), tail = Math.min(need - lead, tailMax);
+			lead = Math.min(need - tail, leadMax);
+			tail = need - lead;
+			a.to = Math.min(a.to + tail, b.from);
+			b.from = Math.max(b.from - lead, a.to);
+		}
+		// Merge what the pauses closed
+		var pieces = [];
+		for (i = 0; i < keep.length; i++) {
+			var end = pieces[pieces.length - 1];
+			if (end && keep[i].from <= end.to) { end.to = Math.max(end.to, keep[i].to); }
+			else { pieces.push({from: keep[i].from, to: keep[i].to}); }
+		}
+		pieces[0].from = 0;
+		if (keep[keep.length - 1].last === keep[keep.length - 1].to) { pieces[pieces.length - 1].to += pause; }   // Not to end on the last word
+		for (i = 0; i < pieces.length; i++) {
+			pieces[i].by = i ? pieces[i - 1].by + pieces[i].from - pieces[i - 1].to : 0;
+		}
+		return pieces;
+	},
+
+	// 02-SECOND-CUT: a copy of the first cut with only secondCutPieces, closed up. Throws if it cannot be made.
+	buildSecondCut : function (seq, voiceover, lines, chapters, options, srtPath, bin, warn) {
+		var NAME = '02-SECOND-CUT', frameTicks = Number(seq.timebase), frameSec = frameTicks / 254016000000, i, t, k;
+		function frame(sec) { return Math.round(sec / frameSec); }
+		if (!lines.length) { throw new Error(NAME + ' was not made: no voices.'); }
+		var joints = $._PPP_.footageJoints(seq);
+		for (i = 0; i < joints.length; i++) { joints[i] = frame(joints[i]); }
+		var keep = $._PPP_.secondCutPieces(lines, chapters, joints, options, frameSec);
+		function kept(from, to) {
+			for (var n = 0; n < keep.length; n++) { if (from >= keep[n].from && to <= keep[n].to) { return keep[n]; } }
+			return null;
+		}
+		function tracksOf(s) {
+			var all = [], n;
+			for (n = 0; n < s.videoTracks.numTracks; n++) { all.push(s.videoTracks[n]); }
+			for (n = 0; n < s.audioTracks.numTracks; n++) { all.push(s.audioTracks[n]); }
+			return all;
+		}
+		var before = {}, second = null;
+		for (i = 0; i < app.project.sequences.numSequences; i++) {
+			before[app.project.sequences[i].sequenceID] = true;
+			if (app.project.sequences[i].name === NAME) { throw new Error(NAME + ' was not made: there is one already.'); }
+		}
+		seq.clone();
+		for (i = 0; i < app.project.sequences.numSequences; i++) {
+			if (!before[app.project.sequences[i].sequenceID]) { second = app.project.sequences[i]; }
+		}
+		if (!second) { throw new Error(NAME + ' was not made: Premiere did not copy the sequence.'); }
+		second.name = NAME;
+		// Premiere leaves the copy in the root
+		try {
+			var home = $._PPP_.getOrCreateBinByPath('30-SEQUENCES'), there = false, id = second.projectItem.nodeId;
+			second.projectItem.moveBin(home);
+			for (i = 0; i < home.children.numItems; i++) { if (home.children[i].nodeId === id) { there = true; } }
+			if (!there) { throw new Error('it is not there'); }
+		} catch (ex) { warn(NAME + ' could not be moved to the bin 30-SEQUENCES: ' + ex.message); }
+		function failed(why) {
+			second.name = NAME + '-FAILED';
+			app.project.openSequence(seq.sequenceID);
+			throw new Error(NAME + ' is wrong: ' + why + '. Delete ' + second.name + '.');
+		}
+
+		// The razor cuts the open sequence
+		app.project.openSequence(second.sequenceID);
+		if (app.project.activeSequence.sequenceID !== second.sequenceID || qe.project.getActiveSequence().name === seq.name) {
+			failed('Premiere did not open it');
+		}
+		var edges = [];
+		for (k = 0; k < keep.length; k++) {
+			if (k > 0) { edges.push(keep[k].from * frameSec); }
+			edges.push(keep[k].to * frameSec);
+		}
+		$._PPP_.cutFootageAt(second, edges, warn);
+		var tracks = tracksOf(second);
+		for (t = 0; t < tracks.length; t++) {
+			for (i = 0; i < tracks[t].clips.numItems; i++) {
+				var a = frame(tracks[t].clips[i].start.seconds), b = frame(tracks[t].clips[i].end.seconds);
+				for (k = 0; k < keep.length; k++) {
+					if (a < keep[k].to && b > keep[k].from && !kept(a, b)) { failed('its footage was not cut everywhere'); }
+				}
+			}
+		}
+
+		var wrong = 0, targets = [];
+		for (t = 0; t < tracks.length; t++) {
+			for (i = tracks[t].clips.numItems - 1; i >= 0; i--) {
+				var clip = tracks[t].clips[i];
+				if (clip && !kept(frame(clip.start.seconds), frame(clip.end.seconds))) { clip.remove(false, false); }
+			}
+		}
+		for (t = 0; t < tracks.length; t++) {
+			targets[t] = [];
+			for (i = 0; i < tracks[t].clips.numItems; i++) {
+				var at = frame(tracks[t].clips[i].start.seconds), piece = kept(at, frame(tracks[t].clips[i].end.seconds));
+				if (!piece) { wrong++; }
+				targets[t].push(piece ? at - piece.by : at);
+			}
+		}
+		// From the first on, each into the room made by those before it. The sound may have come along with its picture
+		for (t = 0; t < tracks.length; t++) {
+			for (i = 0; i < targets[t].length; i++) {
+				var off = targets[t][i] - frame(tracks[t].clips[i].start.seconds);
+				if (off === 0) { continue; }
+				var shift = new Time();
+				shift.ticks = String(off * frameTicks);
+				tracks[t].clips[i].move(shift);
+			}
+		}
+		for (t = 0; t < tracks.length; t++) {
+			if (tracks[t].clips.numItems !== targets[t].length) { wrong++; continue; }
+			for (i = 0; i < targets[t].length; i++) {
+				if (frame(tracks[t].clips[i].start.seconds) !== targets[t][i]) { wrong++; }
+			}
+		}
+		if (wrong) { failed(wrong + ' clips are not where they should be'); }
+
+		var moved = [];
+		for (i = 0; i < lines.length; i++) {
+			var by = kept(frame(lines[i].start), frame(lines[i].end)).by * frameSec;
+			moved.push({number: lines[i].number, start: lines[i].start - by, end: lines[i].end - by, joined: lines[i].joined});
+		}
+		$._PPP_.writeFittedSrt(voiceover.srt, srtPath, null, moved, frameSec);
+		var srtItem = $._PPP_.getOrImportItem(srtPath, bin);
+		if (srtItem) { second.createCaptionTrack(srtItem, 0); }
+		else { warn('Cannot import the captions ' + srtPath); }
+		app.project.openSequence(seq.sequenceID);
+		var end = keep[keep.length - 1];
+		$._PPP_.updateEventPanel('Second cut: ' + Math.round((end.to - end.by) * frameSec) + ' s long');
 	},
 
 	// Links the camera clips on V1 that begin or end at one of the times with their sound
@@ -585,30 +813,52 @@ $._PPP_={
 		}
 	},
 
-	// Copies an .srt with all its times moved
-	writeShiftedSrt : function (fromPath, toPath, shiftSec) {
+	// Copies an .srt with the times of the placed lines, so that no caption sticks out of its voice: a frame too much stops
+	// a gap in the footage from closing. A line right before another lasts until it. Cues without a voice are only moved, or
+	// left out if shiftSec is null.
+	writeFittedSrt : function (fromPath, toPath, shiftSec, placed, frameSec) {
 		function pad(n, digits) { var s = String(n); while (s.length < digits) { s = '0' + s; } return s; }
-		function moved(all, h, m, s, ms) {
-			var t = Math.max(0, Math.round((Number(h) * 3600 + Number(m) * 60 + Number(s) + shiftSec) * 1000) + Number(ms));
+		function stamp(t) {
 			return pad(Math.floor(t / 3600000), 2) + ':' + pad(Math.floor(t / 60000) % 60, 2) + ':' +
 				pad(Math.floor(t / 1000) % 60, 2) + ',' + pad(t % 1000, 3);
+		}
+		function moved(all, h, m, s, ms) {
+			return stamp(Math.max(0, Math.round((Number(h) * 3600 + Number(m) * 60 + Number(s) + shiftSec) * 1000) + Number(ms)));
+		}
+		// Premiere (26.5) puts a caption on frame n when its time is from n + 0.31 to n + 1.31 frames, measured on 408 times
+		// at 23.976 fps: so this aims at the middle
+		function onFrame(sec) { return stamp(Math.round((sec + 0.81 * frameSec) * 1000)); }
+		var times = {};
+		for (var p = 0; p < placed.length; p++) {
+			var next = placed[p + 1], end = placed[p].end;
+			if (next && next.start > placed[p].start && (next.joined || next.start - end < $._PPP_.MIN_PIECE_SEC)) { end = next.start; }
+			times[placed[p].number] = onFrame(placed[p].start) + ' --> ' + onFrame(end);
 		}
 		var from = new File(fromPath), to = new File(toPath);
 		from.encoding = 'UTF8';
 		to.encoding = 'UTF8';
 		to.lineFeed = 'Unix';
 		if (!from.open('r')) { throw new Error('Cannot read ' + fromPath); }
-		var lines = from.read().split('\n');
+		var text = from.read().replace(/\r/g, '');
 		from.close();
+		if (shiftSec === null) {
+			var cues = text.split(/\n[ \t]*\n+/), voiced = [];
+			for (var q = 0; q < cues.length; q++) { if (times[parseInt(cues[q], 10)]) { voiced.push(cues[q].replace(/^\n+|\n+$/g, '')); } }
+			text = voiced.join('\n\n') + '\n';
+		}
+		var lines = text.split('\n');
 		for (var i = 0; i < lines.length; i++) {
-			if (lines[i].indexOf('-->') >= 0) { lines[i] = lines[i].replace(/(\d+):(\d+):(\d+),(\d+)/g, moved); }
+			if (lines[i].indexOf('-->') < 0) { continue; }
+			var time = i > 0 ? times[parseInt(lines[i - 1], 10)] : null;
+			if (time) { lines[i] = time; }
+			else { lines[i] = lines[i].replace(/(\d+):(\d+):(\d+),(\d+)/g, moved); }
 		}
 		if (!to.open('w')) { throw new Error('Cannot write ' + toPath); }
 		to.write(lines.join('\n'));
 		to.close();
 	},
 
-	buildFirstCut : function (manifestPath) {
+	buildFirstCut : function (manifestPath, options) {
 		var warnings = [];
 		function warn(s) { warnings.push(s); $._PPP_.updateEventPanel('First cut: ' + s); }
 		try {
@@ -673,7 +923,7 @@ $._PPP_={
 				}
 			}
 			if (t > 0) { $._PPP_.updateEventPanel('First cut: template content ends at ' + t.toFixed(3) + ' s; camera clips start there'); }
-			var introSec = t;
+			var introSec = t, chapters = [];
 
 			// Last, so that no camera sound is put over the voices. The cut is good without them.
 			var finish = function () {
@@ -683,7 +933,7 @@ $._PPP_={
 					try {
 						var written = manifest.voiceover.introSec;   // Not known for narrations from before
 						$._PPP_.placeVoiceover(manifest.voiceover, seq, typeof written === 'number' ? introSec - written : 0,
-							manifestPath.replace(/\.sailvue-premiere\.json$/, '') + '-narrative.srt', warn);
+							manifestPath.replace(/\.sailvue-premiere\.json$/, '') + '-narrative.srt', chapters, options, warn);
 					} catch (ex) { warn('The narration was not placed: ' + ex.message); }
 				}
 				return 'OK\n' + warnings.join('\n');
@@ -701,7 +951,7 @@ $._PPP_={
 				} else { warn('Cannot import ' + manifest.route); }
 			}
 			if (manifest.cut && manifest.cut.length && manifest.race) {
-				t = $._PPP_.buildRaceCut(manifest, seq, v1, mapsTrack, overlayTrack, pilotTrack, insvBin, pilotBin, overlayBin, t, warn);
+				t = $._PPP_.buildRaceCut(manifest, seq, v1, mapsTrack, overlayTrack, pilotTrack, insvBin, pilotBin, overlayBin, t, chapters, warn);
 				return finish();
 			}
 			// Race animation, if sailvue made one: on V1 after the route animation
@@ -727,6 +977,7 @@ $._PPP_={
 				// Re-read the track item after the QE change, then take its real end
 				v1Item = $._PPP_.findTrackItem(v1, insvItem, t);
 				var next = v1Item.end.seconds;
+				$._PPP_.addChapters(chapters, clip, 0, t, next);
 
 				if (clip.overlay) {
 					var ovItem = $._PPP_.getOrImportItem(clip.overlay, overlayBin);
