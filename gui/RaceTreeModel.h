@@ -229,6 +229,8 @@ public:
     // The narration of this project: {"srt", "srtExists", "newSrt" (where writing it puts it), "planFile", "notesFile"
     // (notes on the whole race), "error" (why it can't be written, empty if it can)}
     Q_INVOKABLE [[nodiscard]] QVariantMap narration() const;
+    // The length of the intro in the Premiere template, sec; -1 if it can't be read
+    Q_INVOKABLE [[nodiscard]] double templateIntroSec() const;
     // Plans the cut to write a narration for, into its planFile; ends with narrationPlanned
     Q_INVOKABLE void planNarration();
     // The manifest of this project's export to Premiere, as a path; empty if none. Never another project's.

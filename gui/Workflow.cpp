@@ -262,6 +262,12 @@ QString Workflow::adjustedFile(const QString &srt) {
     return srt.isEmpty() ? "" : srt.chopped(4) + "_adjusted.srt";
 }
 
+double Workflow::narrationIntroSec(const Project &project, const QString &srt) {
+    if ( const QJsonValue v = readClipRecord(srt.toStdString())["introSec"]; v.isDouble() ) return v.toDouble();
+    const QJsonObject from = project.madeFrom("narration");
+    return from["srt"].toString() == srt ? from["introSec"].toDouble(-1) : -1;
+}
+
 QJsonObject Workflow::voiceover(const QString &adjustedSrt, double introSec) {
     SrtModel srt;
     if ( !QFileInfo::exists(adjustedSrt) || !srt.load(adjustedSrt).isEmpty() ) return {};

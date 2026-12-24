@@ -553,6 +553,14 @@ def keep_previous(path):
     return kept
 
 
+def write_with_intro(cues, out, intro_sec):
+    """The .srt, and beside it the intro it was written for: the export needs it if the template gets another one"""
+    record = Path(str(out) + '.sailvue.json')
+    record.unlink(missing_ok=True)   # Never the intro of another narration
+    write_srt(cues, out)
+    record.write_text(json.dumps({'introSec': intro_sec}))
+
+
 def main(argv):
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('manifest')
@@ -652,7 +660,7 @@ def main(argv):
     kept = keep_previous(out)
     if kept:
         print(f'The previous narration is in {kept}')
-    write_srt(cues, out)
+    write_with_intro(cues, out, a.intro_sec)
     progress.step(f'{len(cues)} lines in {out}', 100)
     for p in problems:
         progress.warning(p)

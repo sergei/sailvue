@@ -28,6 +28,8 @@ Item {
     property string otherSrt: ""      // Another narration, opened by hand. It can only be corrected and voiced.
     readonly property string srt: otherSrt !== "" ? otherSrt : own.srt
     property string error: ""
+    property real templateIntro: -1   // Of the Premiere template, sec; -1: not known, the user says
+    readonly property real introLength: templateIntro >= 0 ? templateIntro : introSec.value / 10
     property var writeWarnings: []    // Of the narration under review, if it was just written
 
     function activate() {
@@ -37,6 +39,7 @@ Item {
         writeWarnings = []
         otherSrt = ""
         own = raceModel.narration()
+        templateIntro = raceModel.templateIntroSec()
         wholeRace.show(runner.readNotes(own.notesFile))
         let notes = raceModel.raceNotes()
         beforeStart.show(notes.beforeStart)
@@ -86,7 +89,7 @@ Item {
                 return
             }
             planWarnings = warnings
-            runner.writeNarration(own.planFile, own.newSrt, introSec.value / 10)
+            runner.writeNarration(own.planFile, own.newSrt, introLength)
         }
     }
     property var planWarnings: []     // What the export would warn about too
@@ -101,7 +104,7 @@ Item {
         // Another project may have been opened in the meantime
         if ( jobProject === raceModel.projectName && otherSrt === "" )
             raceModel.stepDone(step, jobInputs, step === "narration" ? own.newSrt : own.srt,
-                               step === "narration" ? introSec.value / 10 : -1)
+                               step === "narration" ? introLength : -1)
     }
 
     function review(warnings) {
@@ -244,8 +247,13 @@ Item {
                 }
 
                 Label { text: "Intro length (sec)" }
+                Label {
+                    visible: templateIntro >= 0
+                    text: templateIntro.toFixed(1) + ", from the Premiere template"
+                }
                 SpinBox {
                     id: introSec
+                    visible: templateIntro < 0
                     from: 0; to: 1200; stepSize: 5; value: 80
                     editable: true
                     validator: DoubleValidator { bottom: 0; top: 120; decimals: 1 }

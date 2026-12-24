@@ -7,6 +7,8 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include "adobe_premiere/PremiereManifest.h"
+#include "adobe_premiere/PremiereTemplate.h"
+#include <zlib.h>
 
 namespace fs = std::filesystem;
 
@@ -171,4 +173,46 @@ TEST_F(PremiereManifestTest, WriteRouteAndRaceClips) {
     auto root = QJsonDocument::fromJson(f.readAll()).object();
     EXPECT_EQ(root["route"].toString(), "/p/30-ROUTE/route.mov");
     EXPECT_EQ(root["race"].toString(), "/p/35-RACE/race.mov");
+}
+
+// The objects and references of a Premiere project that matter, as SAILVUE-V3 has them
+TEST_F(PremiereManifestTest, IntroOfTheTemplate) {
+    auto sequence = [](const std::string &name, int video) {
+        return "<Sequence ObjectUID=\"s" + name + "\"><Node><Properties><Name>x</Name></Properties></Node><TrackGroups>"
+               "<TrackGroup Index=\"0\"><Second ObjectRef=\"" + std::to_string(video) + "\"/></TrackGroup>"
+               "<TrackGroup Index=\"1\"><Second ObjectRef=\"9\"/></TrackGroup></TrackGroups><Name>" + name + "</Name></Sequence>";
+    };
+    auto group = [](int id, const std::string &tracks) {
+        return "<VideoTrackGroup ObjectID=\"" + std::to_string(id) + "\"><TrackGroup><Tracks>" + tracks + "</Tracks></TrackGroup></VideoTrackGroup>";
+    };
+    auto track = [](const std::string &uid, const std::string &items) {
+        return "<VideoClipTrack ObjectUID=\"" + uid + "\"><ClipTrack><Track><ID>1</ID></Track><ClipItems><TrackItems>" + items +
+               "</TrackItems></ClipItems></ClipTrack></VideoClipTrack>";
+    };
+    auto clip = [](const std::string &type, int id, const std::string &end) {
+        return "<" + type + " ObjectID=\"" + std::to_string(id) + "\"><ClipTrackItem><TrackItem><End>" + end +
+               "</End></TrackItem><SubClip ObjectRef=\"1\"/></ClipTrackItem></" + type + ">";
+    };
+    auto write = [this](const std::string &xml) {
+        const fs::path file = m_dir / "template.prproj";
+        gzFile gz = gzopen(file.string().c_str(), "wb");
+        gzwrite(gz, xml.data(), unsigned(xml.size()));
+        gzclose(gz);
+        return file;
+    };
+    const std::string head = "<?xml version=\"1.0\" encoding=\"UTF-8\" ?>\n<PremiereData Version=\"3\"><Project ObjectRef=\"1\"/>";
+    const std::string objects = group(2, "<Track Index=\"0\" ObjectURef=\"a\"/><Track Index=\"1\" ObjectURef=\"b\"/>")
+            + group(3, "<Track Index=\"0\" ObjectURef=\"c\"/>")
+            + track("a", "<TrackItem Index=\"0\" ObjectRef=\"20\"/><TrackItem Index=\"1\" ObjectRef=\"21\"/>")
+            + track("b", "") + track("c", "<TrackItem Index=\"0\" ObjectRef=\"22\"/>")
+            + clip("VideoClipTrackItem", 20, "2150700552000") + clip("VideoClipTrackItem", 21, "1000")
+            + clip("VideoClipTrackItem", 22, "254016000000000") + clip("AudioClipTrackItem", 23, "254016000000000");
+
+    const auto intro = PremiereTemplate::introSec(write(head + sequence("02-OTHER", 3) + sequence("01-FIRST-CUT", 2) + objects + "</PremiereData>"));
+    ASSERT_TRUE(intro.has_value());
+    EXPECT_NEAR(*intro, 8.467, 0.001);
+    EXPECT_EQ(PremiereTemplate::introSec(write(head + sequence("01-FIRST-CUT", 4) + group(4, "") + "</PremiereData>")), 0.);
+    EXPECT_FALSE(PremiereTemplate::introSec(write(head + sequence("02-OTHER", 3) + objects + "</PremiereData>")).has_value());
+    EXPECT_FALSE(PremiereTemplate::introSec(write(head + sequence("01-FIRST-CUT", 2))).has_value());   // Cut short
+    EXPECT_FALSE(PremiereTemplate::introSec(m_dir / "none.prproj").has_value());
 }

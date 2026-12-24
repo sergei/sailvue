@@ -269,6 +269,20 @@ TEST_F(WorkflowTest, NarrationOfAnEarlierExport) {
     EXPECT_EQ(Workflow::narrationFile(project, take10), root + "/60-VOICEOVER/take3/take3-narrative.srt");
 }
 
+TEST_F(WorkflowTest, IntroOfTheNarration) {
+    doAll();
+    EXPECT_EQ(Workflow::narrationIntroSec(project, srt), -1);       // From before
+    QJsonObject from = project.madeFrom("narration");
+    from["introSec"] = 8;
+    project.setMadeFrom("narration", from);
+    EXPECT_EQ(Workflow::narrationIntroSec(project, srt), 8);
+    EXPECT_EQ(Workflow::narrationIntroSec(project, srt + ".other"), -1);
+    write(srt + ".sailvue.json", "{\"introSec\": 30.0}");           // As make_narrative.py writes it
+    EXPECT_EQ(Workflow::narrationIntroSec(project, srt), 30);
+    project.setMadeFrom("narration", {});                           // Closed without saving
+    EXPECT_EQ(Workflow::narrationIntroSec(project, srt), 30);
+}
+
 TEST_F(WorkflowTest, VoicesForThePanel) {
     doAll();
     const QJsonObject v = Workflow::voiceover(Workflow::adjustedFile(srt), 8);

@@ -5,6 +5,7 @@
 #include <QQmlApplicationEngine>
 #include <QDir>
 #include <QFileInfo>
+#include "adobe_premiere/PremiereTemplate.h"
 #include "adobe_premiere/PremiereManifest.h"
 #include "Workflow.h"
 #include "movie/RaceAnimationMaker.h"
@@ -1058,8 +1059,8 @@ void RaceTreeModel::exportToPremiere(const QString &produceFolder, const QString
     m_exportInputs = inputsNow();
     QJsonObject voiceover;
     if ( withNarration ){
-        voiceover = Workflow::voiceover(Workflow::adjustedFile(Workflow::narrationFile(m_project, premiereManifest())),
-                                        m_project.madeFrom("narration")["introSec"].toDouble(-1));
+        const QString srt = Workflow::narrationFile(m_project, premiereManifest());
+        voiceover = Workflow::voiceover(Workflow::adjustedFile(srt), Workflow::narrationIntroSec(m_project, srt));
         if ( voiceover["lines"].toArray().isEmpty() ) voiceover = {};
     }
     emit exportPremiere(produceFolder, prprojFile, polarPath(), cameraUtcOffsetMs(), projectName(),
@@ -1084,6 +1085,10 @@ QVariantMap RaceTreeModel::narration() const {
     return {{"srt", srt}, {"srtExists", QFileInfo::exists(srt)}, {"newSrt", Workflow::newNarrationFile(m_project, manifest)},
             {"planFile", plan}, {"notesFile", plan.isEmpty() ? QString() : root + "/20-DATA/narrative-notes.md"},
             {"error", error}};
+}
+
+double RaceTreeModel::templateIntroSec() const {
+    return PremiereTemplate::introSec(PremiereManifest::templatePath()).value_or(-1);
 }
 
 void RaceTreeModel::planNarration() {
@@ -1136,6 +1141,8 @@ QVariantMap RaceTreeModel::premiereExportInfo(const QString &prprojUrl) const {
         notes = QStringList{"The narration has no voices yet."};
     else if ( missing > 0 )
         notes.prepend(QString("%1 of its %2 lines have no MP3 beside it: they get a caption only.").arg(missing).arg(lines + missing));
+    if ( lines > 0 && Workflow::narrationIntroSec(m_project, srt) < 0 )
+        notes << "It is not known how long an intro the narration was written for: Build First Cut places it as written.";
     info["narrationLines"] = lines;
     info["narrationNote"] = notes.join("\n");
     return info;
@@ -1555,7 +1562,7 @@ void RaceTreeModel::keepStep(const QString &step) {
     const QString srt = step == "narration" || step == "voices"
             ? Workflow::narrationFile(m_project, premiereManifest()) : QString();
     // The narration kept was written with the intro it had
-    stepDone(step, inputs.toVariantMap(), srt, step == "narration" ? m_project.madeFrom(step)["introSec"].toDouble(-1) : -1);
+    stepDone(step, inputs.toVariantMap(), srt, step == "narration" ? Workflow::narrationIntroSec(m_project, srt) : -1);
 }
 
 QString RaceTreeModel::produceFolder() const {

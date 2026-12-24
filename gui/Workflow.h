@@ -43,6 +43,9 @@ namespace Workflow {
     QString adjustedFile(const QString &srt);   // The .srt timed to the voices, beside it
     // The voices for the panel to place: {"srt", "introSec" (if known), "lines": [{"number", "startSec", "file"}],
     // "missing": lines without an MP3}. Empty if the file can't be read.
+    // The intro the narration was written for, sec: from the record make_narrative.py puts beside the .srt, else from the
+    // project, which loses it if it is closed without saving. -1 if neither has it.
+    double narrationIntroSec(const Project &project, const QString &srt);
     QJsonObject voiceover(const QString &adjustedSrt, double introSec);
 
     // A mark of the content of a file, to see later if it changed; empty if there is none

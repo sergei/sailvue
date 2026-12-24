@@ -67,6 +67,7 @@ add_executable (TestPolars
         ../movie/RaceAnimationMaker.cpp
         ../movie/MarkCloseUpMaker.cpp
         ../adobe_premiere/PremiereManifest.cpp
+        ../adobe_premiere/PremiereTemplate.cpp
         ../adobe_premiere/PremiereCut.cpp
         ../adobe_premiere/RaceFacts.cpp
         ../Insta360/Insta360.cpp
@@ -123,6 +124,7 @@ target_link_libraries(TestPolars
         Qt::CorePrivate
         Qt::Positioning
         PkgConfig::FFMPEG
+        ZLIB::ZLIB
 
         )
 

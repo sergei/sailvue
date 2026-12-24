@@ -54,7 +54,11 @@ really were.
 - The export lists the voices in the manifest (`voiceover`: the adjusted `.srt`, each line's MP3 and start), and Build
   First Cut places them on the audio track `voiceover` with captions. `introSec` is the intro the narration was written
   with: if the template's is another, everything is moved by the difference (with a shifted copy of the `.srt` beside the
-  Premiere project). Not known for narrations from before, which are not moved.
+  Premiere project). Not known for narrations from before, which are not moved;
+  the export page says so.
+- The intro is read from the template (`PremiereTemplate::introSec`): where the last video clip of `01-FIRST-CUT` ends.
+  The page asks for it only if it can't be read. `make_narrative.py` keeps it in `<narration>.srt.sailvue.json`, as the
+  project loses it if closed without saving.
 - The narration is optional: a box on the export page leaves it out. The page says when it was written for an earlier cut,
   or when lines have no voice.
 - "Open another..." opens any narration to correct and voice it. It is named in orange, and the export doesn't use it.

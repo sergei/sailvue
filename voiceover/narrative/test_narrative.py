@@ -350,5 +350,16 @@ class AisMatchTest(unittest.TestCase):
         self.assertNotIn('fleet', m[1])
 
 
+class IntroRecord(unittest.TestCase):
+    def test_beside_the_srt(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = mn.Path(d) / 'x-narrative.srt'
+            cue = {'start_sec': 9, 'end_sec': 11, 'speaker': 'Joe', 'text': 'Hello'}
+            for intro in (30.0, 8.467):
+                mn.write_with_intro([cue], out, intro)
+                self.assertIn('[Joe]: Hello', out.read_text())
+                self.assertEqual(json.loads((mn.Path(d) / 'x-narrative.srt.sailvue.json').read_text()), {'introSec': intro})
+
+
 if __name__ == '__main__':
     unittest.main()

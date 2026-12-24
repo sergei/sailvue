@@ -21,6 +21,7 @@ set_source_files_properties(${app_icon_macos} PROPERTIES
 
 
 find_package(PkgConfig REQUIRED)
+find_package(ZLIB REQUIRED)   # Premiere project files are gzipped
 pkg_check_modules(FFMPEG REQUIRED IMPORTED_TARGET libavcodec libavformat libavutil libswscale)
 
 include_directories(${FFMPEG_INCLUDE_DIRS})
@@ -182,7 +183,7 @@ set (NAV_SRC
         magnetic/wmm.c
         magnetic/GeomagnetismLibrary.c
         magnetic/mem_file.c
-        adobe_premiere/PremiereManifest.cpp adobe_premiere/PremiereManifest.h adobe_premiere/PremiereCut.cpp adobe_premiere/PremiereCut.h adobe_premiere/RaceFacts.cpp adobe_premiere/RaceFacts.h Insta360/Insta360.cpp Insta360/Insta360.h cameras/CameraBase.cpp cameras/CameraBase.h
+        adobe_premiere/PremiereManifest.cpp adobe_premiere/PremiereManifest.h adobe_premiere/PremiereTemplate.cpp adobe_premiere/PremiereTemplate.h adobe_premiere/PremiereCut.cpp adobe_premiere/PremiereCut.h adobe_premiere/RaceFacts.cpp adobe_premiere/RaceFacts.h Insta360/Insta360.cpp Insta360/Insta360.h cameras/CameraBase.cpp cameras/CameraBase.h
         movie/ColorPalette.h)
 
 qt_add_executable(sailvue WIN32 MACOSX_BUNDLE
@@ -221,6 +222,7 @@ target_link_libraries(sailvue PUBLIC
         Qt::Quick
         Qt6::Multimedia
         PkgConfig::FFMPEG
+        ZLIB::ZLIB
 
 )
 
