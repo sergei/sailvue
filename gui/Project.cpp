@@ -261,7 +261,10 @@ bool Project::storeProject(const QString path) {
 
     QJsonObject obj = toJson();
     QJsonDocument saveDoc(obj);
-    saveFile.write(saveDoc.toJson());
+    if ( saveFile.write(saveDoc.toJson()) < 0 || !saveFile.flush() ) {
+        qWarning("Couldn't write save file.");
+        return false;
+    }
     m_projectName = path;
     m_isDirty = false;
 

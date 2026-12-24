@@ -42,6 +42,11 @@ Item {
         return true
     }
 
+    function keep() {
+        saveOwnName()
+        return true
+    }
+
     function saveOwnName() {
         if ( settings.ownName === undefined || settings.ownName === ownName.text.trim() ) return
         settings.ownName = ownName.text.trim()

@@ -21,11 +21,44 @@ ApplicationWindow {
     property ApplicationWindow appWindow : app
 
 
-    onClosing: function (close) { close.accepted = wizard.finishPage() }
+    property bool quitUnsaved: false     // The user said not to save
+    property bool quitOnceSaved: false   // "Save" when quitting: goes on when the file is written
+
+    onClosing: function (close) {
+        close.accepted = wizard.finishPage()
+        if ( close.accepted && raceTreeModel.isDirty && !quitUnsaved ) {
+            close.accepted = false
+            unsavedDialog.open()
+        }
+    }
 
     // --------------------------------------------------
     // Functions
     // --------------------------------------------------
+
+    // A project without a file yet asks for one
+    function saveProject() {
+        if ( !wizard.keepEdits() ) {
+            quitOnceSaved = false
+            return
+        }
+        if ( raceTreeModel.projectName === "Untitled" ) {
+            projectSaveAsFileDialog.open()
+            return
+        }
+        raceTreeModel.save()
+        projectSaved()
+    }
+
+    function projectSaved() {
+        let quit = quitOnceSaved
+        quitOnceSaved = false
+        if ( raceTreeModel.isDirty ) {
+            notSavedDialog.open()
+        } else if ( quit ) {
+            Qt.quit()
+        }
+    }
 
     // Make video shows what became of its own jobs
     function jobFinished(message) {
@@ -173,9 +206,10 @@ ApplicationWindow {
                 enabled: raceTreeModel.projectName !== "Untitled" || raceTreeModel.insta360Path !== ""
             }
             Action {
-                text: qsTr("&Save project")
-                onTriggered: raceTreeModel.save()
-                enabled: raceTreeModel.isDirty && raceTreeModel.projectName !== "Untitled"
+                text: qsTr("&Save project (⌘S)")
+                shortcut: "Ctrl+S"   // Cmd-S on a Mac
+                onTriggered: saveProject()
+                enabled: raceTreeModel.isDirty || wizard.visible
             }
             Action {
                 text: qsTr("Save project &As...")
@@ -370,7 +404,9 @@ ApplicationWindow {
         nameFilters: ["Project files (*.json)"]
         onAccepted: {
             raceTreeModel.saveAs(currentFile)
+            projectSaved()
         }
+        onRejected: quitOnceSaved = false
     }
 
     SvFileDialog {
@@ -417,6 +453,7 @@ ApplicationWindow {
         workText: progressText.text
         workPercent: progressBar.value
         onSaveProjectWanted: projectSaveAsFileDialog.open()
+        onSaveWanted: saveProject()
     }
 
     // --------------------------------------------------
@@ -469,6 +506,56 @@ ApplicationWindow {
         onAccepted: {
             close()
         }
+    }
+
+    // On quitting. A click on Save or Don't save closes it first, so the window can close.
+    Dialog {
+        id: unsavedDialog
+        objectName: "unsavedDialog"
+        anchors.centerIn: Overlay.overlay
+        title: "Save the project?"
+        modal: true
+        closePolicy: Dialog.CloseOnEscape
+        contentItem: Label {
+            text: raceTreeModel.projectName.replace(/^.*\//, "") + " has changes that are not saved."
+        }
+        footer: DialogButtonBox {
+            Button {
+                text: "Don't save"
+                DialogButtonBox.buttonRole: DialogButtonBox.DestructiveRole
+                onClicked: {
+                    unsavedDialog.close()
+                    quitUnsaved = true
+                    Qt.quit()
+                }
+            }
+            Button {
+                text: "Cancel"
+                onClicked: unsavedDialog.close()
+                DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
+            }
+            Button {
+                text: "Save"
+                highlighted: true
+                DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
+                onClicked: {
+                    unsavedDialog.close()
+                    quitOnceSaved = true
+                    saveProject()
+                }
+            }
+        }
+    }
+
+    Dialog {
+        id: notSavedDialog
+        anchors.centerIn: Overlay.overlay
+        title: "Not saved"
+        modal: true
+        contentItem: Label {
+            text: "The project could not be written. Try Save project As with another folder."
+        }
+        standardButtons: Dialog.Ok
     }
 
     Options {

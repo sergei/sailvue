@@ -16,7 +16,8 @@ ApplicationWindow {
 
     required property var raceModel
     required property var runAutoChapters
-    signal saveProjectWanted()
+    signal saveProjectWanted()    // As a new file
+    signal saveWanted()
 
     // A long job of the main window is running, as rendering and exporting are
     property bool working: false
@@ -69,6 +70,17 @@ ApplicationWindow {
         current = -1
         visible = false
         return true
+    }
+
+    // Before the project is saved: what was typed on the page and not taken over yet
+    function keepEdits() {
+        return current < 0 || page.keep === undefined || page.keep()
+    }
+
+    Shortcut {
+        sequence: "Ctrl+S"   // Cmd-S on a Mac
+        enabled: !working
+        onActivated: saveWanted()
     }
 
     // A job ended

@@ -57,6 +57,8 @@ Item {
         return page === "review" ? saveLines() : true
     }
 
+    function keep() { return leave() }
+
     function localPath(url) {
         return decodeURIComponent(url.toString().replace("file://", ""))
     }

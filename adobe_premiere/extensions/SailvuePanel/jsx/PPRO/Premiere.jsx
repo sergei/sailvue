@@ -512,6 +512,8 @@ $._PPP_={
 
 			// Last, so that no camera sound is put over the voices. The cut is good without them.
 			var finish = function () {
+				// The pilot clips are there when wanted: the eye of their track shows them
+				try { pilotTrack.setMute(1); } catch (ex) { warn('The track "pilots" could not be hidden: ' + ex.message); }
 				if (manifest.voiceover) {
 					try {
 						var written = manifest.voiceover.introSec;   // Not known for narrations from before
