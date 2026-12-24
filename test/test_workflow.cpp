@@ -295,4 +295,12 @@ TEST_F(WorkflowTest, VoicesForThePanel) {
     EXPECT_TRUE(QFileInfo::exists(line["file"].toString()));
     EXPECT_FALSE(Workflow::voiceover(Workflow::adjustedFile(srt), -1).contains("introSec"));
     EXPECT_TRUE(Workflow::voiceover(srt + ".none", 8).isEmpty());
+
+    EXPECT_FALSE(line.contains("joined"));
+    write(Workflow::adjustedFile(srt), "1\n00:00:08,500 --> 00:00:10,000\n[Joe]: Hello\n\n2\n00:00:10,000 --> 00:00:11,000\n[+Shirley]: Hi\n\n");
+    write(root + "/60-VOICEOVER/take3/002-Hi-3e6723f987eab67dbb0c17d2abe70f1c.mp3", "x");
+    const QJsonArray lines = Workflow::voiceover(Workflow::adjustedFile(srt), 8)["lines"].toArray();
+    ASSERT_EQ(lines.size(), 2);
+    EXPECT_FALSE(lines[0].toObject()["joined"].toBool());
+    EXPECT_TRUE(lines[1].toObject()["joined"].toBool());
 }

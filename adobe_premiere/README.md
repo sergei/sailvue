@@ -8,6 +8,8 @@
    The panel fills `01-FIRST-CUT`: Insta360 clips with Reframe, overlays, pilot clips, and chapter markers,
    with the race animation cut in leg by leg if there is one (see [Race cut](#race-cut)), and the narration's voices and
    captions if it was exported with one, then saves. The voices go on the audio track `voiceover`.
+   All footage (video tracks and camera sound) is cut where each line begins and ends, for editing. Lines joined with
+   `[+Joe]` count as one, and lines less than 0.25 s apart get one cut, where the next one begins.
 3. Turn on Direction Lock by hand, one clip at a time (Source Settings is greyed out for a multi-selection):
    for each `.insv` clip in bin `10-FOOTAGE/10-INSTA-360`, right-click → Modify → Source Settings..., tick Direction Lock, Confirm.
 

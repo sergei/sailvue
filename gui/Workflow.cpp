@@ -285,8 +285,10 @@ QJsonObject Workflow::voiceover(const QString &adjustedSrt, double introSec) {
             missing++;
             continue;
         }
-        lines.append(QJsonObject{{"number", number}, {"file", files[number]},
-                                 {"startSec", srt.data(srt.index(row), SrtModel::StartSecRole).toDouble()}});
+        QJsonObject line{{"number", number}, {"file", files[number]},
+                         {"startSec", srt.data(srt.index(row), SrtModel::StartSecRole).toDouble()}};
+        if ( srt.data(srt.index(row), SrtModel::JoinedRole).toBool() ) line["joined"] = true;
+        lines.append(line);
     }
     QJsonObject o{{"srt", adjustedSrt}, {"lines", lines}, {"missing", missing}};
     if ( introSec >= 0 ) o["introSec"] = introSec;

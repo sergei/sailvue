@@ -418,6 +418,110 @@ $._PPP_={
 		var srtItem = $._PPP_.getOrImportItem(srtPath, bin);
 		if (srtItem) { seq.createCaptionTrack(srtItem, 0); }
 		else { warn('Cannot import the captions ' + srtPath); }
+
+		try { $._PPP_.cutFootageAt(seq, $._PPP_.voiceoverCuts(voiceover, track, shiftSec), warn); }
+		catch (ex) { warn('The footage was not cut at the voices: ' + ex.message); }
+	},
+
+	// Where to cut the footage for the voices, sec: where each line begins and ends. Joined lines are one. When the next
+	// line begins right after, the cut is there only, instead of leaving a sliver of a few frames.
+	voiceoverCuts : function (voiceover, track, shiftSec) {
+		var MIN_PIECE_SEC = 0.25;
+		var placed = [], spans = [], i;
+		for (i = 0; i < track.clips.numItems; i++) {
+			placed.push({start: track.clips[i].start.seconds, end: track.clips[i].end.seconds});
+		}
+		for (i = 0; i < voiceover.lines.length; i++) {
+			var line = voiceover.lines[i], at = Math.max(0, line.startSec + shiftSec), clip = null;
+			for (var p = 0; p < placed.length; p++) {
+				if (Math.abs(placed[p].start - at) < 0.05) { clip = placed[p]; }
+			}
+			if (!clip) { continue; }
+			if (line.joined && spans.length) { spans[spans.length - 1].end = clip.end; }
+			else { spans.push({start: clip.start, end: clip.end}); }
+		}
+		var cuts = [];
+		for (i = 0; i < spans.length; i++) {
+			cuts.push(spans[i].start);
+			if (i + 1 >= spans.length || spans[i + 1].start - spans[i].end >= MIN_PIECE_SEC) { cuts.push(spans[i].end); }
+		}
+		return cuts;
+	},
+
+	// Cuts the clips of all tracks but the voices at these times. Only QE has a razor. It is not supported by Adobe, has
+	// failed without an error in some versions, and unlinks picture and sound: so the clips are counted, and linked again.
+	cutFootageAt : function (seq, cuts, warn) {
+		var frameTicks = Number(seq.timebase), rate = seq.getSettings().videoFrameRate;
+		var frameSec = frameTicks / 254016000000, times = [], c;
+		for (c = 0; c < cuts.length; c++) {
+			var time = new Time();
+			var frame = Math.round(cuts[c] / frameSec);
+			time.ticks = String(frame * frameTicks);
+			times.push({sec: frame * frameSec, text: time.getFormatted(rate, seq.videoDisplayFormat)});
+		}
+		var qeSeq = qe.project.getActiveSequence();
+		var wanted = 0, made = 0;
+		function cutTrack(track, qeTrack) {
+			var clips = [], i;
+			for (i = 0; i < track.clips.numItems; i++) {
+				clips.push({start: track.clips[i].start.seconds, end: track.clips[i].end.seconds});
+			}
+			var todo = 0;
+			for (var k = 0; k < times.length; k++) {
+				for (i = 0; i < clips.length; i++) {
+					// Not where a clip begins or ends already
+					if (times[k].sec > clips[i].start + frameSec / 2 && times[k].sec < clips[i].end - frameSec / 2) {
+						qeTrack.razor(times[k].text, true, true);
+						todo++;
+						break;
+					}
+				}
+			}
+			wanted += todo;
+			made += track.clips.numItems - clips.length;
+		}
+		var t;
+		for (t = 0; t < seq.videoTracks.numTracks; t++) { cutTrack(seq.videoTracks[t], qeSeq.getVideoTrackAt(t)); }
+		for (t = 0; t < seq.audioTracks.numTracks; t++) {
+			if (seq.audioTracks[t].name !== 'voiceover') { cutTrack(seq.audioTracks[t], qeSeq.getAudioTrackAt(t)); }
+		}
+		if (made !== wanted) {
+			warn('The footage was to be cut at the voices in ' + wanted + ' places, but Premiere made ' + made + ' cuts');
+		} else {
+			$._PPP_.updateEventPanel('First cut: ' + made + ' cuts in the footage, at ' + times.length + ' starts and ends of voices');
+		}
+		if (made > 0) { $._PPP_.linkCutClips(seq, times, frameSec); }
+	},
+
+	// Links the camera clips on V1 that begin or end at one of the times with their sound
+	linkCutClips : function (seq, times, frameSec) {
+		function near(a, b) { return Math.abs(a - b) < frameSec / 2; }
+		function key(clip) { return clip.projectItem ? clip.projectItem.nodeId + '@' + Math.round(clip.start.seconds / frameSec) : ''; }
+		var sound = {}, i, k;
+		for (var t = 0; t < seq.audioTracks.numTracks; t++) {
+			var track = seq.audioTracks[t];
+			if (track.name === 'voiceover') { continue; }
+			for (i = 0; i < track.clips.numItems; i++) {
+				k = key(track.clips[i]);
+				if (!sound[k]) { sound[k] = []; }
+				sound[k].push(track.clips[i]);
+			}
+		}
+		var old = seq.getSelection();
+		for (i = 0; i < old.length; i++) { old[i].setSelected(false, false); }
+		var v1 = seq.videoTracks[0];
+		for (i = 0; i < v1.clips.numItems; i++) {
+			var clip = v1.clips[i], cut = false;
+			for (var c = 0; c < times.length && !cut; c++) {
+				cut = near(times[c].sec, clip.start.seconds) || near(times[c].sec, clip.end.seconds);
+			}
+			var parts = cut ? sound[key(clip)] : null;
+			if (!parts) { continue; }
+			parts = [clip].concat(parts);
+			for (k = 0; k < parts.length; k++) { parts[k].setSelected(true, false); }
+			seq.linkSelection();
+			for (k = 0; k < parts.length; k++) { parts[k].setSelected(false, false); }
+		}
 	},
 
 	// Copies an .srt with all its times moved
