@@ -49,7 +49,7 @@ Why the work is split this way:
    - **Premiere Pro project to create**, filled in as `00-PROJECTS/<project>.prproj`. It must not already exist.
    The page explains each choice and keeps Export disabled until both are chosen. It also says why, if no race is selected, the project already exists, or the SAILVUE-V3 template is missing. sailvue checks the project and template again before generating anything.
 3. sailvue then:
-   - makes the instrument overlays (`50-INSTR-OVERLAYS/<clip>.overlay.mov`) and pilot clips (`40-PILOTS/<clip>.pilot.mov`) for every camera clip of the current race **whose file doesn't exist yet**. This is the existing skip-if-exists rule. To regenerate a clip, delete its file;
+   - makes the instrument overlays (`50-INSTR-OVERLAYS/<clip>.overlay.mov`) and pilot clips (`40-PILOTS/<clip>.pilot.mov`) for every camera clip of the current race **whose file doesn't exist yet or was made with another camera sync**. The sync is in `<file>.sailvue.json` beside it; a file without one is made again. To regenerate a clip for another reason, delete its file;
    - if the project has a route (see [feature-add-route-animation.md](feature-add-route-animation.md)), makes the route animation `30-ROUTE/route.mov` if it doesn't exist yet or is out of date, and the same for the race animation;
    - writes the manifest next to the project: `RACE2.prproj` → `RACE2.sailvue-premiere.json`;
    - copies SAILVUE-V3 to `RACE2.prproj`, the same as Premiere's *New Project from template*. The template itself is never modified.

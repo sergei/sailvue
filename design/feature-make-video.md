@@ -69,7 +69,9 @@ really were.
   uses it.
 - The Premiere project is named after the sailvue project: `00-PROJECTS/<project>.prproj`, then `-2`, `-3`.
 - The export makes map clips that are out of date again and lists them first. If that fails the old clip is used, and
-  the message at the end says so. Overlays and pilot clips are reused as before: delete one to make it again.
+  the message at the end says so. Overlays and pilot clips are made again if the camera
+  sync was changed since (`<file>.sailvue.json` beside each), or if they have no record; to make one again for another
+  reason, delete it.
 
 **Auto chapters** stays in the race list. It says first when no mark was moved or our boat has no name. Edited chapters
 stay, and are named if their mark moved. Our boat's name is filled in from the last project, or from its AIS.

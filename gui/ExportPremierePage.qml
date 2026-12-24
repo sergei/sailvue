@@ -89,7 +89,7 @@ Item {
             wrapMode: Text.WordWrap
             font.italic: true
             text: "Instrument overlays go to 50-INSTR-OVERLAYS and pilot clips to 40-PILOTS in this folder. "
-                  + "Those that already exist are reused; delete one to make it again."
+                  + "They are made again if the camera sync was changed since, else reused; delete one to make it again."
         }
         Label {
             visible: !!info.otherOwners && info.otherOwners.length > 0

@@ -10,6 +10,7 @@
 #include "OverlayMaker.h"
 #include "RudderOverlayMaker.h"
 #include "PilotClipOverlayMaker.h"
+#include "gui/Workflow.h"
 
 extern "C" {
 #include <libavcodec/avcodec.h>
@@ -60,6 +61,32 @@ std::vector<InstrumentInput> MovieProducer::clipEpochs(const CameraClipInfo *cli
   return epochs;
 }
 
+static const char *const RECORD_CAMERA_OFFSET = "cameraUtcOffsetMs";
+
+bool MovieProducer::isCurrent(const std::filesystem::path &file) const {
+  if (!std::filesystem::exists(file)) return false;
+  const QJsonValue madeWith = Workflow::readClipRecord(file)[RECORD_CAMERA_OFFSET];
+  return madeWith.isDouble() && madeWith.toInteger() == m_cameraUtcOffsetMs;
+}
+
+std::filesystem::path MovieProducer::partPath(const std::filesystem::path &file) {
+  return file.parent_path() / (file.stem().string() + ".part" + file.extension().string());
+}
+
+bool MovieProducer::finishFile(const std::filesystem::path &file) const {
+  // Without a record while it is replaced: better made once more than taken for current
+  Workflow::writeClipRecord(file, {});
+  std::error_code ec;
+  std::filesystem::rename(partPath(file), file, ec);
+  if (ec) {
+    std::cerr << "Failed to write " << file << ": " << ec.message() << std::endl;
+    return false;
+  }
+  if (!Workflow::writeClipRecord(file, {{RECORD_CAMERA_OFFSET, qint64(m_cameraUtcOffsetMs)}}))
+    std::cerr << "No record of the camera sync for " << file << ", it will be made again" << std::endl;
+  return true;
+}
+
 void MovieProducer::makePilotClips(std::list<CameraClipInfo *> &rCameraClipsList) {
   Caffeine caffeine; // Prevent Mac from going to sleep while this variable is in scope
   std::filesystem::path raceFolder = std::filesystem::path(m_moviePath) / "40-PILOTS";
@@ -83,9 +110,9 @@ void MovieProducer::makePilotClips(std::list<CameraClipInfo *> &rCameraClipsList
 
     auto clipBaseName = std::filesystem::path(clip->getFileName()).filename();
     auto pilotClipName = std::filesystem::path(clip->getFileName() + ".pilot.mov").filename();
-    // Skip if file already exists (delete it to regenerate)
-    if (std::filesystem::exists(raceFolder / pilotClipName)) {
-      std::cout << "Pilot clip " << raceFolder / pilotClipName << " already exists, skipping" << std::endl;
+    // Skip if it is there already, made with this camera sync (delete it to regenerate)
+    if (isCurrent(raceFolder / pilotClipName)) {
+      std::cout << "Pilot clip " << raceFolder / pilotClipName << " is up to date, skipping" << std::endl;
       continue;
     }
 
@@ -146,10 +173,12 @@ void MovieProducer::makePilotClips(std::list<CameraClipInfo *> &rCameraClipsList
     int offsetSec = tz.offsetFromUtc(time);
 
 
+    // Under another name until it is whole, so a cancelled export leaves the file from before
+    const std::filesystem::path part = partPath(clipFulPathName);
     FFMpeg ffmpeg;
     std::cout << "Initializing encoder..." << std::endl;
     bool initSuccess = ffmpeg.initializeEncoder(
-      clipFulPathName.string(),
+      part.string(),
       overlayMaker.getWidth(),
       overlayMaker.getHeight(),
       overlaysFps,
@@ -183,12 +212,17 @@ void MovieProducer::makePilotClips(std::list<CameraClipInfo *> &rCameraClipsList
     if (!encodingSuccess) {
       std::cerr << "Failed to encode image sequence" << std::endl;
       m_stopRequested = true;
+      std::filesystem::remove(part);
       return;
     }
 
     m_stopRequested = progressListener.isStopRequested();
 
     if (m_stopRequested) {
+      std::filesystem::remove(part);
+      return;
+    }
+    if (!finishFile(clipFulPathName)) {
       return;
     }
   }
@@ -263,9 +297,9 @@ void MovieProducer::makeOverlaysForAllClips(std::list<CameraClipInfo *> &rCamera
     auto clipBaseName = std::filesystem::path(clip->getFileName()).filename();
     auto pilotClipName = std::filesystem::path(clip->getFileName() + ".overlay.mov").filename();
     std::filesystem::path clipFulPathName = raceFolder / pilotClipName;
-    // Skip if file already exists
-    if (std::filesystem::exists(clipFulPathName)) {
-      std::cout << "Overlay clip " << clipFulPathName << " already exists, skipping" << std::endl;
+    // Skip if it is there already, made with this camera sync (delete it to regenerate)
+    if (isCurrent(clipFulPathName)) {
+      std::cout << "Overlay clip " << clipFulPathName << " is up to date, skipping" << std::endl;
       continue;
     }
 
@@ -326,10 +360,12 @@ void MovieProducer::makeOverlaysForAllClips(std::list<CameraClipInfo *> &rCamera
     int offsetSec = tz.offsetFromUtc(time);
 
 
+    // Under another name until it is whole, so a cancelled export leaves the file from before
+    const std::filesystem::path part = partPath(clipFulPathName);
     FFMpeg ffmpeg;
     std::cout << "Initializing encoder..." << std::endl;
     bool initSuccess = ffmpeg.initializeEncoder(
-      clipFulPathName.string(),
+      part.string(),
       overlayMaker.getWidth(),
       overlayMaker.getHeight(),
       overlaysFps,
@@ -363,12 +399,17 @@ void MovieProducer::makeOverlaysForAllClips(std::list<CameraClipInfo *> &rCamera
     if (!encodingSuccess) {
       std::cerr << "Failed to encode image sequence" << std::endl;
       m_stopRequested = true;
+      std::filesystem::remove(part);
       return;
     }
 
     m_stopRequested = progressListener.isStopRequested();
 
     if (m_stopRequested) {
+      std::filesystem::remove(part);
+      return;
+    }
+    if (!finishFile(clipFulPathName)) {
       return;
     }
   }

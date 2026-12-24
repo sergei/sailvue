@@ -172,7 +172,7 @@ void Worker::exportPremiere(const QString &moviePathUrl, const QString &prprojUr
 
   computeStats(polarUrl);
 
-  // Overlays and pilot clips are made only if their files don't exist yet
+  // Overlays and pilot clips are made only if they don't exist yet, or were made with another camera sync
   MovieProducer movieProducer(moviePath, polarPath, m_rInstrDataVector, m_RaceDataList, *this);
   movieProducer.setCameraUtcOffsetMs(Project::cameraUtcOffset());
   movieProducer.makeOverlaysForAllClips(clips);

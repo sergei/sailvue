@@ -312,3 +312,63 @@ TEST(OverlaysTest, ClipEpochsOnOneSecondGrid) {
     // After the gap the frames are back on time
     EXPECT_NEAR(epochs[13].sow.getKnots(), 13.0, 1e-6);
 }
+
+// The export reuses overlays and pilot clips, but not after the camera was synced again
+TEST(OverlaysTest, MadeAgainAfterAnotherSync) {
+    const uint64_t startMs = 1797191401792;
+    std::vector<InstrumentInput> iiVector;
+    for (uint64_t t = 0; t <= 10000; t += 100) {
+        InstrumentInput ii;
+        ii.utc = UtcTime::fromUnixTimeMs(startMs + t);
+        iiVector.push_back(ii);
+    }
+    const std::filesystem::path dir = std::filesystem::path(testing::TempDir()) / "sailvue-resync-test";
+    std::filesystem::remove_all(dir);
+    std::filesystem::create_directories(dir);
+    std::ofstream(dir / "clip.insv") << "x";
+    CameraClipInfo clip("clip.insv", startMs, startMs + 3000, nullptr, 1, 1);
+    std::list<CameraClipInfo *> clips{&clip};
+    const std::filesystem::path files[] = {dir / "50-INSTR-OVERLAYS/clip.insv.overlay.mov",
+                                           dir / "40-PILOTS/clip.insv.pilot.mov"};
+
+    class Stoppable : public IProgressListener {
+    public:
+        void progress(const std::string &, int) override {}
+        bool stopRequested() override { return stop; }
+        bool stop = false;
+    } listener;
+    const std::string movieDir = dir.string();
+    std::list<RaceData *> raceList;
+    auto run = [&](int64_t offsetMs) {
+        MovieProducer producer(movieDir, "./data/polars-arkana.csv", iiVector, raceList, listener);
+        producer.setCameraUtcOffsetMs(offsetMs);
+        producer.makeOverlaysForAllClips(clips);
+        producer.makePilotClips(clips);
+        return producer.isCurrent(files[0]) && producer.isCurrent(files[1]);
+    };
+    // A file that is made again loses the mark put on it
+    auto mark = [&] { for (const auto &f : files) std::ofstream(f) << "marked"; };
+    auto marked = [&](const std::filesystem::path &f) { return std::filesystem::file_size(f) == 6; };
+
+    EXPECT_TRUE(run(1000));
+    mark();
+    EXPECT_TRUE(run(1000));   // The same sync: reused
+    for (const auto &f : files) EXPECT_TRUE(marked(f)) << f;
+
+    listener.stop = true;     // Cancelled: the old files stay, and are still known to be old
+    EXPECT_FALSE(run(2000));
+    for (const auto &f : files) EXPECT_TRUE(marked(f)) << f;
+    listener.stop = false;
+
+    EXPECT_TRUE(run(2000));   // Another sync
+    for (const auto &f : files) EXPECT_FALSE(marked(f)) << f;
+
+    mark();                   // Made before the sync was recorded
+    for (const auto &f : files) std::filesystem::remove(f.string() + ".sailvue.json");
+    EXPECT_TRUE(run(2000));
+    for (const auto &f : files) EXPECT_FALSE(marked(f)) << f;
+
+    for (const auto &f : files)   // Only the file and its record, no parts
+        EXPECT_EQ(std::distance(std::filesystem::directory_iterator(f.parent_path()), {}), 2);
+    std::filesystem::remove_all(dir);
+}

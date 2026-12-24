@@ -3,6 +3,7 @@
 
 #include "navcomputer/Polars.h"
 
+#include <filesystem>
 #include <list>
 #include <utility>
 
@@ -44,7 +45,14 @@ public:
     // Overlay frames of a clip: one epoch per second of video, at clip start + offset + k seconds
     [[nodiscard]] std::vector<InstrumentInput> clipEpochs(const CameraClipInfo *clip) const;
 
+    // The overlay or pilot clip is there, and its record says it was made with this camera sync. Without a record it is
+    // made again: it may have another sync, or be cut short by a cancelled export.
+    [[nodiscard]] bool isCurrent(const std::filesystem::path &file) const;
+
 private:
+    static std::filesystem::path partPath(const std::filesystem::path &file);
+    // Puts the encoded part in the place of the file, with its record
+    [[nodiscard]] bool finishFile(const std::filesystem::path &file) const;
 
     int64_t m_cameraUtcOffsetMs = 0;
     bool m_stopRequested = false;
