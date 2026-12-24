@@ -307,10 +307,53 @@ $._PPP_={
 		return $._PPP_.findTrackItem(track, item, t);
 	},
 
+	// A time in the sequence as its nearest frame: seconds, and the timecode the razor takes
+	frameTime : function (seq, sec) {
+		var frameTicks = Number(seq.timebase), frame = Math.round(sec / (frameTicks / 254016000000)), time = new Time();
+		time.ticks = String(frame * frameTicks);
+		return {sec: frame * frameTicks / 254016000000, text: time.getFormatted(seq.getSettings().videoFrameRate, seq.videoDisplayFormat)};
+	},
+
+	// Places the span [inSec, outSec) of an overlay or pilot clip on the video track at t, up to end, and cuts it at the
+	// times "splits". These clips have a frame a second, and Premiere takes only whole seconds of them: so whole seconds
+	// that cover the span are placed, in step with the camera, and what is too much is cut off. Returns false if it was not.
+	placeSlowPiece : function (seq, trackIndex, item, inSec, outSec, t, end, splits) {
+		var track = seq.videoTracks[trackIndex], frameSec = Number(seq.timebase) / 254016000000, i;
+		function at(sec) { return $._PPP_.frameTime(seq, sec); }
+		var from = Math.floor(inSec + 0.001), head = at(t - Math.max(0, inSec - from)).sec;
+		var to = Math.ceil(outSec + 2 * frameSec);
+		for (i = 0; i < track.clips.numItems; i++) {
+			// Another clip would lose its end
+			if (track.clips[i].start.seconds < t - frameSec / 2 && track.clips[i].end.seconds > head + frameSec / 2) {
+				$._PPP_.placePiece(track, item, inSec, outSec, t);
+				return false;
+			}
+		}
+		$._PPP_.placePiece(track, item, from, to, head);
+		var cuts = [t].concat(splits, [end]), qeTrack = qe.project.getActiveSequence().getVideoTrackAt(trackIndex);
+		for (var c = 0; c < cuts.length; c++) {
+			var cut = at(cuts[c]);
+			for (i = 0; i < track.clips.numItems; i++) {
+				if (cut.sec > track.clips[i].start.seconds + frameSec / 2 && cut.sec < track.clips[i].end.seconds - frameSec / 2) {
+					qeTrack.razor(cut.text, true, true);
+					break;
+				}
+			}
+		}
+		var exact = true;
+		for (i = track.clips.numItems - 1; i >= 0; i--) {
+			var clip = track.clips[i], a = clip.start.seconds, b = clip.end.seconds;
+			if (b < head + frameSec / 2) { continue; }   // From before
+			if (b < t + frameSec / 2 || a > end - frameSec / 2) { clip.remove(false, false); }
+			else if (a < t - frameSec / 2 || b > end + frameSec / 2) { exact = false; }
+		}
+		return exact;
+	},
+
 	// The first cut of manifest version 2: the pieces of "cut" one after another from t. Race pieces are spans
 	// of race.mov, on the maps track; camera pieces are spans of a camera clip on V1, with the same span of its
 	// overlay and pilot clip. Returns where the cut ends.
-	buildRaceCut : function (manifest, v1, mapsTrack, overlayTrack, pilotTrack, insvBin, pilotBin, overlayBin, t, warn) {
+	buildRaceCut : function (manifest, seq, v1, mapsTrack, overlayTrack, pilotTrack, insvBin, pilotBin, overlayBin, t, warn) {
 		var raceBin = $._PPP_.getOrCreateBinByPath('10-FOOTAGE/35-RACE');
 		var raceItem = $._PPP_.getOrImportItem(manifest.race, raceBin);
 		if (!raceItem) { warn('Cannot import ' + manifest.race); }
@@ -346,9 +389,26 @@ $._PPP_={
 			return it;
 		}
 
+		// Camera pieces that follow each other in one clip: their overlay is placed once, and cut between them
+		var run = null, inexact = 0;
+		function placeRun() {
+			if (!run) { return; }
+			var tracks = [[overlayTrack, run.items.overlay], [pilotTrack, run.items.pilot]];
+			for (var k = 0; k < tracks.length; k++) {
+				if (!tracks[k][1]) { continue; }
+				for (var n = 0; n < seq.videoTracks.numTracks; n++) {
+					if (seq.videoTracks[n].name !== tracks[k][0].name) { continue; }
+					if (!$._PPP_.placeSlowPiece(seq, n, tracks[k][1], run.inMs / 1000, run.outMs / 1000, run.t, run.end, run.splits)) { inexact++; }
+					break;
+				}
+			}
+			run = null;
+		}
+
 		for (var i = 0; i < manifest.cut.length; i++) {
 			var piece = manifest.cut[i];
 			if (piece.race) {
+				placeRun();
 				if (!raceItem) { continue; }
 				var raceTi = $._PPP_.placePiece(mapsTrack, raceItem, piece.race.inSec, piece.race.outSec, t);
 				if (raceTi) { t = raceTi.end.seconds; }
@@ -366,10 +426,17 @@ $._PPP_={
 			// Re-read the track item after the QE change, then take its real end
 			v1Item = $._PPP_.findTrackItem(v1, it.insv, t);
 			var next = v1Item ? v1Item.end.seconds : t + (outSec - inSec);
-			if (it.overlay) { $._PPP_.placePiece(overlayTrack, it.overlay, inSec, outSec, t); }
-			if (it.pilot) { $._PPP_.placePiece(pilotTrack, it.pilot, inSec, outSec, t); }
+			if (run && run.clip === cam.clip && run.outMs === cam.inMs) { run.splits.push(t); }
+			else {
+				placeRun();
+				run = {clip: cam.clip, items: it, inMs: cam.inMs, t: t, splits: []};
+			}
+			run.outMs = cam.outMs;
+			run.end = next;
 			t = next;
 		}
+		placeRun();
+		if (inexact) { warn(inexact + ' overlays or pilot clips could not be trimmed to the frame: they may be up to a second off'); }
 		return t;
 	},
 
@@ -451,14 +518,8 @@ $._PPP_={
 	// Cuts the clips of all tracks but the voices at these times. Only QE has a razor. It is not supported by Adobe, has
 	// failed without an error in some versions, and unlinks picture and sound: so the clips are counted, and linked again.
 	cutFootageAt : function (seq, cuts, warn) {
-		var frameTicks = Number(seq.timebase), rate = seq.getSettings().videoFrameRate;
-		var frameSec = frameTicks / 254016000000, times = [], c;
-		for (c = 0; c < cuts.length; c++) {
-			var time = new Time();
-			var frame = Math.round(cuts[c] / frameSec);
-			time.ticks = String(frame * frameTicks);
-			times.push({sec: frame * frameSec, text: time.getFormatted(rate, seq.videoDisplayFormat)});
-		}
+		var frameSec = Number(seq.timebase) / 254016000000, times = [], c;
+		for (c = 0; c < cuts.length; c++) { times.push($._PPP_.frameTime(seq, cuts[c])); }
 		var qeSeq = qe.project.getActiveSequence();
 		var wanted = 0, made = 0;
 		function cutTrack(track, qeTrack) {
@@ -640,7 +701,7 @@ $._PPP_={
 				} else { warn('Cannot import ' + manifest.route); }
 			}
 			if (manifest.cut && manifest.cut.length && manifest.race) {
-				t = $._PPP_.buildRaceCut(manifest, v1, mapsTrack, overlayTrack, pilotTrack, insvBin, pilotBin, overlayBin, t, warn);
+				t = $._PPP_.buildRaceCut(manifest, seq, v1, mapsTrack, overlayTrack, pilotTrack, insvBin, pilotBin, overlayBin, t, warn);
 				return finish();
 			}
 			// Race animation, if sailvue made one: on V1 after the route animation

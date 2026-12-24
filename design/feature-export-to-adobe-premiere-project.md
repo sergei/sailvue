@@ -131,7 +131,7 @@ Why the work is split this way:
 - `cut` (version 2, only with a race animation): the pieces of V1 in timeline order, placed back to back after the route animation. The race animation goes in leg by leg, each leg before its camera footage; see `feature-race-animation.md`.
   - `race`: a span of `race.mov`, in seconds. `marker` names the leg by where it begins; the panel puts it on `race.mov` as a clip marker over that span, so it shows on the piece.
   - `camera`: a span of `clips[clip]`, in milliseconds from its start; the overlay and pilot clip get the same span on their tracks. The camera pieces of a clip follow each other and cover it whole.
-  - The panel places a piece through the project item's in and out points, cleared again afterwards. Markers stay on the overlay and pilot project items as before.
+  - The panel places a piece through the project item's in and out points, cleared again afterwards. Overlays and pilot clips (1 fps, of which Premiere takes only whole seconds) are placed in whole seconds that cover the span, in step with the camera, and razored to it (`placeSlowPiece`); before, they left gaps of up to a second and lagged as much. Markers stay on the overlay and pilot project items as before.
 - The panel reads versions 1 and 2. Version 1 has no `race` and no `cut`.
 
 - `route` is `null` if the project has no route, or the route animation couldn't be made. Panels older than this field ignore it.

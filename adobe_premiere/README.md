@@ -26,6 +26,8 @@ recap, then the live footage carries on from there. A mark rounding is seen live
   - the end of the Finish chapter (the chapter of type Finish): the final map goes there, and any footage after the finish after it. Without one, the final map goes after the
     last clip.
   No camera footage is dropped; trim it by hand.
+- The overlays and pilot clips have one frame a second, and Premiere takes only whole seconds of them. The panel
+  places whole seconds in step with the camera and cuts off what is too much. It warns if Premiere didn't cut them.
 - Each map shows the race from where the previous one ended (the gun for the first, the end of the rounding
   after a rounding) to its cut; the final map runs to the end of `race.mov`. `race.mov` before the gun is left
   out.
