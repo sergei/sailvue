@@ -103,7 +103,7 @@ private:
                     const std::list<CameraClipInfo *> &clips, int cameraUtcOffsetMs, const QString &projectName,
                     qint64 raceStartIdx, qint64 raceEndIdx, const QJsonObject &route, const QJsonObject &raceJob,
                     const QString &raceInfoUrl, const std::optional<std::string> &routeClip,
-                    const std::optional<std::string> &raceClip, const QJsonObject &extra,
+                    const std::optional<std::string> &raceClip, const QJsonObject &extra, bool overlaysMade,
                     std::vector<std::string> &warnings);
     // The first cut with the race animation leg by leg between the start and our mark roundings
     std::vector<CutEntry> raceCut(const QJsonObject &raceJob, const std::list<Chapter *> &chapters,

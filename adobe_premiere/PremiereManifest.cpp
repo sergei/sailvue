@@ -50,7 +50,8 @@ std::vector<ManifestClip> PremiereManifest::build(const std::list<Chapter *> &ch
                                                   const std::list<CameraClipInfo *> &cameraClips,
                                                   const fs::path &produceFolder,
                                                   int64_t timeAdjustmentMs,
-                                                  std::vector<std::string> *warnings) {
+                                                  std::vector<std::string> *warnings,
+                                                  bool overlaysMade) {
     auto warn = [warnings](const std::string &msg) {
         if (warnings) warnings->push_back(msg);
     };
@@ -77,8 +78,8 @@ std::vector<ManifestClip> PremiereManifest::build(const std::list<Chapter *> &ch
         mc.durationMs = clip->getClipEndUtcMs() - clip->getClipStartUtcMs();
         mc.overlay = existingOrNull(overlayPath(produceFolder, clip->getFileName()));
         mc.pilot = existingOrNull(pilotPath(produceFolder, clip->getFileName()));
-        if (!mc.overlay) warn("No overlay for " + clip->getFileName());
-        if (!mc.pilot) warn("No pilot clip for " + clip->getFileName());
+        if (!mc.overlay && overlaysMade) warn("No overlay for " + clip->getFileName());
+        if (!mc.pilot && overlaysMade) warn("No pilot clip for " + clip->getFileName());
         result.push_back(mc);
     }
 

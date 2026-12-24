@@ -211,7 +211,7 @@ void Worker::exportPremiere(const QString &moviePathUrl, const QString &prprojUr
     QJsonObject extra;
     if (!voiceover.isEmpty()) extra["voiceover"] = voiceover;
     const size_t clipCount = writeCut(prprojFile, moviePath, clips, cameraUtcOffsetMs, projectName, raceStartIdx,
-                                      raceEndIdx, route, raceJob, raceInfoUrl, routeClip, raceClip, extra, warnings);
+                                      raceEndIdx, route, raceJob, raceInfoUrl, routeClip, raceClip, extra, true, warnings);
     std::filesystem::copy_file(templateFile, prprojFile);
     message = QString("Created %1 with %2 clips%3.\nOpen it in Premiere Pro and click 'Build First Cut from sailvue' in SailvuePanel.")
         .arg(QString::fromStdString(prprojFile.string())).arg(clipCount)
@@ -255,7 +255,7 @@ void Worker::planCut(const QString &planFile, const QString &moviePathUrl, int c
   try {
     std::filesystem::remove(RaceFacts::pathFor(stem));   // Never those of an earlier plan
     writeCut(stem, moviePath, clips, cameraUtcOffsetMs, projectName, raceStartIdx, raceEndIdx, route, raceJob,
-             raceInfoUrl, routeClip, raceClip, extra, warnings);
+             raceInfoUrl, routeClip, raceClip, extra, false, warnings);
     if (!std::filesystem::exists(RaceFacts::pathFor(stem)))
       error = "The cut was not planned: " + QString::fromStdString(warnings.back());
   } catch (const std::exception &e) {
@@ -271,7 +271,7 @@ size_t Worker::writeCut(const std::filesystem::path &prprojFile, const std::file
                         const std::list<CameraClipInfo *> &clips, int cameraUtcOffsetMs, const QString &projectName,
                         qint64 raceStartIdx, qint64 raceEndIdx, const QJsonObject &route, const QJsonObject &raceJob,
                         const QString &raceInfoUrl, const std::optional<std::string> &routeClip,
-                        const std::optional<std::string> &raceClip, const QJsonObject &extra,
+                        const std::optional<std::string> &raceClip, const QJsonObject &extra, bool overlaysMade,
                         std::vector<std::string> &warnings) {
   std::filesystem::create_directories(prprojFile.parent_path());
 
@@ -288,7 +288,7 @@ size_t Worker::writeCut(const std::filesystem::path &prprojFile, const std::file
   }
 
   auto manifestClips = PremiereManifest::build(chapters, m_rInstrDataVector, clips, produceFolder,
-                                               cameraUtcOffsetMs, &warnings);
+                                               cameraUtcOffsetMs, &warnings, overlaysMade);
 
   // The race animation in pieces between our mark roundings, the camera clips split around them
   std::vector<CutEntry> cut;

@@ -53,12 +53,15 @@ public:
     // Chapters spanning several clips are split into one marker per clip ("name (n/N)");
     // parts that fall in gaps between clips are dropped.
     // timeAdjustmentMs is subtracted from instrument UTC to get camera UTC.
+    // overlaysMade: false for the plan of a narration, before the export makes the overlays and the pilot clips: then
+    // it is no news that they are missing.
     static std::vector<ManifestClip> build(const std::list<Chapter *> &chapters,
                                            const std::vector<InstrumentInput> &instrDataVector,
                                            const std::list<CameraClipInfo *> &cameraClips,
                                            const std::filesystem::path &produceFolder,
                                            int64_t timeAdjustmentMs,
-                                           std::vector<std::string> *warnings = nullptr);
+                                           std::vector<std::string> *warnings = nullptr,
+                                           bool overlaysMade = true);
 
     // routeClip: the route animation, placed before the camera clips; null if there is none
     // raceClip: the race animation; null if there is none

@@ -1,4 +1,5 @@
 #include <gtest/gtest.h>
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <QFile>
@@ -70,7 +71,18 @@ TEST_F(PremiereManifestTest, ClipsSortedAndMissingSkipped) {
     EXPECT_TRUE(clips[0].pilot.has_value());
     EXPECT_EQ(fs::path(clips[1].path).filename(), "VID_B_00_002.insv");
     EXPECT_TRUE(clips[1].overlay.has_value());
-    EXPECT_FALSE(warnings.empty());
+    auto has = [&warnings](const std::string &text) {
+        return std::any_of(warnings.begin(), warnings.end(), [&](const auto &w) { return w.find(text) != std::string::npos; });
+    };
+    EXPECT_TRUE(has("missing.insv"));
+    EXPECT_TRUE(has("No overlay for"));
+
+    // The plan of a narration comes before the overlays are made
+    warnings.clear();
+    PremiereManifest::build(m_chapters, m_instr, m_clips, m_dir, 0, &warnings, false);
+    EXPECT_TRUE(has("missing.insv"));
+    EXPECT_FALSE(has("No overlay for"));
+    EXPECT_FALSE(has("No pilot clip for"));
 }
 
 TEST_F(PremiereManifestTest, ChapterInsideOneClipKeepsNameAndMs) {
