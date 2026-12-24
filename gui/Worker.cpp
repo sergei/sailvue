@@ -206,6 +206,11 @@ void Worker::exportPremiere(const QString &moviePathUrl, const QString &prprojUr
     }
   }
 
+  if (stopRequested()) {   // No project with overlays or maps missing
+    emit exportPremiereFinished(moviePathUrl, "Export cancelled");
+    return;
+  }
+
   QString message, madeManifest;
   try {
     QJsonObject extra;

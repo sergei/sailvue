@@ -209,8 +209,11 @@ RaceTreeModel::RaceTreeModel(QObject *parent)
 }
 
 RaceTreeModel::~RaceTreeModel() {
-    workerThread.quit();
-    workerThread.wait();
+    emit stop();   // A job under way: else the app stays until it is done
+    // A job that handles events to see if it is stopped takes the wake-up of quit() too, and the thread sleeps on
+    do {
+        workerThread.quit();
+    } while ( !workerThread.wait(200) );
 
     delete rootItem;
 }

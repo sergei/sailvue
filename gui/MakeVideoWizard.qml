@@ -105,10 +105,9 @@ ApplicationWindow {
             chaptersPage.refresh()
     }
 
+    // Quitting asks this window too, also when it is hidden: a refusal then leaves the app running with no window
     onClosing: function (close) {
-        close.accepted = false
-        if ( !working )
-            finishPage()
+        close.accepted = !visible || (!working && finishPage())
     }
 
     // The user goes on working in the main window
