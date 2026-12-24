@@ -14,29 +14,53 @@
 * written permission of Adobe. 
 **************************************************************************/
 -->
-<html>
-<title>SailvuePanel</title>
+<html lang="en">
 <head>
 	<meta charset="utf-8">
-	<script src="./ext.js"></script>
+	<title>SailvuePanel</title>
 	<script src="./lib/CSInterface.js"></script>
-	<link id="ppstyle" href="css/style.css" rel="stylesheet" type="text/css">
-	<script>
-		function seconds(id) { return Math.max(0, parseFloat(document.getElementById(id).value) || 0); }
-	</script>
+	<script src="./ext.js"></script>
+	<link href="css/style.css" rel="stylesheet" type="text/css">
 </head>
 
-<body onLoad="onLoaded()">
-	<a href="javascript:history.go(0)">Refresh panel</a>
+<body onload="onLoaded()">
+	<main>
+		<section>
+			<h1>First and second cut</h1>
+			<p>Builds both sequences in the open project from its sailvue export.</p>
+			<div class="field">
+				<label for="pause_LINES">Pause between lines</label>
+				<span class="number"><input type="number" id="pause_LINES" value="2" min="0" step="0.5"> s</span>
+				<p>The least time between two lines that aren't joined.</p>
+			</div>
+			<div class="field">
+				<label for="pause_KEEP">Shorten pauses over</label>
+				<span class="number"><input type="number" id="pause_KEEP" value="2" min="0" step="0.5"> s</span>
+				<p>Second cut only. Chapters stay whole.</p>
+			</div>
+			<button class="primary" id="btn_FIRST_CUT">Build First Cut</button>
+		</section>
 
-	<div>
-		<h2>Sailvue</h2>
-		<button class="controlBg textStyle" id="btn_FIRST_CUT" onClick="evalScript('$._PPP_.buildFirstCutInActiveProject({pauseSec: ' + seconds('pause_LINES') + ', keepPauseSec: ' + seconds('pause_KEEP') + '})')">Build First Cut</button>
-		<label class="textStyle">Pause between lines at least <input type="number" id="pause_LINES" value="2" min="0" step="0.5"> s</label>
-		<label class="textStyle">Second cut: shorten pauses over <input type="number" id="pause_KEEP" value="2" min="0" step="0.5"> s</label>
-		<button class="controlBg textStyle" id="btn_VOICEOVER" onClick="evalScript('$._PPP_.insertSailVueVoiceOver()')">Insert Voiceover</button>
-		<button class="controlBg textStyle" id="btn_SELECT_MAP" onClick="evalScript('$._PPP_.selectMapWithVoiceover()')">Select map with voiceover</button>
-		<button class="controlBg textStyle" id="btn_MARKERS_TXT" onClick="evalScript('$._PPP_.exportSequenceMarkersTxt()')">Export sequence markers (.txt)</button>
-	</div>
+		<section>
+			<h1>Tools</h1>
+			<div class="tool">
+				<button id="btn_SELECT_MAP">Select map with voiceover</button>
+				<p>Select a map clip first. Adds the lines that start on it.</p>
+			</div>
+			<div class="tool">
+				<button id="btn_VOICEOVER">Insert Voiceover</button>
+				<p>Select the bin 60-VOICEOVER, or one in it, first.</p>
+			</div>
+			<div class="tool">
+				<button id="btn_MARKERS_TXT">Export sequence markers</button>
+				<p>Saves the open sequence's markers as a text file.</p>
+			</div>
+		</section>
+	</main>
+
+	<footer>
+		<span id="status" role="status"></span>
+		<button class="link" id="btn_RELOAD" title="Loads the panel again, after its files have changed">Reload panel</button>
+	</footer>
 </body>
 </html>

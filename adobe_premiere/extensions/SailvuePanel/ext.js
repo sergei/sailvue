@@ -5,6 +5,8 @@ function onLoaded () {
 	var csInterface = new CSInterface();
 
 	loadJSX();
+	setUpSettings();
+	setUpButtons();
 
 	updateThemeWithAppSkinInfo(csInterface.hostEnvironment.appSkinInfo);
 
@@ -15,101 +17,71 @@ function onLoaded () {
 	csInterface.evalScript("$._PPP_.silenceSampleEventHandlers()");
 }
 
-/**
- * Update the theme with the AppSkinInfo retrieved from the host product.
- */
-
+// Takes the panel's background from Premiere; css/style.css has the colours that go with a dark or a light one
 function updateThemeWithAppSkinInfo(appSkinInfo) {
-
-	//Update the background color of the panel
-
-	var panelBackgroundColor = appSkinInfo.panelBackgroundColor.color;
-	document.body.bgColor 	= toHex(panelBackgroundColor);
-
-	var styleId 			= "ppstyle";
-	var gradientBg			= "background-image: -webkit-linear-gradient(top, " + toHex(panelBackgroundColor, 40) + " , " + toHex(panelBackgroundColor, 10) + ");";
-	var gradientDisabledBg	= "background-image: -webkit-linear-gradient(top, " + toHex(panelBackgroundColor, 15) + " , " + toHex(panelBackgroundColor, 5) + ");";
-	var boxShadow			= "-webkit-box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 1px 1px rgba(0, 0, 0, 0.2);";
-	var boxActiveShadow		= "-webkit-box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.6);";
-
-	var isPanelThemeLight	= panelBackgroundColor.red > 50; // choose your own sweet spot
-	var fontColor, disabledFontColor, borderColor, inputBackgroundColor, gradientHighlightBg;
-
-	if(isPanelThemeLight) {
-		fontColor				= "#000000;";
-		disabledFontColor		= "color:" + toHex(panelBackgroundColor, -70) + ";";
-		borderColor				= "border-color: " + toHex(panelBackgroundColor, -90) + ";";
-		inputBackgroundColor	= toHex(panelBackgroundColor, 54) + ";";
-		gradientHighlightBg		= "background-image: -webkit-linear-gradient(top, " + toHex(panelBackgroundColor, -40) + " , " + toHex(panelBackgroundColor,-50) + ");";
-	} else {
-		fontColor				= "#ffffff;";
-		disabledFontColor		= "color:" + toHex(panelBackgroundColor, 100) + ";";
-		borderColor				= "border-color: " + toHex(panelBackgroundColor, -45) + ";";
-		inputBackgroundColor	= toHex(panelBackgroundColor, -20) + ";";
-		gradientHighlightBg		= "background-image: -webkit-linear-gradient(top, " + toHex(panelBackgroundColor, -20) + " , " + toHex(panelBackgroundColor, -30) + ");";
-	}
-	
-	//Update the default text style with pp values
-
-	addRule(styleId, ".default", "font-size:" + appSkinInfo.baseFontSize + "px" + "; color:" + fontColor + "; background-color:" + toHex(panelBackgroundColor) + ";");
-	addRule(styleId, "button, select, input[type=text], input[type=button], input[type=submit]", borderColor);	   
-	addRule(styleId, "p", "color:" + fontColor + ";");	  
-	addRule(styleId, "h1", "color:" + fontColor + ";");	  
-	addRule(styleId, "h2", "color:" + fontColor + ";");	  
-	addRule(styleId, "button", "font-family: " + appSkinInfo.baseFontFamily + ", Arial, sans-serif;");	  
-	addRule(styleId, "button", "color:" + fontColor + ";");	   
-	addRule(styleId, "button", "font-size:" + (1.2 * appSkinInfo.baseFontSize) + "px;");	
-	addRule(styleId, "button, select, input[type=button], input[type=submit]", gradientBg);	
-	addRule(styleId, "button, select, input[type=button], input[type=submit]", boxShadow);
-	addRule(styleId, "button:enabled:active, input[type=button]:enabled:active, input[type=submit]:enabled:active", gradientHighlightBg);
-	addRule(styleId, "button:enabled:active, input[type=button]:enabled:active, input[type=submit]:enabled:active", boxActiveShadow);
-	addRule(styleId, "[disabled]", gradientDisabledBg);
-	addRule(styleId, "[disabled]", disabledFontColor);
-	addRule(styleId, "input[type=text]", "padding:1px 3px;");
-	addRule(styleId, "input[type=text]", "background-color: " + inputBackgroundColor + ";");
-	addRule(styleId, "input[type=text]:focus", "background-color: #ffffff;");
-	addRule(styleId, "input[type=text]:focus", "color: #000000;");
+	var color = appSkinInfo.panelBackgroundColor.color;
+	var root = document.documentElement;
+	root.style.setProperty("--background", "rgb(" + [color.red, color.green, color.blue].map(Math.round).join(",") + ")");
+	root.classList.toggle("light", color.red > 127);
 }
 
-function addRule(stylesheetId, selector, rule) {
-	var stylesheet = document.getElementById(stylesheetId);
-	if (stylesheet) {
-		stylesheet = stylesheet.sheet;
-		if( stylesheet.addRule ) {
-			stylesheet.addRule(selector, rule);
-		} else if( stylesheet.insertRule ) {
-			stylesheet.insertRule(selector + " { " + rule + " }", stylesheet.cssRules.length);
-		}
-	}
+// The settings, sec, and what each is until it is changed
+var SETTINGS = {pause_LINES: 2, pause_KEEP: 2};
+
+function setting(id) {
+	var value = parseFloat(document.getElementById(id).value);
+	return isNaN(value) || value < 0 ? SETTINGS[id] : value;
 }
 
-function reverseColor(color, delta) {
-	return toHex({red:Math.abs(255-color.red), green:Math.abs(255-color.green), blue:Math.abs(255-color.blue)}, delta);
+// Shows the settings of the last time, and keeps them when they change
+function setUpSettings() {
+	Object.keys(SETTINGS).forEach(function (id) {
+		var field = document.getElementById(id);
+		var saved = null;
+		try { saved = localStorage.getItem(id); } catch (e) { /* No storage: the defaults every time */ }
+		field.value = saved === null ? SETTINGS[id] : saved;
+		field.value = setting(id);
+		field.addEventListener("change", function () {
+			field.value = setting(id);
+			try { localStorage.setItem(id, field.value); } catch (e) { /* As above */ }
+		});
+	});
 }
 
-/**
- * Convert the Color object to string in hexadecimal format;
- */
-
-function computeValue(value, delta) {
-	var computedValue = !isNaN(delta) ? value + delta : value;
-	if (computedValue < 0) {
-		computedValue = 0;
-	} else if (computedValue > 255) {
-		computedValue = 255;
-	}
-
-	computedValue = Math.round(computedValue).toString(16);
-	return computedValue.length == 1 ? "0" + computedValue : computedValue;
+function showStatus(text, isError) {
+	var status = document.getElementById("status");
+	status.textContent = text;
+	status.className = isError ? "error" : "";
 }
 
-function toHex(color, delta) {
+// Runs a script of the panel for a button. Nothing else can be started meanwhile; the scripts tell their results
+// themselves, in a message or in Premiere's Events panel.
+function onButton(id, busyText, script) {
+	document.getElementById(id).addEventListener("click", function () {
+		var controls = document.querySelectorAll("main button, main input, #btn_RELOAD");
+		function enable(on) { controls.forEach(function (c) { c.disabled = !on; }); }
+		enable(false);
+		showStatus(busyText);
+		// Let the panel show it: Premiere is busy until the script ends
+		setTimeout(function () {
+			evalScript(script(), function (result) {
+				enable(true);
+				var failed = result === "EvalScript error.";
+				showStatus(failed ? "The script failed. Reload the panel and try again." : "", failed);
+			});
+		}, 50);
+	});
+}
 
-	var hex = "";
-	if (color) {
-		hex = computeValue(color.red, delta) + computeValue(color.green, delta) + computeValue(color.blue, delta);
-	}
-	return "#" + hex;
+function setUpButtons() {
+	onButton("btn_FIRST_CUT", "Building the cuts\u2026", function () {
+		return "$._PPP_.buildFirstCutInActiveProject({pauseSec: " + setting("pause_LINES") +
+			", keepPauseSec: " + setting("pause_KEEP") + "})";
+	});
+	onButton("btn_SELECT_MAP", "Selecting\u2026", function () { return "$._PPP_.selectMapWithVoiceover()"; });
+	onButton("btn_VOICEOVER", "Inserting the voices\u2026", function () { return "$._PPP_.insertSailVueVoiceOver()"; });
+	onButton("btn_MARKERS_TXT", "Exporting\u2026", function () { return "$._PPP_.exportSequenceMarkersTxt()"; });
+	document.getElementById("btn_RELOAD").addEventListener("click", function () { location.reload(); });
 }
 
 function onAppThemeColorChanged(event) {
