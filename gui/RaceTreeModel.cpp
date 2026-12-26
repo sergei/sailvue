@@ -18,6 +18,8 @@
 #include "Worker.h"
 #include "navcomputer/NavStats.h"
 #include "navcomputer/AutoChapters.h"
+#include "navcomputer/ToneDetector.h"
+#include "ffmpeg/AudioReader.h"
 #include "navcomputer/TimeDeltaComputer.h"
 
 TreeItem::TreeItem(RaceData *pRaceData, Chapter *pChapter, TreeItem *parent)
@@ -348,7 +350,35 @@ QVariant RaceTreeModel::headerData(int section, Qt::Orientation orientation,
     return {};
 }
 
+void RaceTreeModel::applyCameraSync() {
+    const bool available = std::any_of(m_CameraClipsList.begin(), m_CameraClipsList.end(),
+                                       [](const CameraClipInfo *clip) { return clip->gyroOffsetMs.has_value(); });
+    const bool on = available && Project::gyroSyncWanted();
+    Project::setGyroSynced(on);
+    for ( auto clip : m_CameraClipsList )
+        clip->setShiftMs(on ? clip->gyroOffsetMs.value_or(Project::manualCameraUtcOffset()) : 0);
+    emit cameraUtcOffsetMsChanged();
+}
+
+void RaceTreeModel::setGyroSync(bool on) {
+    Project::setGyroSyncWanted(on);
+    applyCameraSync();
+}
+
+QVariantMap RaceTreeModel::gyroSync() const {
+    const auto clips = m_CameraClipsList.size();
+    const auto matched = std::count_if(m_CameraClipsList.begin(), m_CameraClipsList.end(),
+                                       [](const CameraClipInfo *clip) { return clip->gyroOffsetMs.has_value(); });
+    QString message;
+    if ( clips == 0 ) message = "";
+    else if ( matched == 0 ) message = "The camera's gyro did not match the compass";
+    else if ( size_t(matched) == clips ) message = QString("All %1 clips matched the compass").arg(clips);
+    else message = QString("%1 of %2 clips matched the compass, the others have the offset set by hand").arg(matched).arg(clips);
+    return {{"available", matched > 0}, {"on", Project::gyroSynced()}, {"message", message}};
+}
+
 void RaceTreeModel::handleNewInstrDataVector() {
+    applyCameraSync();
 
     // After the footage or logs changed: chapters of other data would point at the wrong moments
     if ( m_checkRacesAfterRead ){
@@ -1031,24 +1061,70 @@ QVariantMap RaceTreeModel::getInstrValues(qint64 idx) const {
     return values;
 }
 
-qint64 RaceTreeModel::gunUtcMs() const {
-    auto gunUtc = [this](const Chapter *chapter) -> qint64 {
-        if ( chapter->getChapterType() != ChapterTypes::START || chapter->getGunIdx() >= m_InstrDataVector.size() )
-            return -1;
-        return qint64(m_InstrDataVector[chapter->getGunIdx()].utc.getUnixTimeMs());
+Chapter *RaceTreeModel::gunChapter() const {
+    auto hasGun = [this](const Chapter *chapter) {
+        return chapter->getChapterType() == ChapterTypes::START && chapter->getGunIdx() < m_InstrDataVector.size();
     };
-
-    if ( const Chapter *selected = getSelectedChapter(); selected != nullptr ){
-        if ( qint64 utc = gunUtc(selected); utc >= 0 )
-            return utc;
-    }
+    if ( Chapter *selected = getSelectedChapter(); selected != nullptr && hasGun(selected) )
+        return selected;
     if ( m_pCurrentRace != nullptr ){
-        for ( const Chapter *chapter : m_pCurrentRace->getChapters() ){
-            if ( qint64 utc = gunUtc(chapter); utc >= 0 )
-                return utc;
+        for ( Chapter *chapter : m_pCurrentRace->getChapters() ){
+            if ( hasGun(chapter) ) return chapter;
         }
     }
+    return nullptr;
+}
+
+qint64 RaceTreeModel::gunUtcMs() const {
+    const Chapter *chapter = gunChapter();
+    return chapter == nullptr ? -1 : qint64(m_InstrDataVector[chapter->getGunIdx()].utc.getUnixTimeMs());
+}
+
+qint64 RaceTreeModel::heardGunUtcMs(qint64 nearUtcMs) const {
+    constexpr double REACH_SEC = 4, BEFORE_SEC = 2, AFTER_SEC = 2;   // Around the search: what a tone is told by
+    if ( !Project::gyroSynced() ) return -1;
+    const qint64 clipUtcMs = nearUtcMs - Project::cameraUtcOffset();
+    for ( const CameraClipInfo *clip : m_CameraClipsList ){
+        const auto from = qint64(clip->getClipStartUtcMs());
+        if ( !clip->gyroOffsetMs || clipUtcMs < from || clipUtcMs > qint64(clip->getClipEndUtcMs()) ) continue;
+        // The preview is the same recording in a smaller file
+        const std::string &file = clip->getPreviewFileName().empty() ? clip->getFileName() : clip->getPreviewFileName();
+        const double soundFrom = double(clipUtcMs - from) / 1000 - REACH_SEC - BEFORE_SEC;
+        const auto tones = ToneDetector::find(AudioReader::read(file, soundFrom, 2 * REACH_SEC + BEFORE_SEC + AFTER_SEC));
+        const ToneDetector::Tone *best = nullptr;
+        for ( const auto &tone : tones ){
+            if ( std::abs(tone.atSec - REACH_SEC - BEFORE_SEC) <= REACH_SEC && (best == nullptr || tone.score > best->score) )
+                best = &tone;
+        }
+        return best == nullptr ? -1 : from + qint64(std::llround((soundFrom + best->atSec) * 1000)) + Project::cameraUtcOffset();
+    }
     return -1;
+}
+
+QString RaceTreeModel::findGun() {
+    Chapter *chapter = gunChapter();
+    if ( chapter == nullptr ) return "Select a race with a Start chapter";
+    if ( !Project::gyroSynced() ) return "Sync by the camera's gyro first";
+    const qint64 was = gunUtcMs(), heard = heardGunUtcMs(was);
+    if ( heard < 0 ) return "No start signal heard within 4 s of the gun";
+    // The epoch nearest to it
+    auto it = std::lower_bound(m_InstrDataVector.begin(), m_InstrDataVector.end(), uint64_t(heard),
+                               [](const InstrumentInput &ii, uint64_t utc) { return ii.utc.getUnixTimeMs() < utc; });
+    if ( it == m_InstrDataVector.end() ||
+         (it != m_InstrDataVector.begin() && uint64_t(heard) - std::prev(it)->utc.getUnixTimeMs() < it->utc.getUnixTimeMs() - uint64_t(heard)) )
+        --it;
+    const auto idx = uint64_t(it - m_InstrDataVector.begin());
+    if ( idx < chapter->getStartIdx() || idx > chapter->getEndIdx() ) return "The signal heard is outside the Start chapter";
+    const QString time = getInstrValues(qint64(idx))["time"].toString();
+    if ( idx == chapter->getGunIdx() ) return "The gun is where it is heard, " + time;
+    chapter->SetGunIdx(idx);
+    chapter->setAuto(false);
+    m_project.raceDataChanged();
+    emit isDirtyChanged();
+    if ( chapter == getSelectedChapter() )   // The timeline shows it
+        emit chapterUpdated(chapter->getUuid(), QString::fromStdString(chapter->getName()), chapter->getChapterType(),
+                            chapter->getStartIdx(), chapter->getEndIdx(), chapter->getGunIdx());
+    return "The gun is now where it is heard, " + time;
 }
 
 void RaceTreeModel::exportToPremiere(const QString &produceFolder, const QString &prprojFile, bool withNarration) {
@@ -1630,7 +1706,18 @@ QString RaceTreeModel::autoChapters() {
         for ( TreeItem *item : items ) emit chapterDeleted(item->getChapter()->getUuid());
         qDeleteAll(items);
     }
-    auto result = AutoChapters::update(race, m_InstrDataVector, CourseEventsFinder::find(in),
+    CourseEvents events = CourseEventsFinder::find(in);
+    // The results and the timer are to the second at best; the signal in the video tells the rest
+    const qint64 heardGun = events.gunIsSignal ? heardGunUtcMs(events.gunUtcMs) : -1;
+    QString gunNote;
+    if ( heardGun >= 0 && in.gunUtcMs < 0 ){
+        events.gunUtcMs = heardGun;
+        events.gunFrom += ", to the signal heard in the video";
+    } else if ( heardGun >= 0 && std::abs(heardGun - in.gunUtcMs) > 150 ){
+        gunNote = QString("The start signal is heard %1 s %2 your gun: Sync > Find the gun moves it there")
+                .arg(double(std::abs(heardGun - in.gunUtcMs)) / 1000, 0, 'f', 1).arg(heardGun > in.gunUtcMs ? "after" : "before");
+    }
+    auto result = AutoChapters::update(race, m_InstrDataVector, events,
                                        havePolars ? &polars : nullptr, Project::surfParams());
     qDeleteAll(result.removed);
     if ( auto n = int(race.getChapters().size()); n > 0 ){
@@ -1648,6 +1735,7 @@ QString RaceTreeModel::autoChapters() {
 
     QStringList notes;
     for ( const auto &note : result.notes ) notes << QString::fromStdString(note);
+    if ( !gunNote.isEmpty() ) notes << gunNote;
     // The user's own chapters stay where they are when their mark moves
     const QStringList moved = Workflow::movedMarks(m_project.madeFrom("chapters"), inputs);
     for ( const Chapter *chapter : race.getChapters() ){

@@ -344,7 +344,7 @@ TEST(OverlaysTest, MadeAgainAfterAnotherSync) {
         producer.setCameraUtcOffsetMs(offsetMs);
         producer.makeOverlaysForAllClips(clips);
         producer.makePilotClips(clips);
-        return producer.isCurrent(files[0]) && producer.isCurrent(files[1]);
+        return producer.isCurrent(files[0], clip) && producer.isCurrent(files[1], clip);
     };
     // A file that is made again loses the mark put on it
     auto mark = [&] { for (const auto &f : files) std::ofstream(f) << "marked"; };
@@ -362,6 +362,14 @@ TEST(OverlaysTest, MadeAgainAfterAnotherSync) {
 
     EXPECT_TRUE(run(2000));   // Another sync
     for (const auto &f : files) EXPECT_FALSE(marked(f)) << f;
+
+    mark();                   // The gyro gives the clip another time: also another sync, unless it comes to the same
+    clip.setShiftMs(500);
+    EXPECT_TRUE(run(1500));
+    for (const auto &f : files) EXPECT_TRUE(marked(f)) << f;
+    EXPECT_TRUE(run(2000));
+    for (const auto &f : files) EXPECT_FALSE(marked(f)) << f;
+    clip.setShiftMs(0);
 
     mark();                   // Made before the sync was recorded
     for (const auto &f : files) std::filesystem::remove(f.string() + ".sailvue.json");

@@ -109,9 +109,11 @@ CourseEvents find(const CourseEventsInput &in) {
     if (in.gunUtcMs >= 0) {
         ev.gunUtcMs = in.gunUtcMs;
         ev.gunFrom = "your Start chapter";
+        ev.gunIsSignal = true;
     } else if (in.official.boatFound) {
         ev.gunUtcMs = in.official.startUtcMs;
         ev.gunFrom = "the race results";
+        ev.gunIsSignal = true;
     } else {
         const auto zeros = timerZeros(v, in.raceStartIdx, endIdx);
         if (haveCourse) {
@@ -129,9 +131,11 @@ CourseEvents find(const CourseEventsInput &in) {
                 if (int64_t t = latestBefore(in.official.fleetStarts, started); t >= 0) {
                     ev.gunUtcMs = t;
                     ev.gunFrom = "the last fleet start before ours in the race results";
+                    ev.gunIsSignal = true;
                 } else if (t = latestBefore(zeros, started); t >= 0) {
                     ev.gunUtcMs = t;
                     ev.gunFrom = "the race timer";
+                    ev.gunIsSignal = true;
                 } else {
                     ev.gunUtcMs = started;
                     ev.gunFrom = crossed >= 0 ? "when we crossed the line" : "when we left the start area";
@@ -140,6 +144,7 @@ CourseEvents find(const CourseEventsInput &in) {
         } else if (zeros.size() == 1) {
             ev.gunUtcMs = zeros.front();
             ev.gunFrom = "the race timer";
+            ev.gunIsSignal = true;
         }
     }
 

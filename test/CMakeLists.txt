@@ -24,6 +24,10 @@ add_executable (TestPolars
         ../navcomputer/RaceResults.cpp
         ../navcomputer/CourseEvents.cpp
         ../navcomputer/AutoChapters.cpp
+        ../navcomputer/GyroSync.cpp
+        ../navcomputer/ToneDetector.cpp
+        ../ffmpeg/AudioReader.cpp
+        ../Insta360/Insta360Gyro.cpp
         ../navcomputer/Chapter.cpp
         ../navcomputer/RaceData.cpp
         ../navcomputer/GpxRoute.cpp
@@ -87,6 +91,8 @@ add_executable (TestPolars
         test_surf_detector.cpp
         test_auto_chapters.cpp
         test_insta360.cpp
+        test_gyro_sync.cpp
+        test_tone_detector.cpp
         test_gpx_route.cpp
         test_route_animation.cpp
         test_race_tracks.cpp

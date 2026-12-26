@@ -285,27 +285,46 @@ double Project::twaOffset() {
     return twaOffset;
 }
 
-// The offset is read on every player position update, so keep it in memory once loaded.
-// Atomic because the worker thread reads it too.
-static std::atomic<int> s_cameraUtcOffsetMs{0};
-static std::atomic<bool> s_cameraUtcOffsetLoaded{false};
+// Read on every player position update, so kept in memory once loaded. Atomic because the worker thread reads them too.
+static std::atomic<int> s_cameraUtcOffsetMs{0}, s_gyroTrimMs{0};
+static std::atomic<bool> s_cameraUtcOffsetLoaded{false}, s_gyroSynced{false};
+
+static void loadCameraUtcOffset() {
+    if ( s_cameraUtcOffsetLoaded ) return;
+    QSettings settings;
+    s_cameraUtcOffsetMs = settings.value(SETTINGS_CAMERA_UTC_OFFSET_MS, 0).toInt();
+    s_gyroTrimMs = settings.value(SETTINGS_CAMERA_GYRO_TRIM_MS, 0).toInt();
+    s_cameraUtcOffsetLoaded = true;
+}
 
 void Project::setCameraUtcOffset(const int cameraUtcOffsetMs) {
+    loadCameraUtcOffset();
     QSettings settings;
-    settings.setValue(SETTINGS_CAMERA_UTC_OFFSET_MS, cameraUtcOffsetMs);
-    s_cameraUtcOffsetMs = cameraUtcOffsetMs;
-    s_cameraUtcOffsetLoaded = true;
+    settings.setValue(s_gyroSynced ? SETTINGS_CAMERA_GYRO_TRIM_MS : SETTINGS_CAMERA_UTC_OFFSET_MS, cameraUtcOffsetMs);
+    (s_gyroSynced ? s_gyroTrimMs : s_cameraUtcOffsetMs) = cameraUtcOffsetMs;
     std::cout << "Set Camera UTC offset to " << std::to_string(cameraUtcOffsetMs) << " ms" << std::endl;
 }
 
 int Project::cameraUtcOffset() {
-    if ( !s_cameraUtcOffsetLoaded ){
-        QSettings settings;
-        s_cameraUtcOffsetMs = settings.value(SETTINGS_CAMERA_UTC_OFFSET_MS, 0).toInt();
-        s_cameraUtcOffsetLoaded = true;
-        std::cout << "Use Camera UTC offset of " << s_cameraUtcOffsetMs << " ms" << std::endl;
-    }
+    loadCameraUtcOffset();
+    return s_gyroSynced ? s_gyroTrimMs : s_cameraUtcOffsetMs;
+}
+
+int Project::manualCameraUtcOffset() {
+    loadCameraUtcOffset();
     return s_cameraUtcOffsetMs;
+}
+
+void Project::setGyroSyncWanted(bool wanted) { QSettings().setValue(SETTINGS_CAMERA_GYRO_SYNC, wanted); }
+
+bool Project::gyroSyncWanted() { return QSettings().value(SETTINGS_CAMERA_GYRO_SYNC, true).toBool(); }
+
+void Project::setGyroSynced(bool synced) { s_gyroSynced = synced; }
+
+bool Project::gyroSynced() { return s_gyroSynced; }
+
+QJsonValue Project::cameraSyncKey() {
+    return s_gyroSynced ? QJsonValue(QString("gyro%1").arg(cameraUtcOffset(), 0, 10)) : QJsonValue(cameraUtcOffset());
 }
 
 

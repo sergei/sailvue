@@ -42,7 +42,7 @@ QJsonObject Workflow::inputs(const Project &project, RaceData *race, const std::
     in["startLine"] = route.startLine().toJson();
     in["ownName"] = text(tracks.ownName);
     in["raceInfo"] = project.raceInfoPath();
-    in["cameraOffset"] = Project::cameraUtcOffset();
+    in["cameraOffset"] = Project::cameraSyncKey();
 
     QJsonObject look = tracks.toJson();
     in["boats"] = look.take("boats");

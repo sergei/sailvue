@@ -1,6 +1,8 @@
 #ifndef SAILVUE_CAMERABASE_H
 #define SAILVUE_CAMERABASE_H
 
+#include <atomic>
+#include <optional>
 #include <string>
 #include "../InstrDataReader.h"
 #include "navcomputer/IProgressListener.h"
@@ -14,8 +16,13 @@ public:
                        m_width(w), m_height(h){
 
     }
-    [[nodiscard]] uint64_t getClipStartUtcMs() const { return m_ulClipStartUtcMs; }
-    [[nodiscard]] uint64_t getClipEndUtcMs() const { return m_ulClipEndUtcMs; }
+    // With the shift of the clip: when synced by the gyro this is instrument UTC, else the camera's own
+    [[nodiscard]] uint64_t getClipStartUtcMs() const { return m_ulClipStartUtcMs + m_shiftMs; }
+    [[nodiscard]] uint64_t getClipEndUtcMs() const { return m_ulClipEndUtcMs + m_shiftMs; }
+    void setShiftMs(int64_t ms) { m_shiftMs = ms; }
+    [[nodiscard]] int64_t getShiftMs() const { return m_shiftMs; }
+    // What the gyro says the shift should be; none if it did not match the compass
+    std::optional<int64_t> gyroOffsetMs;
     [[nodiscard]] const std::string &getFileName() const {return m_clipFileName;}
     [[nodiscard]] int getWidth() const { return m_width; }
     [[nodiscard]] int getHeight() const { return m_height; }
@@ -32,6 +39,7 @@ protected:
     uint64_t m_ulClipEndUtcMs = 0;
     std::list<InstrumentInput> *m_pInstrDataList = nullptr;
     std::string m_previewFileName;
+    std::atomic<int64_t> m_shiftMs{0};   // The worker reads it too
 };
 
 class CameraBase {

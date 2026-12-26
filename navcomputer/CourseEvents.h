@@ -30,6 +30,7 @@ struct MarkPass {
 struct CourseEvents {
     int64_t gunUtcMs = -1;            // -1 if unknown
     std::string gunFrom;              // Where it is from, for the user: "the race results"
+    bool gunIsSignal = false;         // It is the time of a signal, so one can be heard there: not only when we started
     std::vector<MarkPass> marks;      // Our closest passes by the course marks, without the finish
     int64_t finishUtcMs = -1;         // -1 if unknown
     std::string finishFrom;

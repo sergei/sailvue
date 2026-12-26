@@ -153,6 +153,7 @@ TEST(CourseEventsTest, GunFromTheLineWithoutATimer) {
     auto ev = CourseEventsFinder::find(input(v, withLine()));
     EXPECT_NEAR(double(ev.gunUtcMs), double(GUN + 40 * S), 2000);
     EXPECT_EQ(ev.gunFrom, "when we crossed the line");
+    EXPECT_FALSE(ev.gunIsSignal);
 }
 
 TEST(CourseEventsTest, ResultsWinOverTheTimer) {

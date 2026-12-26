@@ -63,6 +63,7 @@ class RaceTreeModel  : public QAbstractItemModel {
     Q_PROPERTY(QString polarPath READ polarPath WRITE setPolarPath NOTIFY polarPathChanged)
     Q_PROPERTY(float twaOffset READ twaOffset WRITE setTwaOffset NOTIFY twaOffsetChanged)
     Q_PROPERTY(int cameraUtcOffsetMs READ cameraUtcOffsetMs WRITE setCameraUtcOffsetMs NOTIFY cameraUtcOffsetMsChanged)
+    Q_PROPERTY(QVariantMap gyroSync READ gyroSync NOTIFY cameraUtcOffsetMsChanged)
     Q_PROPERTY(QString gitHash READ gitHash )
     Q_PROPERTY(QVariantMap route READ route NOTIFY routeChanged)
     // Where this project's clips go, as a URL; empty if not known
@@ -153,6 +154,11 @@ public:
 
     [[nodiscard]] int cameraUtcOffsetMs() const { return m_project.cameraUtcOffset(); }
 
+    // The sync of the camera by its gyro: {"available" (some clip matched), "on", "message"}. While it is on,
+    // cameraUtcOffsetMs is a trim on top of it.
+    [[nodiscard]] QVariantMap gyroSync() const;
+    Q_INVOKABLE void setGyroSync(bool on);
+
     [[nodiscard]] QString projectName() const { return m_project.projectName(); }
     [[nodiscard]] bool isDirty() const { return m_project.isDirty(); }
     [[nodiscard]] QString insta360Path() const{ return m_project.insta360Path(); }
@@ -207,6 +213,9 @@ public:
     Q_INVOKABLE [[nodiscard]] QVariantMap getInstrValues(qint64 idx) const;
     // UTC of the gun of the selected START chapter, or of the first START chapter of the current race; -1 if none
     Q_INVOKABLE [[nodiscard]] qint64 gunUtcMs() const;
+    // Moves the gun of that chapter to the start signal heard in the video near it. Only with the gyro sync: by hand,
+    // the video may have been synced to that very gun. Returns what it did, for the user.
+    Q_INVOKABLE QString findGun();
     Q_INVOKABLE [[nodiscard]] qint64 getIdxOffsetByMs(qint64 ms) const;
     Q_INVOKABLE [[nodiscard]] qint64 moveIdxByMs(qint64 idx, qint64 ms) const;
     Q_INVOKABLE void exportToPremiere(const QString &produceFolder, const QString &prprojFile, bool withNarration);
@@ -436,6 +445,12 @@ private:
     QThread workerThread;
     QGeoPath m_geoPath;
 
+    // Gives the clips the times found by the gyro, or their own back
+    void applyCameraSync();
+    // The start signal heard in the video within a few seconds of the time, in instrument UTC; -1 if none
+    [[nodiscard]] qint64 heardGunUtcMs(qint64 nearUtcMs) const;
+    // The chapter gunUtcMs() is of, null if none
+    [[nodiscard]] Chapter *gunChapter() const;
     std::list<CameraClipInfo *> m_CameraClipsList;
     std::vector<InstrumentInput> m_InstrDataVector;
     std::map<uint64_t, Performance> m_PerformanceMap;

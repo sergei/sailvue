@@ -83,6 +83,8 @@ signals:
     void exportFinished(const QString &message);
 
 private:
+    // Finds the time of each camera clip by its gyro and the compass, see GyroSync
+    void syncCameraClips();
     // Camera clips whose time, shifted by the camera offset, overlaps the race [raceStartIdx, raceEndIdx]
     std::list<CameraClipInfo *> raceClips(qint64 raceStartIdx, qint64 raceEndIdx) const;
     // Renders the route animation into the produce folder. Returns false with a message on failure or stop.

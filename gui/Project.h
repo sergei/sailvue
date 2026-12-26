@@ -171,8 +171,19 @@ public:
     static void setTwaOffset(const double twaOffset);
     static double twaOffset();
 
+    // Instrument UTC = clip UTC + this. By hand it is the whole difference of the clocks. When the clips are synced by the
+    // gyro their times are right already, and it is a trim on top, kept apart.
     static void setCameraUtcOffset(const int cameraUtcOffsetMs);
     static int cameraUtcOffset();
+    static int manualCameraUtcOffset();
+    // The user wants the gyro sync, on unless turned off
+    static void setGyroSyncWanted(bool wanted);
+    static bool gyroSyncWanted();
+    // The clips now loaded are synced by it (RaceTreeModel::applyCameraSync)
+    static void setGyroSynced(bool synced);
+    static bool gyroSynced();
+    // The sync, to see if it changed: the offset by hand as a number, else a text
+    static QJsonValue cameraSyncKey();
 
     static void setSurfParams(const SurfParams &params);
     static SurfParams surfParams();
