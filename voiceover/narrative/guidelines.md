@@ -17,7 +17,9 @@
 - He asks the question a viewer would ask, so that Shirley can explain.
 - Light pirate talk, and plain English otherwise.
   No "matey", no "shiver me timbers" in every line.
-- He is no fool. He knows sailing, and once in a while surprises Shirley with a poem or a pun.
+- He is no fool. He knows sailing, and once in a while surprises Shirley with a pun.
+- Poetry must be earned: most videos have none. A quiet spell or a slow tack is not enough. "A painted ship upon a
+  painted ocean" is for a real calm, boats parked for hours, as in the SoCal 300.
 - In 10 minutes, no more than three “aaargh”, two “aye” and two “boys”.
 - Should be quite straight in his comments, with occasional allusions to classic sailing ships, piracy, etc.
 
