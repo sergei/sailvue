@@ -63,17 +63,18 @@ std::vector<InstrumentInput> MovieProducer::clipEpochs(const CameraClipInfo *cli
 
 static const char *const RECORD_CAMERA_OFFSET = "cameraUtcOffsetMs";
 
-bool MovieProducer::isCurrent(const std::filesystem::path &file) const {
+// The record has the whole difference of the clocks: the shift of the clip by the gyro and the offset
+bool MovieProducer::isCurrent(const std::filesystem::path &file, const CameraClipInfo &clip) const {
   if (!std::filesystem::exists(file)) return false;
   const QJsonValue madeWith = Workflow::readClipRecord(file)[RECORD_CAMERA_OFFSET];
-  return madeWith.isDouble() && madeWith.toInteger() == m_cameraUtcOffsetMs;
+  return madeWith.isDouble() && madeWith.toInteger() == clip.getShiftMs() + m_cameraUtcOffsetMs;
 }
 
 std::filesystem::path MovieProducer::partPath(const std::filesystem::path &file) {
   return file.parent_path() / (file.stem().string() + ".part" + file.extension().string());
 }
 
-bool MovieProducer::finishFile(const std::filesystem::path &file) const {
+bool MovieProducer::finishFile(const std::filesystem::path &file, const CameraClipInfo &clip) const {
   // Without a record while it is replaced: better made once more than taken for current
   Workflow::writeClipRecord(file, {});
   std::error_code ec;
@@ -82,7 +83,7 @@ bool MovieProducer::finishFile(const std::filesystem::path &file) const {
     std::cerr << "Failed to write " << file << ": " << ec.message() << std::endl;
     return false;
   }
-  if (!Workflow::writeClipRecord(file, {{RECORD_CAMERA_OFFSET, qint64(m_cameraUtcOffsetMs)}}))
+  if (!Workflow::writeClipRecord(file, {{RECORD_CAMERA_OFFSET, qint64(clip.getShiftMs() + m_cameraUtcOffsetMs)}}))
     std::cerr << "No record of the camera sync for " << file << ", it will be made again" << std::endl;
   return true;
 }
@@ -111,7 +112,7 @@ void MovieProducer::makePilotClips(std::list<CameraClipInfo *> &rCameraClipsList
     auto clipBaseName = std::filesystem::path(clip->getFileName()).filename();
     auto pilotClipName = std::filesystem::path(clip->getFileName() + ".pilot.mov").filename();
     // Skip if it is there already, made with this camera sync (delete it to regenerate)
-    if (isCurrent(raceFolder / pilotClipName)) {
+    if (isCurrent(raceFolder / pilotClipName, *clip)) {
       std::cout << "Pilot clip " << raceFolder / pilotClipName << " is up to date, skipping" << std::endl;
       continue;
     }
@@ -222,7 +223,7 @@ void MovieProducer::makePilotClips(std::list<CameraClipInfo *> &rCameraClipsList
       std::filesystem::remove(part);
       return;
     }
-    if (!finishFile(clipFulPathName)) {
+    if (!finishFile(clipFulPathName, *clip)) {
       return;
     }
   }
@@ -298,7 +299,7 @@ void MovieProducer::makeOverlaysForAllClips(std::list<CameraClipInfo *> &rCamera
     auto pilotClipName = std::filesystem::path(clip->getFileName() + ".overlay.mov").filename();
     std::filesystem::path clipFulPathName = raceFolder / pilotClipName;
     // Skip if it is there already, made with this camera sync (delete it to regenerate)
-    if (isCurrent(clipFulPathName)) {
+    if (isCurrent(clipFulPathName, *clip)) {
       std::cout << "Overlay clip " << clipFulPathName << " is up to date, skipping" << std::endl;
       continue;
     }
@@ -409,7 +410,7 @@ void MovieProducer::makeOverlaysForAllClips(std::list<CameraClipInfo *> &rCamera
       std::filesystem::remove(part);
       return;
     }
-    if (!finishFile(clipFulPathName)) {
+    if (!finishFile(clipFulPathName, *clip)) {
       return;
     }
   }

@@ -136,6 +136,8 @@ set(MOVIE_SRC
 set(FFMPEG_SRC
         ffmpeg/FFMpeg.cpp
         ffmpeg/FFMpeg.h
+        ffmpeg/AudioReader.cpp
+        ffmpeg/AudioReader.h
 )
 
 set (NAV_SRC
@@ -158,6 +160,12 @@ set (NAV_SRC
         navcomputer/CourseEvents.h
         navcomputer/AutoChapters.cpp
         navcomputer/AutoChapters.h
+        navcomputer/GyroSync.cpp
+        navcomputer/GyroSync.h
+        navcomputer/ToneDetector.cpp
+        navcomputer/ToneDetector.h
+        Insta360/Insta360Gyro.cpp
+        Insta360/Insta360Gyro.h
         navcomputer/TimeDeltaComputer.cpp
         navcomputer/TimeDeltaComputer.h
         navcomputer/Performance.h

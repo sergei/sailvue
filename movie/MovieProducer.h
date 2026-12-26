@@ -47,12 +47,12 @@ public:
 
     // The overlay or pilot clip is there, and its record says it was made with this camera sync. Without a record it is
     // made again: it may have another sync, or be cut short by a cancelled export.
-    [[nodiscard]] bool isCurrent(const std::filesystem::path &file) const;
+    [[nodiscard]] bool isCurrent(const std::filesystem::path &file, const CameraClipInfo &clip) const;
 
 private:
     static std::filesystem::path partPath(const std::filesystem::path &file);
     // Puts the encoded part in the place of the file, with its record
-    [[nodiscard]] bool finishFile(const std::filesystem::path &file) const;
+    [[nodiscard]] bool finishFile(const std::filesystem::path &file, const CameraClipInfo &clip) const;
 
     int64_t m_cameraUtcOffsetMs = 0;
     bool m_stopRequested = false;

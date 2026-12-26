@@ -88,7 +88,7 @@ Dialog {
                         }
                     }
                     Label {
-                        text: "Camera time time adjustment (ms)"
+                        text: raceTreeModel.gyroSync.on ? "Camera time adjustment on top of the gyro sync (ms)" : "Camera time adjustment (ms)"
                     }
                     TextEdit {
                         id: camera_time_offset_value

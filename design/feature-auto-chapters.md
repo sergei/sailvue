@@ -7,6 +7,8 @@ tacks and gybes, and the surfs. It replaced "Detect maneuvers" and "Detect surfi
 - **Gun**: the user's Start chapter if there is one; else our start in the race results; else, going by when we
   crossed the line (the user's line over the pinged one; without a line, when we left the start area): the last
   fleet start in the results before it, the last zero of the race timer before it, or the crossing itself.
+- When the video is synced by the gyro, a gun from the results or the timer is moved to the start signal heard in the video
+  within 4 s of it (see `feature-video-sync.md`). The user's gun stays, with a note when the signal is elsewhere.
 - **The race timer may be a rolling one.** On the YRA race 2 of 2026-12-13 it went through zero every 5 minutes all
   day, so a zero alone says nothing. Without a course it is used only if it has a single zero in the race.
 - **Marks**: our closest GPS pass by each course point (`RaceTrackFilter::evaluate`, as the race animation does).

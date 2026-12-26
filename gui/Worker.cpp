@@ -16,6 +16,8 @@
 #include "Workflow.h"
 #include "adobe_premiere/RaceFacts.h"
 #include "Insta360/Insta360.h"
+#include "Insta360/Insta360Gyro.h"
+#include "navcomputer/GyroSync.h"
 #include "movie/MapSource.h"
 #include "movie/CurrentSource.h"
 #include "movie/RouteAnimationMaker.h"
@@ -90,6 +92,7 @@ void Worker::readData(const QString &insta360Dir, const QString &logsType, const
                 pointsCount++;
             }
         }
+        syncCameraClips();
     }
 
     // Make performance vector the same size as the instr data vector
@@ -102,6 +105,31 @@ void Worker::readData(const QString &insta360Dir, const QString &logsType, const
 
     emit pathAvailable();
 
+}
+
+void Worker::syncCameraClips() {
+  std::vector<CameraClipInfo *> clips;
+  std::vector<GyroTrack> tracks;
+  int done = 0;
+  for (auto clip: m_rCameraClipsList) {
+    progress("Syncing the camera by its gyro", 100 * done++ / int(m_rCameraClipsList.size()));
+    std::string error;
+    if (auto track = Insta360Gyro::read(clip->getFileName(), error)) {
+      track->startUtcMs = int64_t(clip->getClipStartUtcMs());   // As the clip has it: what the offset is added to
+      clips.push_back(clip);
+      tracks.push_back(std::move(*track));
+    } else {
+      std::cerr << "Gyro sync: " << clip->getFileName() << " " << error << std::endl;
+    }
+  }
+  const auto result = GyroSync::match(tracks, m_rInstrDataVector);
+  for (size_t i = 0; i < clips.size(); i++) {
+    clips[i]->gyroOffsetMs = result.offsetMs[i];
+    std::cout << "Gyro sync: " << clips[i]->getFileName() << " "
+              << (result.offsetMs[i] ? std::to_string(*result.offsetMs[i]) + " ms" : std::string("no match")) << std::endl;
+  }
+  std::cout << "Gyro sync: " << result.pieces << " pieces matched, spread " << result.spreadSec << " s" << std::endl;
+  progress("Syncing the camera by its gyro", 100);
 }
 
 void Worker::stopWork() {

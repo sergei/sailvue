@@ -206,6 +206,23 @@ Rectangle {
                           + "    AWA " + raceVideoRoot.formatAngle(values.awa)
                 }
 
+                // The gyro finds the time of each clip; the offset below is then a trim on top
+                RowLayout {
+                    Layout.alignment: Qt.AlignHCenter
+                    CheckBox {
+                        id: gyroSyncBox
+                        text: "Sync by the camera's gyro"
+                        enabled: raceModel.gyroSync.available
+                        checked: raceModel.gyroSync.on
+                        onToggled: {
+                            raceModel.setGyroSync(checked)
+                            checked = Qt.binding(() => raceModel.gyroSync.on)
+                            syncStatusLabel.text = ""
+                        }
+                    }
+                    Label { text: raceModel.gyroSync.message }
+                }
+
                 RowLayout {
                     Layout.alignment: Qt.AlignHCenter
                     Button { text: "-1s"; onClicked: raceVideoRoot.addOffsetMs(-1000) }
@@ -213,7 +230,7 @@ Rectangle {
                     Label {
                         Layout.minimumWidth: 110
                         horizontalAlignment: Text.AlignHCenter
-                        text: "Offset " + (raceModel.cameraUtcOffsetMs / 1000).toFixed(1) + " s"
+                        text: (raceModel.gyroSync.on ? "Trim " : "Offset ") + (raceModel.cameraUtcOffsetMs / 1000).toFixed(1) + " s"
                     }
                     Button { text: "+0.1s"; onClicked: raceVideoRoot.addOffsetMs(100) }
                     Button { text: "+1s"; onClicked: raceVideoRoot.addOffsetMs(1000) }
@@ -223,7 +240,15 @@ Rectangle {
                     Layout.alignment: Qt.AlignHCenter
                     Button {
                         text: "Gun is now"
+                        visible: !raceModel.gyroSync.on
                         onClicked: raceVideoRoot.gunIsNow()
+                    }
+                    Button {
+                        text: "Find the gun"
+                        visible: raceModel.gyroSync.on
+                        ToolTip.visible: hovered
+                        ToolTip.text: "Moves the gun of the Start chapter to the signal heard in the video"
+                        onClicked: syncStatusLabel.text = raceModel.findGun()
                     }
                     Label {
                         id: syncStatusLabel
